@@ -1,2 +1,63 @@
-# mrcampbellmaths
-Classroom maths games for MrCampbellmaths.com
+# Mr Campbell Maths
+
+The website at **mrcampbellmaths.com**. It is plain HTML, CSS and JavaScript with no build step:
+GitHub Pages serves the files in this repository exactly as they are.
+
+## What is here
+
+| Path | What it is |
+| --- | --- |
+| `index.html` | The home page |
+| `gameshow/` | The Maths Game Show (setup page, host screen, pupil screen) |
+| `play/` | Short link for pupils: `mrcampbellmaths.com/play` |
+| `docs/research.md` | The research the game design is based on |
+| `tests/` | Automated tests |
+| `.github/workflows/keepalive.yml` | A daily ping that stops the free live-play server going to sleep |
+
+## The Maths Game Show
+
+- **Setup page** (`gameshow/index.html`): choose devices or paper, individuals or teams, the length, the questions and the rounds.
+- **Host screen** (`gameshow/host.html`): goes on the projector and runs the show.
+- **Pupil screen** (`gameshow/play.html`): pupils join with a 4-letter code and a nickname.
+
+How the pieces fit together:
+
+- `js/game.js` is the game engine. It runs on the host screen and decides everything: timing, scoring, what is in each chest.
+  It has no browser code in it, so it can be tested on its own.
+- `js/host-app.js`, `js/play-app.js` and `js/hub-app.js` are the three screens.
+- `js/questions.js` holds the times tables generator, the spreadsheet-paste reader and the answer marking.
+- `js/transport.js` carries messages between the host and the pupils' devices.
+- `js/audio.js` makes all the sound effects and music in the browser, so there are no sound files.
+
+### Live play and privacy
+
+Devices talk to each other through a free [Supabase](https://supabase.com) project using Realtime "broadcast".
+Messages are passed along and **nothing is stored**: no accounts, no names, no scores. The only database table is a
+single row used by the keep-alive ping. The key in `gameshow/js/config.js` is a publishable key, which is designed to be public.
+
+If the Supabase project is ever paused or deleted, paper shows still work (they need no internet). To restore live play,
+create a new free Supabase project and put its URL and publishable key in `gameshow/js/config.js`.
+
+### Changing things
+
+- **The built-in questions** are generated in `gameshow/js/questions.js` (`genTimesTables`).
+- **Round timings and points** are in `gameshow/js/game.js`. Each round has its own section.
+- **Colours and fonts** are at the top of `gameshow/css/base.css`.
+- **The show's name** is in `gameshow/js/config.js`.
+
+After changing a file, bump the `?v=` number on the matching line of the HTML page so browsers fetch the new copy.
+
+### Tests
+
+```
+node --test tests/engine.test.mjs       # the engine: whole shows played by robot players
+python3 tests/serve.py 8765 &           # then, with Playwright installed:
+python3 tests/e2e.py devices 5          # a full show in a real browser
+python3 tests/e2e.py paper 10
+```
+
+### Credits
+
+Uses [Preact](https://preactjs.com) and [htm](https://github.com/developit/htm), [supabase-js](https://github.com/supabase/supabase-js) and
+[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (all MIT or Apache 2.0, copied into `gameshow/vendor/`),
+and the fonts [Lilita One](https://fonts.google.com/specimen/Lilita+One) and [Lexend](https://fonts.google.com/specimen/Lexend) (SIL Open Font License).

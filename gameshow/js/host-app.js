@@ -524,7 +524,7 @@ function WagerView({ game }) {
   const left = (r.t.phaseEnd - now) / 1000;
   const inN = players.filter((p) => p.wg).length; const allIn = players.filter((p) => p.wg && p.wg.pct === 100).length;
   useEffect(() => { if (allIn > 0) audio.sfx('allin'); }, [allIn]);
-  return html`<div class="wager-view">
+  return html`<div class=${'wager-view' + (game.isPaper ? ' one-col' : '')}>
     ${game.isPaper ? null : html`<aside class="ask-side"><${TimerRing} left=${left} total=${20} /></aside>`}
     <div class="ask-main">
       <h1 class="big-title">How much will you risk?</h1>

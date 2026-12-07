@@ -4,16 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mr Campbell Maths</title>
+<meta name="description" content="Maths games for the classroom from Mr Campbell, starting with the Maths Game Show.">
+<link rel="icon" href="gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="gameshow/css/base.css?v=1">
 <style>
-  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#14102b;color:#fff;font-family:system-ui,sans-serif;text-align:center}
-  h1{font-size:clamp(2rem,6vw,4rem);margin:0 0 .3em}
-  p{opacity:.75;font-size:1.2rem}
+  html { font-size: clamp(15px, 1.1vw + 11px, 20px); background: #0b1030; }
+  body { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: 1fr auto;
+    background: radial-gradient(ellipse 50% 70% at 20% -10%, #3d55c833, transparent 70%), radial-gradient(ellipse 50% 70% at 80% -10%, #3d55c833, transparent 70%),
+      radial-gradient(circle at 1px 1px, #ffffff0d 1.5px, transparent 0) 0 0 / 1.4rem 1.4rem, linear-gradient(#131b47, #0f1535 55%, #0b1030); background-attachment: fixed; }
+  main { width: min(64rem, 100%); margin: 0 auto; padding: 2.5rem 1.4rem 2rem; display: grid; gap: 2.2rem; align-content: center; }
+  .site { font-family: var(--display); font-size: 1.3rem; color: var(--yellow); letter-spacing: .02em; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 2rem; align-items: center; }
+  h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.6rem, 7vw, 5.2rem); line-height: .98; text-shadow: 0 .28rem 0 var(--line); text-wrap: balance; }
+  .hero p { font-size: 1.2rem; max-width: 30rem; margin: 1rem 0 1.5rem; color: #dfe5ff; }
+  .cta { display: flex; gap: .9rem; flex-wrap: wrap; align-items: center; }
+  .stagebox { position: relative; aspect-ratio: 1; max-width: 22rem; justify-self: center; width: 100%; display: grid; place-items: center; }
+  .ring { position: absolute; inset: 0; width: 100%; height: 100%; animation: spin 50s linear infinite; }
+  .ring circle { fill: none; stroke: var(--yellow); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 0 15.700; }
+  .ring circle + circle { stroke: #ffc93c55; stroke-dashoffset: 7.850; }
+  .stagebox .gift { width: 62%; overflow: visible; animation: bob 2.2s ease-in-out infinite; }
+  .join { background: var(--paper); color: var(--line); border: .2rem solid var(--line); border-radius: 1.3rem; box-shadow: 0 .4rem 0 var(--line); padding: 1rem 1.3rem; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .join b { font-family: var(--display); font-weight: 400; font-size: 1.4rem; }
+  .join span { display: block; font-size: .95rem; }
+  footer { text-align: center; padding: 1rem; color: var(--muted); font-size: .85rem; }
+  @media (max-width: 44rem) { .hero { grid-template-columns: 1fr; } .stagebox { max-width: 13rem; order: -1; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>Mr Campbell Maths</h1>
-  <p>The Maths Game Show is being built. Back shortly.</p>
+  <div class="site">Mr Campbell Maths</div>
+  <section class="hero">
+    <div>
+      <h1>The Maths Game Show</h1>
+      <p>Mystery boxes, treasure chests, a boss battle and a wheel to spin, all powered by right answers. For the whole class, on devices or on paper.</p>
+      <div class="cta">
+        <a class="btn btn-go btn-big" href="gameshow/">Set up a show</a>
+      </div>
+    </div>
+    <div class="stagebox" aria-hidden="true">
+      <svg class="ring" viewBox="0 0 220 220"><circle cx="110" cy="110" r="100"/><circle cx="110" cy="110" r="100"/></svg>
+      <svg class="gift" viewBox="0 0 120 120"><g><rect x="12" y="34" width="96" height="24" rx="7" fill="#ff5a5f" stroke="#141a3d" stroke-width="5"/><rect x="52" y="34" width="16" height="24" fill="#ffc93c" stroke="#141a3d" stroke-width="4"/><path d="M60 34C48 14 28 18 38 30C44 36 54 34 60 34ZM60 34C72 14 92 18 82 30C76 36 66 34 60 34Z" fill="#ffc93c" stroke="#141a3d" stroke-width="4.500" stroke-linejoin="round"/></g><rect x="18" y="58" width="84" height="52" rx="7" fill="#ff5a5f" stroke="#141a3d" stroke-width="5"/><rect x="52" y="58" width="16" height="52" fill="#ffc93c" stroke="#141a3d" stroke-width="4"/><text x="34" y="97" font-size="34" font-family="Lilita One, sans-serif" fill="#fff" stroke="#141a3d" stroke-width="1.500" text-anchor="middle">?</text><text x="86" y="97" font-size="34" font-family="Lilita One, sans-serif" fill="#fff" stroke="#141a3d" stroke-width="1.500" text-anchor="middle">?</text></svg>
+    </div>
+  </section>
+  <section class="join">
+    <div><b>Got a game code?</b><span>Pupils join here with the 4 letters from the big screen.</span></div>
+    <a class="btn" href="play/">Join a game</a>
+  </section>
 </main>
+<footer>Made for end-of-term maths lessons.</footer>
 </body>
 </html>

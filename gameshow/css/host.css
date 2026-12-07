@@ -167,7 +167,10 @@ h3 { font-family: var(--display); font-weight: 400; font-size: 1.35rem; color: v
 .chests-paper .dip-row { margin-bottom: 2.4rem; }
 .prize-feed { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; max-width: 56rem; max-height: 5.3rem; overflow: hidden; }
 
-.wheel-view { display: grid; grid-template-columns: minmax(0, 25rem) minmax(0, 28rem); gap: 3.5rem; align-items: center; justify-content: center; }
+.wheel-view { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 28rem); gap: 3.5rem; align-items: center; justify-content: center; }
+.stage:has(.dock) .wheel-view { grid-template-columns: minmax(0, 18.5rem) minmax(0, 28rem); }
+.stage:has(.dock) .wedge-name { font-size: 3.6rem; }
+.stage:has(.dock) .big-title { font-size: 3.4rem; }
 .wheel-side { display: grid; gap: 1rem; justify-items: start; }
 .spinner-card { display: flex; align-items: center; gap: 1.2rem; }
 .wedge-name { color: var(--c); font-size: 4.6rem; }
@@ -240,14 +243,16 @@ h3 { font-family: var(--display); font-weight: 400; font-size: 1.35rem; color: v
 .solo-outro .big-title { font-size: 3rem; }
 
 .wager-view .ask-main { justify-items: center; text-align: center; }
+.wager-view.one-col { grid-template-columns: minmax(0, 1fr); }
+.wager-view.one-col .big-title { font-size: 3rem; }
 .wager-stats { display: flex; gap: 2.5rem; }
 .wager-stats div { display: grid; justify-items: center; padding: .8rem 1.6rem; background: var(--ink-2); border: .18rem solid var(--line); border-radius: 1.2rem; color: var(--muted); }
 .wager-stats b { font-family: var(--display); font-weight: 400; font-size: 4rem; line-height: 1; color: var(--paper); }
 .wager-stats .hot { background: #5a1830; color: #ffd0d4; animation: pulse .5s 2 alternate; } .wager-stats .hot b { color: var(--coral); }
-.wager-grid { display: grid; gap: .45rem; width: 100%; max-width: 46rem; }
-.wager-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, auto); gap: .4rem; align-items: center; padding: .3rem .5rem; border-left: .4rem solid var(--team); background: #ffffff0d; border-radius: .6rem; }
-.wager-row .nm { display: flex; align-items: center; gap: .5rem; font-size: 1.1rem; min-width: 0; } .wager-row small { color: var(--muted); }
-.btn-seg { padding: .3rem .8rem; border-radius: .6rem; border: .12rem solid #ffffff44; background: var(--ink-2); color: var(--paper); font-weight: 600; font-size: 1rem; }
+.wager-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(27rem, 1fr)); gap: .4rem .9rem; width: 100%; max-width: 58rem; }
+.wager-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, auto); gap: .35rem; align-items: center; padding: .3rem .5rem; border-left: .4rem solid var(--team); background: #ffffff0d; border-radius: .6rem; }
+.wager-row .nm { display: flex; align-items: center; gap: .45rem; font-size: 1.05rem; min-width: 0; white-space: nowrap; } .wager-row .nm b { overflow: hidden; text-overflow: ellipsis; } .wager-row small { color: var(--yellow); font-family: var(--display); font-size: 1rem; }
+.btn-seg { padding: .3rem .7rem; white-space: nowrap; border-radius: .6rem; border: .12rem solid #ffffff44; background: var(--ink-2); color: var(--paper); font-weight: 600; font-size: 1rem; }
 .btn-seg.on { background: var(--yellow); color: var(--line); border-color: var(--line); }
 
 /* ---------- the ending ---------- */

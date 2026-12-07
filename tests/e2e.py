@@ -92,7 +92,7 @@ with sync_playwright() as p:
             elif st['bonus'] == 'dip' and host.query_selector('.dip .boxbtn'): host.evaluate("document.querySelector('.dip .boxbtn').click()")
             elif st['bonus'] == 'chests' and st['q'] > 0:
                 if host.query_selector('.dip .boxbtn:not([disabled])'): host.evaluate("document.querySelector('.dip .boxbtn:not([disabled])').click()"); host.wait_for_timeout(900); host.screenshot(path=f"{OUT}/{len(seen) + 1:02d}c-chest-open.png"); host.wait_for_timeout(1900)
-            elif st['bonus'] == 'wheel' and st['wst'] == 'wait': host.click('text=Spin the wheel')
+            elif st['bonus'] == 'wheel' and st['wst'] == 'wait': host.evaluate('window.__game.hostSpin()')
             elif st['bonus'] == 'wheel' and st['wst'] == 'spin': pass
             elif st['phase'] == 'podium' and MODE == 'self': break
             else: host.evaluate('window.__game.next()')

@@ -71,6 +71,7 @@ textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; font-siz
 .symbols button { width: 2.1rem; height: 2.1rem; border: .12rem solid var(--line); border-radius: .5rem; background: #fff; font-weight: 700; font-size: 1.05rem; padding: 0; }
 .symbols button:hover { background: var(--yellow); }
 .q-list { display: grid; gap: .7rem; }
+.q-list + .btn { justify-self: start; }
 .q-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: .6rem; align-items: start; padding-bottom: .7rem; border-bottom: .1rem dashed #b9b29a; }
 .q-num { font-family: var(--display); font-size: 1.2rem; padding-top: .4rem; color: #55597a; }
 .q-fields { display: grid; gap: .4rem; min-width: 0; }
@@ -124,7 +125,7 @@ textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; font-siz
   .no-print, .hub-head, .hub-foot { display: none !important; }
   .hub { max-width: none; padding: 0; }
   .print-area { border: 0; padding: 0; display: block; }
-  .sheet { height: 132mm; margin-bottom: 6mm; align-content: space-between; }
+  .sheet { height: 132mm; margin-bottom: 6mm; display: flex; flex-direction: column; }
   .sheet:nth-child(2n) { break-after: page; margin-bottom: 0; }
   .sheet-box { height: auto; min-height: 15mm; }
   .sheet-grid { flex: 1; grid-auto-rows: 1fr; }
