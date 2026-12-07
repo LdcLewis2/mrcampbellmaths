@@ -155,11 +155,10 @@ export function Wheel({ angle = 0, spinning = false, duration = 5 }) {
       <g class="wheel-rot" style=${style}>
         ${WHEEL_WEDGES.map((w, i) => {
           const [x1, y1] = pt(i * step - step / 2, r); const [x2, y2] = pt(i * step + step / 2, r);
-          const [tx, ty] = pt(i * step, 62);
           return html`<g>
             <path d=${`M100 100L${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}Z`} fill=${w.color} stroke="#141a3d" stroke-width="2.500"/>
-            <text x=${tx} y=${ty} transform=${`rotate(${i * step} ${tx} ${ty})`} text-anchor="middle" dominant-baseline="middle"
-              font-family="Lilita One, sans-serif" font-size=${w.label.length > 8 ? 8.500 : 11.500} fill="#141a3d">${w.label}</text>
+            <text x="158" y="100" transform=${`rotate(${i * step - 90} 100 100)`} text-anchor="middle" dominant-baseline="central"
+              font-family="Lilita One, sans-serif" font-size=${w.label.length > 10 ? 9.500 : w.label.length > 7 ? 11.500 : 15} fill="#141a3d">${w.label}</text>
           </g>`;
         })}
         ${WHEEL_WEDGES.map((w, i) => { const [x, y] = pt(i * step - step / 2, r - 5); return html`<circle cx=${x} cy=${y} r="3" fill="#fff8e7" stroke="#141a3d" stroke-width="1.500"/>`; })}
@@ -182,19 +181,19 @@ export const PRIZE_TEXT = (prize) => {
   return { double: 'Double', shield: 'Shield', fifty: '50/50' }[prize.pu] || '';
 };
 
-/** Words for what came out of a chest (shown on the device and in the host's news feed). */
+/** Words for what came out of a chest. `you` = on the player's own device; otherwise for the host's news feed. */
 export function chestText(out, you = true) {
   if (!out) return '';
   const amt = fmtNum(out.amt || 0);
   switch (out.k) {
-    case 'gold': return `${amt} gold`;
-    case 'jackpot': return `Jackpot: ${amt} gold`;
-    case 'double': return `Double up: ${amt} more gold`;
+    case 'gold': return you ? `${amt} gold` : `found ${amt} gold`;
+    case 'jackpot': return you ? `Jackpot: ${amt} gold` : `hit the jackpot: ${amt} gold`;
+    case 'double': return you ? `Double up: ${amt} more gold` : `doubled up for ${amt} more gold`;
     case 'steal': return you ? `You pinched ${amt} from ${out.who}` : `pinched ${amt} from ${out.who}`;
     case 'blocked': return you ? `${out.who} had a shield. Take ${amt} anyway` : `was blocked by ${out.who}'s shield`;
     case 'bandit': return you ? `A bandit took ${amt}` : `lost ${amt} to a bandit`;
     case 'saved': return you ? 'A bandit! Your shield saved you' : 'used a shield on a bandit';
-    case 'empty': return 'Empty. Try the next one';
+    case 'empty': return you ? 'Empty. Try the next one' : 'opened an empty chest';
     case 'shield': return you ? 'A shield. It blocks the next bandit' : 'found a shield';
     default: return '';
   }
