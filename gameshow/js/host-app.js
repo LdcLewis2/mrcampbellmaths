@@ -125,14 +125,21 @@ function PlayerChip({ game, p, extra, cls = '' }) {
   </span>`;
 }
 
+/** Pick a type size that fits the amount of text, so long questions never run off the screen. */
+function fit(len, steps) { for (const [max, size] of steps) if (len <= max) return size; return steps[steps.length - 1][1]; }
+
 function QuestionCard({ q, small }) {
-  return html`<div class=${'q-card' + (small ? ' small' : '') + (String(q.text).length > 60 ? ' long' : '')}><${MathText} text=${q.text} /></div>`;
+  const len = String(q.text).length;
+  const size = small ? fit(len, [[18, 2.3], [40, 1.8], [80, 1.4], [999, 1.15]]) : fit(len, [[12, 4.6], [24, 3.6], [45, 3], [80, 2.4], [130, 2], [999, 1.6]]);
+  return html`<div class=${'q-card' + (small ? ' small' : '') + (len > 45 ? ' long' : '')} style=${`font-size:${size}rem`}><${MathText} text=${q.text} /></div>`;
 }
 
-function HostOptions({ q, rv }) {
+function HostOptions({ q, rv, tight }) {
   if (q.type !== 'mc') return null;
   const max = rv && rv.counts.length ? Math.max(1, ...rv.counts) : 1;
-  return html`<div class=${'h-opts n' + q.opts.length}>
+  const longest = Math.max(...q.opts.map((o) => String(o).length));
+  const size = fit(longest, [[10, 2.1], [18, 1.7], [32, 1.4], [60, 1.2], [999, 1.05]]) * (tight ? 0.9 : 1);
+  return html`<div class=${'h-opts n' + q.opts.length + (longest > 32 ? ' wordy' : '')} style=${`font-size:${size.toFixed(2)}rem`}>
     ${q.opts.map((o, i) => html`<div class=${'h-opt ' + ANSWER_STYLES[i].cls + (rv ? (i === rv.ci ? ' right' : ' dim') : '')}>
       <${Shape} i=${i} /><${MathText} text=${o} />
       ${rv && rv.counts.length ? html`<span class="count"><i style=${`transform:scaleX(${rv.counts[i] / max})`}></i><b>${rv.counts[i]}</b></span>` : null}
@@ -219,7 +226,8 @@ function PaperLobby({ game }) {
   return html`<div class="paper-lobby">
     <h1 class="big-title">Paper show</h1>
     ${game.isSelf
-      ? html`<p class="lead">Everyone keeps their own score on their answer sheet. Questions appear here. Write your answer, then mark it when the answer is revealed.</p>`
+      ? html`<p class="lead">Everyone keeps their own score on their answer sheet. Questions appear here. Write your answer, then mark it when the answer is revealed.</p>
+        <p class="hint">No sheets? Any paper works: number the answers and keep a running total.</p>`
       : html`<p class="lead">Write your answers on your sheet. Scores are kept on this screen.</p>
         <div class="paper-names">${players.map((p) => html`<label class="name-edit" style=${`--team:${p.color}`}><${Avatar} spec=${p.av} cls="av-sm" /><input value=${p.name} maxlength="16" onChange=${(e) => game.rename(p.id, e.target.value)} aria-label="Name" /></label>`)}</div>`}
     <button class="btn btn-go btn-huge" onClick=${start}>Start the show</button>
@@ -341,6 +349,15 @@ function DipPaper({ game }) {
   </div>`;
 }
 
+function ClassBox({ game }) {
+  const r = game.s.round; const colors = ['#ff5a5f', '#3d8bff', '#2fbf71'];
+  return html`<div class="dip">
+    <h1 class="big-title">${r.box ? (r.box.k === 'double' ? 'Double points' : `+${fmtNum(r.box.amt)} bonus`) : 'A mystery box for everyone who got it right'}</h1>
+    <p class="lead">${r.box ? (r.box.k === 'double' ? `Got it right? Add another ${fmtNum(r.box.amt)}.` : `Got it right? Add ${fmtNum(r.box.amt)} more.`) : 'Which one shall we open?'}</p>
+    <div class="dip-row">${[0, 1, 2].map((i) => html`<button type="button" class=${'boxbtn' + (r.box ? (r.box.i === i ? ' sel' : ' fade') : ' bob')} disabled=${!!r.box} onClick=${() => { game.hostBox(i); burst({ x: 0.3 + i * 0.2, y: 0.55, count: 50, shape: 'coin' }); }} aria-label=${'Box ' + (i + 1)}><${MysteryBox} color=${colors[i]} open=${!!r.box && r.box.i === i} /><span class="box-num">${i + 1}</span></button>`)}</div>
+  </div>`;
+}
+
 function WheelView({ game }) {
   const r = game.s.round; const w = r.wheel; const P = game.s.players;
   const base = useRef(0); const [angle, setAngle] = useState(0);
@@ -458,7 +475,7 @@ function DoorsOutro({ game }) {
     <h1 class="big-title">${winners.length === 0 ? 'Nobody made it' : winners.length === 1 ? `${winners[0].name} is the last one standing` : `${winners.length} survivors`}</h1>
     ${winners.length ? html`<p class="lead">+${fmtNum(r.bonusPts)} each for making it through</p>` : null}
     <div class="prize-feed big">${winners.slice(0, 14).map((p) => html`<${PlayerChip} game=${game} p=${p} cls="pop gold" />`)}</div>
-    <${Board} rows=${overallRows(game)} max=${game.isTeams ? 6 : 4} cls="compact" />
+    <${Board} rows=${overallRows(game)} max=${3} cls="compact" />
   </div>`;
 }
 
@@ -468,8 +485,8 @@ function Scores({ game, title }) {
   const max = game.isPaper ? 12 : game.isTeams ? 8 : 5;
   const climber = !game.isTeams && !game.isPaper ? rows.filter((x) => x.move >= 2 && x.rank > 5).sort((a, b) => b.move - a.move)[0] : null;
   return html`<div class="scores">
-    <h1 class="big-title">${title || (r && r.type === 'wager' ? 'Final scores are in' : game.isTeams ? 'Team scores' : rows.length > max ? `Top ${max}` : 'Scores')}</h1>
-    ${game.isSelf ? html`<p class="lead">Add up your score so far.</p>` : html`<${Board} rows=${rows} max=${max} cls=${rows.length > 6 ? 'compact' : ''} />`}
+    <h1 class="big-title">${title || (r && r.type === 'wager' ? (game.isSelf ? 'That is the final question' : 'Final scores are in') : game.isSelf ? 'Score check' : game.isTeams ? 'Team scores' : rows.length > max ? `Top ${max}` : 'Scores')}</h1>
+    ${game.isSelf ? html`<p class="lead">${r && r.type === 'wager' ? 'Add up your final score.' : 'Add up your score so far.'}</p>` : html`<${Board} rows=${rows} max=${max} cls=${rows.length > 6 ? 'compact' : ''} />`}
     ${climber ? html`<p class="lead climber"><${Icon} name="fire" /> Biggest climber: <b>${climber.name}</b>, up ${climber.move} places to ${ordinal(climber.rank)}</p>` : null}
   </div>`;
 }
@@ -728,6 +745,7 @@ function Stage({ ctl }) {
     else if (r.ph === 'bonus' && r.bonus === 'dip') view = game.isPaper ? html`<${DipPaper} game=${game} />` : html`<${DipDevices} game=${game} />`;
     else if (r.ph === 'bonus' && r.bonus === 'wheel') { key = r.id + 'wheel' + r.qk; view = html`<${WheelView} game=${game} />`; }
     else if (r.ph === 'bonus' && r.bonus === 'chests') view = html`<${ChestsPaper} game=${game} />`;
+    else if (r.ph === 'bonus' && r.bonus === 'classbox') view = html`<${ClassBox} game=${game} />`;
     else if (r.ph === 'bonus' && r.bonus === 'boss') view = html`<${BossPaper} game=${game} />`;
     else if (r.ph === 'outro') view = html`<${Scores} game=${game} />`;
   }
@@ -735,7 +753,7 @@ function Stage({ ctl }) {
   const left = game.secondsLeft();
   const join = !game.isPaper && s.phase === 'show' ? joinInfo(game) : null;
   const urgentAsk = r && r.ph === 'ask' && (r.t.askEnd - game.now()) < 5500 && !s.paused;
-  return html`<div class=${'stage ph-' + s.phase + (r ? ' r-' + r.type + ' rp-' + r.ph : '') + (urgentAsk ? ' hurry' : '') + (s.paused ? ' is-paused' : '')}>
+  return html`<div class=${'stage ph-' + s.phase + (r ? ' r-' + r.type + ' rp-' + r.ph : '') + (urgentAsk ? ' hurry' : '') + (s.paused ? ' is-paused' : '') + (game.isPaper || !s.cfg.auto ? ' is-manual' : '')}>
     <${Bulbs} />
     <header class="h-top">
       <div class="h-title">${CONFIG.showName}</div>

@@ -180,6 +180,7 @@ for (const scoring of ['screen', 'self']) {
       if (r.ph === 'mark') { g.list().forEach((p, i) => g.setCorrect(p.id, (i + guard) % 3 !== 0)); g.confirmMarks(); continue; }
       if (r.ph === 'bonus' && r.bonus === 'dip') (r.spot || []).forEach((pid, i) => g.hostDip(pid, i));
       if (r.ph === 'bonus' && r.bonus === 'chests') { r.queue.slice().forEach((pid, i) => g.hostChest(pid, i % 3)); }
+      if (r.ph === 'bonus' && r.bonus === 'classbox' && !r.box) { g.hostBox(1); assert.ok(r.box.amt > 0); }
       if (r.ph === 'bonus' && r.bonus === 'wheel' && r.wheel.st === 'wait') { g.hostSpin(); continue; }
       if (r.ph === 'bonus' && r.bonus === 'wheel' && r.wheel.st === 'spin') continue;
       g.next();

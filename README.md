@@ -35,6 +35,9 @@ Devices talk to each other through a free [Supabase](https://supabase.com) proje
 Messages are passed along and **nothing is stored**: no accounts, no names, no scores. The only database table is a
 single row used by the keep-alive ping. The key in `gameshow/js/config.js` is a publishable key, which is designed to be public.
 
+Supabase's security adviser flags the `ping()` function because anyone can call it without signing in. That is on purpose:
+it is the keep-alive, it takes no input and it can only update its own timestamp.
+
 If the Supabase project is ever paused or deleted, paper shows still work (they need no internet). To restore live play,
 create a new free Supabase project and put its URL and publishable key in `gameshow/js/config.js`.
 

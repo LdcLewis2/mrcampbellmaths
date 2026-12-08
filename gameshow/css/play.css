@@ -41,11 +41,13 @@ h2 { font-family: var(--display); font-weight: 400; font-size: 2.15rem; line-hei
 /* ---------- answering ---------- */
 .p-ask, .p-solo { display: grid; gap: .8rem; align-content: start; animation: enter-p .25s both; }
 .p-q { background: var(--paper); color: var(--line); border: .18rem solid var(--line); border-radius: 1.1rem; box-shadow: 0 .3rem 0 var(--line); padding: .8rem 1rem; text-align: center; font-family: var(--body); font-weight: 700; font-size: 1.9rem; line-height: 1.2; overflow-wrap: anywhere; }
+.p-q.q-md { font-size: 1.5rem; } .p-q.q-sm { font-size: 1.2rem; padding: .7rem .8rem; } .p-q.q-xs { font-size: 1.02rem; padding: .6rem .7rem; text-shadow: none; }
+.p-q { text-shadow: none; }
 .risk { text-align: center; color: var(--muted); } .risk b { color: var(--coral); }
 .opts { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
 .opts.opts-long, .opts.opts-2 { grid-template-columns: 1fr; }
 .opt { display: flex; align-items: center; gap: .6rem; min-height: 5.2rem; padding: .7rem .9rem; background: var(--c); color: var(--t); border: .18rem solid var(--line); border-radius: 1.1rem; box-shadow: 0 .38rem 0 var(--line); font-weight: 700; font-size: 1.6rem; text-align: left; transition: transform .08s, box-shadow .08s, opacity .2s; }
-.opts-long .opt { min-height: 3.6rem; font-size: 1.15rem; }
+.opts-long .opt { min-height: 3.3rem; font-size: 1.08rem; padding: .55rem .8rem; }
 .opt .math { min-width: 0; overflow-wrap: anywhere; }
 .opt:active:not(:disabled) { transform: translateY(.28rem); box-shadow: 0 .1rem 0 var(--line); }
 .opt.gone { opacity: .15; }

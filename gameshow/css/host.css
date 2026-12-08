@@ -56,7 +56,7 @@ html.host body { height: 100%; overflow: hidden; }
 .ctl-next:hover { background: #ffd866; }
 .ctl-next span, .ctl.wide span { font-size: 1.05rem; white-space: nowrap; }
 .ctl-danger { background: var(--coral); color: #fff; font-family: var(--display); padding: 0 .8rem; }
-html.host .stage.ph-show:has(.dock) .controls { opacity: 1; }
+.stage.is-manual .controls { opacity: 1; }
 
 .pause-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #0a0e27cc; text-align: center; }
 .pause-veil > div { display: grid; gap: 1.5rem; justify-items: center; }
@@ -121,22 +121,22 @@ h3 { font-family: var(--display); font-weight: 400; font-size: 1.35rem; color: v
 .answers-in { text-align: center; font-size: .95rem; color: var(--muted); }
 .answers-in b { display: block; font-family: var(--display); font-size: 3.2rem; line-height: 1; color: var(--paper); font-weight: 400; }
 .pens { font-family: var(--display); font-size: 1.8rem; color: var(--coral); animation: pulse .5s infinite alternate; }
-.ask-main { display: grid; gap: 1.1rem; justify-items: center; min-width: 0; }
+.ask-main { display: grid; gap: .9rem; justify-items: center; min-width: 0; }
 .q-n { font-family: var(--display); font-size: 1.3rem; color: var(--aqua); }
-.q-card { background: var(--paper); color: var(--line); border: .24rem solid var(--line); border-radius: 1.7rem; box-shadow: 0 .55rem 0 var(--line); padding: 1.3rem 2.6rem; font-size: 4.6rem; font-weight: 700; line-height: 1.15; text-align: center; min-width: 55%; max-width: 100%; text-wrap: balance; overflow-wrap: anywhere; }
-.q-card.long { font-size: 2.5rem; padding: 1.2rem 1.8rem; }
-.q-card.small { font-size: 2.3rem; padding: .7rem 1.8rem; min-width: 0; box-shadow: 0 .35rem 0 var(--line); }
-.q-card.small.long { font-size: 1.6rem; }
+.q-card { background: var(--paper); color: var(--line); border: .24rem solid var(--line); border-radius: 1.7rem; box-shadow: 0 .55rem 0 var(--line); padding: .45em .9em; font-size: 4.6rem; font-weight: 700; line-height: 1.16; text-align: center; min-width: 55%; max-width: 100%; text-wrap: balance; overflow-wrap: anywhere; }
+.q-card.long { border-radius: 1.2rem; text-wrap: pretty; }
+.q-card.small { min-width: 0; box-shadow: 0 .35rem 0 var(--line); border-radius: 1.2rem; }
 .type-hint { font-size: 1.5rem; color: var(--muted); }
 .h-opts { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem 1rem; width: 100%; max-width: 52rem; }
-.h-opt { position: relative; display: flex; align-items: center; gap: .9rem; padding: .7rem 1.2rem; min-height: 4.4rem; background: var(--c); color: var(--t); border: .2rem solid var(--line); border-radius: 1.1rem; box-shadow: 0 .4rem 0 var(--line); font-size: 2.1rem; font-weight: 700; transition: opacity .3s, transform .3s, filter .3s; min-width: 0; }
+.h-opt { position: relative; display: flex; align-items: center; gap: .45em; padding: .35em .6em; min-height: 2.1em; background: var(--c); color: var(--t); border: .2rem solid var(--line); border-radius: 1.1rem; box-shadow: 0 .4rem 0 var(--line); font-weight: 700; line-height: 1.2; transition: opacity .3s, transform .3s, filter .3s; min-width: 0; }
+.h-opts.wordy .h-opt { border-radius: .8rem; }
 .h-opt .math { min-width: 0; overflow-wrap: anywhere; }
 .h-opt.dim { opacity: .38; filter: saturate(.5); transform: scale(.97); }
 .h-opt.right { outline: .3rem solid #fff; outline-offset: .15rem; animation: right-pop .5s 2 alternate; z-index: 1; }
 @keyframes right-pop { to { transform: scale(1.035); } }
 .h-opt .tick { position: absolute; right: -.7rem; top: -.9rem; width: 2.6rem; height: 2.6rem; }
-.h-opt .count { margin-left: auto; display: flex; align-items: center; gap: .5rem; font-size: 1.3rem; }
-.h-opt .count i { width: 5rem; height: .6rem; border-radius: 99rem; background: currentColor; transform-origin: right; opacity: .8; }
+.h-opt .count { margin-left: auto; display: flex; align-items: center; gap: .5rem; font-size: 1.2rem; flex: none; }
+.h-opt .count i { width: 4rem; height: .6rem; border-radius: 99rem; background: currentColor; transform-origin: right; opacity: .8; }
 
 .reveal { display: grid; gap: 1.1rem; justify-items: center; }
 .answer-big { font-family: var(--display); font-size: 6.5rem; line-height: 1; color: var(--green); text-shadow: 0 .3rem 0 var(--line); animation: pop .5s both; }

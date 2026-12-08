@@ -216,6 +216,8 @@ function TextAnswer({ onSubmit, disabled }) {
   </form>`;
 }
 
+const qSize = (text) => { const n = String(text).length; return n > 90 ? ' q-xs' : n > 40 ? ' q-sm' : n > 18 ? ' q-md' : ''; };
+
 function Options({ q, hide = [], onPick, picked, reveal }) {
   const long = q.opts.some((o) => String(o).length > 14);
   return html`<div class=${'opts' + (long ? ' opts-long' : '') + (q.opts.length === 2 ? ' opts-2' : '')}>
@@ -275,7 +277,7 @@ function SyncRound({ snap, me }) {
     </div>`;
     return html`<div class="p-ask">
       <${TimeBar} start=${r.t.askStart} end=${r.t.askEnd} />
-      <${MathText} tag="h2" cls="p-q" text=${r.q.text} />
+      <${MathText} tag="h2" cls=${'p-q' + qSize(r.q.text)} text=${r.q.text} />
       ${x.wg ? html`<p class="risk">You are risking <b>${fmtNum(x.wg.amt)}</b></p>` : null}
       ${r.q.type === 'mc' ? html`<${Options} q=${r.q} hide=${x.hide || []} onPick=${answer} />`
         : r.q.numeric ? html`<${Keypad} key=${r.qk} onSubmit=${answer} />` : html`<${TextAnswer} key=${r.qk} onSubmit=${answer} />`}
@@ -491,7 +493,7 @@ function SoloRound({ snap, me }) {
   if (!ready || !q) return html`<div class="p-card"><div class="spinner" aria-hidden="true"></div><p class="muted">Get ready</p></div>`;
 
   let body;
-  if (st.stage === 'q') body = html`<${MathText} tag="h2" cls="p-q" text=${q.text} />
+  if (st.stage === 'q') body = html`<${MathText} tag="h2" cls=${'p-q' + qSize(q.text)} text=${q.text} />
     ${q.type === 'mc' ? html`<${Options} key=${st.n} q=${q} onPick=${answer} />` : q.numeric ? html`<${Keypad} key=${st.n} onSubmit=${answer} />` : html`<${TextAnswer} key=${st.n} onSubmit=${answer} />`}`;
   else if (st.stage === 'wrong') body = html`<div class="p-card p-result is-wrong slim"><div class="result-badge"><${Icon} name="cross" /></div><h2>Not quite</h2><p>The answer was <b><${MathText} text=${st.wrongAns} /></b></p></div>`;
   else if (r.ty === 'goldrush') body = html`<${ChestPick} st=${st} act=${act} />`;

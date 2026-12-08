@@ -98,6 +98,7 @@ with sync_playwright() as p:
             elif st['ph'] == 'wager' and MODE == 'paper':
                 for row in host.query_selector_all('.wager-row'): row.query_selector_all('.btn-seg')[2].click()
                 host.screenshot(path=f"{OUT}/{len(seen) + 1:02d}b-wagers.png"); host.evaluate('window.__game.next()')
+            elif st['bonus'] == 'classbox' and host.query_selector('.dip .boxbtn:not([disabled])'): host.evaluate("document.querySelector('.dip .boxbtn').click()"); host.wait_for_timeout(700); host.screenshot(path=f"{OUT}/{len(seen) + 1:02d}c-classbox.png")
             elif st['bonus'] == 'dip' and host.query_selector('.dip .boxbtn'): host.evaluate("document.querySelector('.dip .boxbtn').click()")
             elif st['bonus'] == 'chests' and st['q'] > 0:
                 if host.query_selector('.dip .boxbtn:not([disabled])'): host.evaluate("document.querySelector('.dip .boxbtn:not([disabled])').click()"); host.wait_for_timeout(900); host.screenshot(path=f"{OUT}/{len(seen) + 1:02d}c-chest-open.png"); host.wait_for_timeout(1900)

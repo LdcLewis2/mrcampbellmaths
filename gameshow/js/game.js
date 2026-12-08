@@ -72,6 +72,13 @@ const ORDER = {
     900: ['quickfire', 'chests', 'wheel', 'boss', 'quickfire', 'wager'],
     1200: ['quickfire', 'chests', 'wheel', 'boss', 'quickfire', 'chests', 'wheel', 'wager'],
   },
+  // Paper show where pupils keep their own score: only rounds that need no scoreboard.
+  self: {
+    300: ['quickfire', 'wheel', 'wager'],
+    600: ['quickfire', 'wheel', 'quickfire', 'wager'],
+    900: ['quickfire', 'wheel', 'quickfire', 'wheel', 'wager'],
+    1200: ['quickfire', 'wheel', 'quickfire', 'wheel', 'quickfire', 'wager'],
+  },
 };
 const WEIGHT = { quickfire: 1, wheel: 1.15, chests: 1.15, goldrush: 1.3, boss: 1.2, rocket: 1.2, wager: 0, doors: 0 };
 const DOORS_SECS = 72;    // trap doors is a fixed-length round
@@ -80,12 +87,12 @@ const FINAL_RESERVE = 65; // seconds kept back for the final question
 
 /** The running order for a show. */
 export function buildPlan(cfg) {
-  const table = ORDER[cfg.play] || ORDER.devices;
+  const self = cfg.play === 'paper' && cfg.scoring === 'self';
+  const table = self ? ORDER.self : ORDER[cfg.play] || ORDER.devices;
   const keys = Object.keys(table).map(Number).sort((a, b) => a - b);
   const key = keys.reduce((best, k) => (Math.abs(k - cfg.durationSec) < Math.abs(best - cfg.durationSec) ? k : best), keys[0]);
   const allowed = cfg.rounds && cfg.rounds.length ? cfg.rounds : (cfg.play === 'paper' ? PAPER_ROUNDS : DEVICE_ROUNDS);
   let plan = table[key].filter((t) => allowed.includes(t));
-  if (cfg.play === 'paper' && cfg.scoring === 'self') plan = plan.map((t) => (t === 'chests' || t === 'boss' ? 'quickfire' : t));
   if (!plan.some((t) => t !== 'wager')) plan = ['quickfire', ...plan];
   // Avoid the same round twice in a row where another is available.
   return plan.map((type) => ({ type }));
@@ -687,6 +694,7 @@ export class Game {
     const right = this.list().filter((p) => p.a && p.a.qk === r.qk && p.a.ok);
     if (this.isSelf) {
       if (r.type === 'wheel') { r.ph = 'bonus'; r.bonus = 'wheel'; r.wheel = { sp: null, st: 'wait', w: null }; r.t.spinBy = t + 600000; return this.changed(); }
+      if (r.type === 'quickfire') { r.ph = 'bonus'; r.bonus = 'classbox'; r.box = null; return this.changed(); }
       return this._afterBonus();
     }
     if (r.type === 'quickfire') {
@@ -745,6 +753,16 @@ export class Game {
     this.emit('prize', { pid: p.id, prize });
     this.changed();
   }
+  /** Paper show with self-scoring: one mystery box for everyone who got the question right. */
+  hostBox(i) {
+    const r = this.s.round;
+    if (!r || r.bonus !== 'classbox' || r.box) return;
+    const prize = weighted([{ w: 30, k: 'pts', amt: 20 }, { w: 30, k: 'pts', amt: 50 }, { w: 18, k: 'pts', amt: 100 }, { w: 6, k: 'pts', amt: 200 }, { w: 16, k: 'double' }], this.rng);
+    r.box = { i: clamp(Number(i) || 0, 0, 2), k: prize.k, amt: prize.k === 'pts' ? round10(prize.amt * r.mult) : r.worth };
+    this.emit('prize', { prize: { k: 'pts', amt: r.box.amt } });
+    this.changed();
+  }
+
   /** Paper mode: a team at the board picks box i. */
   hostDip(pid, i) { const p = this.s.players[pid]; if (p) this._dip(p, this.s.round && this.s.round.qk, i); }
 
