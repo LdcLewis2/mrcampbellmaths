@@ -66,10 +66,13 @@ Reviews of the two platforms that pupils this age ask for by name point to the s
 questions, power-ups, random events, stealing from other players, and choices to make between questions. One teacher guide sums up Blooket's
 gold-stealing mode as "chaos in the best way". The same reviews carry a warning: pupils can end up concentrating on the game rather than the maths.
 
-**In the game:** seven different rounds, three power-ups, chests with gold, bandits and steals, a wheel one pupil spins for everyone, a risk-or-safe
+**In the game:** nine different rounds on devices, three power-ups, chests with gold, bandits and steals, a wheel one pupil spins for everyone, a risk-or-safe
 choice in the rocket race and a bet on the final question. Almost all of it is only unlocked by a right answer, so the maths stays the way in.
-Since this is an end-of-term treat, the balance is deliberately tilted towards play, and one round (trap doors) has no questions at all:
-it is pure nerve, and pupils who fall become ghosts who vote on where the next trap goes, so nobody sits out.
+Since this is an end-of-term treat, the balance is deliberately tilted towards play, and three rounds have no questions at all.
+Trap doors is pure nerve, and pupils who fall become ghosts who vote on where the next trap goes, so nobody sits out.
+Stop the clock and How many? are won by whoever gets closest to a target, so every pupil has the same chance whatever their
+times tables are like. How many? still slips some maths in: its second go shows a neat array, and pupils who spot the rows and
+columns can multiply instead of guessing.
 
 Sources: [Differentiated Teaching, Blooket vs Gimkit](https://www.differentiatedteaching.com/blooket),
 [Game-based learning course notes on Blooket's strengths and limits](https://sites.google.com/view/gbl-edcp544/blooket/strengths-limitations)

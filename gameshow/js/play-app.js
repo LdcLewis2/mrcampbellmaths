@@ -1,5 +1,5 @@
 // The pupil's screen: join with a code and a nickname, then play along.
-import { html, render, useState, useEffect, useRef, useMemo, Avatar, MathText, Shape, Icon, MysteryBox, Chest, Boss, Rocket, Door, ANSWER_STYLES, PRIZE_TEXT, chestText } from './ui.js';
+import { html, render, useState, useEffect, useRef, useMemo, Avatar, MathText, Shape, Icon, MysteryBox, Chest, Boss, Rocket, Door, ANSWER_STYLES, PRIZE_TEXT, chestText, Stopwatch, fmtSecs } from './ui.js';
 import { createTransport, transportKind } from './transport.js';
 import { loadPlayer, savePlayer } from './store.js';
 import { uid, cleanCode, fmtNum, ordinal, clamp, shuffle, makeRng, hashStr, deobf } from './util.js';
@@ -192,18 +192,19 @@ function Emotes() {
   </div>`;
 }
 
-function Keypad({ onSubmit, disabled }) {
+function Keypad({ onSubmit, disabled, whole = false, hint = 'Type your answer' }) {
   const [v, setV] = useState('');
-  const press = (k) => { buzz(8); setV((cur) => (k === 'del' ? cur.slice(0, -1) : cur.length < 12 ? cur + k : cur)); };
-  const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', 'del'];
+  const max = whole ? 4 : 12;
+  const press = (k) => { if (!k) return; buzz(8); setV((cur) => (k === 'del' ? cur.slice(0, -1) : cur.length < max ? cur + k : cur)); };
+  const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', whole ? '' : '.', '0', 'del'];
   return html`<div class="keypad">
-    <div class="keypad-screen" aria-live="polite">${v || html`<span class="ghost">Type your answer</span>`}</div>
+    <div class="keypad-screen" aria-live="polite">${v || html`<span class="ghost">${hint}</span>`}</div>
     <div class="keypad-keys">
-      ${keys.map((k) => html`<button type="button" class=${'key' + (k === 'del' ? ' key-del' : '')} onClick=${() => press(k)} aria-label=${k === 'del' ? 'Delete' : k}>${k === 'del' ? '⌫' : k}</button>`)}
+      ${keys.map((k) => (k ? html`<button type="button" class=${'key' + (k === 'del' ? ' key-del' : '')} onClick=${() => press(k)} aria-label=${k === 'del' ? 'Delete' : k}>${k === 'del' ? '⌫' : k}</button>` : html`<span class="key key-gap" aria-hidden="true"></span>`))}
     </div>
-    <div class="keypad-extra">
-      <button type="button" class="key key-sm" onClick=${() => press('-')} aria-label="Minus">−</button>
-      <button type="button" class="key key-sm" onClick=${() => press('/')} aria-label="Fraction bar">/</button>
+    <div class=${'keypad-extra' + (whole ? ' only-go' : '')}>
+      ${whole ? null : html`<button type="button" class="key key-sm" onClick=${() => press('-')} aria-label="Minus">−</button>
+      <button type="button" class="key key-sm" onClick=${() => press('/')} aria-label="Fraction bar">/</button>`}
       <button type="button" class="btn btn-go keypad-go" disabled=${!v || disabled} onClick=${() => onSubmit(v)}>Lock it in</button>
     </div>
   </div>`;
@@ -268,6 +269,8 @@ function SyncRound({ snap, me }) {
   if (r.ph === 'intro') return html`<div class="p-card p-intro"><small>Round ${snap.ri + 1}</small><h2>${info.name}</h2><p>${info.how}</p></div>`;
   if (r.ph === 'wager') return html`<${Wager} snap=${snap} me=${me} />`;
   if (r.ph === 'pick' || r.ph === 'drop') return html`<${DoorsTurn} snap=${snap} me=${me} />`;
+  if (r.ph === 'go') return r.ty === 'clock' ? html`<${ClockGo} key=${r.id + ':' + r.step} snap=${snap} me=${me} />` : html`<${JarGo} key=${r.id + ':' + r.step} snap=${snap} me=${me} />`;
+  if (r.ph === 'res') return html`<${NearResult} key=${r.id + ':' + r.step} snap=${snap} me=${me} />`;
   if (r.ph === 'outro' && r.ty === 'doors') return html`<${Standing} snap=${snap} me=${me} note=${me.x.al ? `You survived the trap doors: +${fmtNum(r.bonusPts || 0)}` : ''} />`;
   if (r.ph === 'ask' && r.q) {
     if (answered) return html`<div class="p-card p-locked">
@@ -425,6 +428,93 @@ function Standing({ snap, me, note }) {
     <p class="pts">${fmtNum(me.s)}</p>
     ${note ? html`<p class="award">${note}</p>` : null}
     ${above && above.s > me.s ? html`<p class="muted">${fmtNum(above.s - me.s)} behind ${above.n}</p>` : null}
+    <${Emotes} />
+  </div>`;
+}
+
+// ---------- no-question games: stop the clock, how many ----------
+const NEAR_WORDS = ['Bullseye', 'So close', 'Close', 'Not far off', 'A long way off'];
+const nearAck = (r) => (s, m) => !m || (m.x.ng && m.x.ng.k === r.step) || !s.r || s.r.id !== r.id || s.r.ph !== 'go' || s.r.step !== r.step;
+
+function ClockGo({ snap, me }) {
+  const r = snap.r;
+  // This device's own start line. Every pupil is timed against their own screen, so a slow connection costs nobody anything.
+  const start = useRef(null);
+  if (!start.current || start.current.goAt !== r.t.goAt) start.current = { goAt: r.t.goAt, at: performance.now() + (r.t.goAt - client.hostNow()) };
+  const [, tick] = useState(0);
+  const [stopped, setStopped] = useState(false);
+  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 40); return () => clearInterval(id); }, []);
+  const el = performance.now() - start.current.at;
+  const done = stopped || (me.x.ng && me.x.ng.k === r.step);
+  const stop = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const ms = Math.round(performance.now() - start.current.at);
+    if (done || ms < 0 || snap.paused) return;
+    buzz(60); setStopped(true);
+    client.intent('near:' + r.id + ':' + r.step, { t: 'near', k: r.step, v: ms }, nearAck(r));
+  };
+  const face = el < 0 ? String(Math.min(3, Math.ceil(-el / 1000))) : el < 2000 ? fmtSecs(el) : '?';
+  if (done) return html`<div class="p-card p-near">
+    <div class="p-watch"><${Stopwatch} face="?" mode="stopped" /></div>
+    <h2>Stopped</h2><p class="muted">Eyes on the board to see how close you were</p>
+  </div>`;
+  return html`<div class="p-card p-near">
+    <p class="near-goal">Stop at <b>${fmtSecs(r.near.target)}</b></p>
+    <div class="p-watch"><${Stopwatch} face=${face} /></div>
+    <button type="button" class=${'stop-btn' + (el >= 0 ? ' live' : '')} disabled=${el < 0} onPointerDown=${stop} onKeyDown=${(e) => { if (e.key === ' ' || e.key === 'Enter') stop(e); }}>${el < 0 ? 'Get ready' : 'STOP'}</button>
+    <p class="muted">${el < 0 ? 'Your clock hides after two seconds' : el < 2000 ? 'Keep counting' : 'Count in your head'}</p>
+  </div>`;
+}
+
+function JarGo({ snap, me }) {
+  const r = snap.r;
+  const [, tick] = useState(0);
+  const [sent, setSent] = useState(null);
+  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 200); return () => clearInterval(id); }, []);
+  const now = client.hostNow();
+  const done = sent !== null || (me.x.ng && me.x.ng.k === r.step);
+  const submit = (txt) => {
+    const v = parseInt(String(txt).replace(/[^0-9]/g, ''), 10);
+    if (done || !Number.isFinite(v)) return;
+    buzz(25); setSent(v);
+    client.intent('near:' + r.id + ':' + r.step, { t: 'near', k: r.step, v }, nearAck(r));
+  };
+  if (done) return html`<div class="p-card p-locked">
+    <div class="result-face wait"><${Avatar} spec=${me.a} cls="av-xl bob" /><${Icon} name="lock" /></div>
+    <h2>Locked in</h2>${sent !== null ? html`<p>You said <b>${sent}</b></p>` : null}
+    <p class="muted">Waiting for everyone else</p>
+  </div>`;
+  if (now < r.t.hideAt) return html`<div class="p-card p-near">
+    <div class="look-up"><${Icon} name="dots" /></div>
+    <h2>Eyes on the board</h2>
+    <p class="muted">How many spots can you see? They will not be there for long.</p>
+  </div>`;
+  return html`<div class="p-ask">
+    <${TimeBar} start=${r.t.hideAt} end=${r.t.phaseEnd} />
+    <h2 class="p-q">How many were there?</h2>
+    <${Keypad} whole=${true} hint="Your best estimate" onSubmit=${submit} />
+  </div>`;
+}
+
+function NearResult({ snap, me }) {
+  const r = snap.r; const ng = me.x.ng && me.x.ng.k === r.step ? me.x.ng : null;
+  const clock = r.ty === 'clock'; const target = r.near ? r.near.target : 0;
+  const good = ng && ng.band <= 2;
+  useEffect(() => { if (ng && (ng.top || ng.band <= 1)) { buzz([30, 40, 30, 40, 60]); burst({ x: 0.5, y: 0.35, count: ng.top ? 90 : 45, power: 0.8 }); } else buzz(60); }, []);
+  if (!ng) return html`<div class="p-card p-result is-wrong">
+    <h2>${clock ? 'You did not stop the clock' : 'No guess that time'}</h2>
+    <p>${clock ? html`The target was <b>${fmtSecs(target)}</b> seconds` : html`There were <b>${target}</b>`}</p>
+    <${Emotes} />
+  </div>`;
+  const diff = ng.v - target;
+  return html`<div class=${'p-card p-result p-near-res ' + (good ? 'is-right' : 'is-far')}>
+    ${ng.top ? html`<p class="award"><${Icon} name="star" /> Closest in the class</p>` : null}
+    <h2>${NEAR_WORDS[ng.band]}</h2>
+    <p class="near-mine">${clock ? fmtSecs(ng.v) : ng.v}</p>
+    <p>${clock
+      ? (ng.err < 10 ? 'Right on the target' : html`<b>${fmtSecs(ng.err)}</b> seconds ${diff > 0 ? 'late' : 'early'}. The target was ${fmtSecs(target)}`)
+      : (ng.err === 0 ? 'Spot on' : html`There were <b>${target}</b>. You were ${ng.err} ${diff > 0 ? 'over' : 'under'}`)}</p>
+    <p class="pts">+${fmtNum(ng.pts)}</p>
     <${Emotes} />
   </div>`;
 }

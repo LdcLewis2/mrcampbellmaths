@@ -2,7 +2,7 @@
 import { html, render, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
 import { avatarSvg } from './avatars.js';
 import { mathHtml } from './questions.js';
-import { clamp, fmtNum } from './util.js';
+import { clamp, fmtNum, makeRng } from './util.js';
 import { WHEEL_WEDGES } from './game.js';
 
 export { html, render, useState, useEffect, useRef, useMemo, useCallback };
@@ -74,6 +74,8 @@ const ICONS = {
   plus: html`<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.800" stroke-linecap="round"/>`,
   back: html`<path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>`,
   shuffle: html`<path d="M3 7h3.500c5 0 6 10 11 10H21M3 17h3.500c1.700 0 2.900-1.200 4-2.700M21 7h-3.500c-1.700 0-2.900 1.200-4 2.700M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>`,
+  clock: html`<circle cx="12" cy="13.500" r="8" fill="#fff8e7" stroke="#141a3d" stroke-width="2"/><path d="M10 2.500h4M12 2.500v3M12 9v4.500l3 2" fill="none" stroke="#141a3d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  dots: html`<circle cx="6" cy="7" r="3" fill="#ffc93c" stroke="#141a3d" stroke-width="1.800"/><circle cx="16.500" cy="6" r="3" fill="#2ee6c8" stroke="#141a3d" stroke-width="1.800"/><circle cx="11" cy="16.500" r="3" fill="#ff5a5f" stroke="#141a3d" stroke-width="1.800"/><circle cx="19" cy="15" r="2.200" fill="#3d8bff" stroke="#141a3d" stroke-width="1.800"/>`,
   wifi: html`<path d="M2.500 9a14 14 0 0119 0M6 12.500a9 9 0 0112 0M9.300 16a4.300 4.300 0 015.400 0" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><circle cx="12" cy="19.500" r="1.600" fill="currentColor"/>`,
 };
 export function Icon({ name, cls = '' }) {
@@ -233,3 +235,59 @@ export function qrSvg(text) {
     return `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#141a3d"/></svg>`;
   } catch (e) { return ''; }
 }
+
+
+// ---------- the no-question games ----------
+
+/** A stopwatch. `face` is what shows in the window: a time, "?" or a countdown number. */
+export function Stopwatch({ face = '', mode = '' }) {
+  return html`<svg class=${'art watch-art' + (mode ? ' is-' + mode : '')} viewBox="0 0 120 138" aria-hidden="true">
+    <rect x="50" y="4" width="20" height="16" rx="4" fill="#ffc93c" stroke="#141a3d" stroke-width="5"/>
+    <rect x="92" y="24" width="14" height="12" rx="3" fill="#ff5a5f" stroke="#141a3d" stroke-width="4.500" transform="rotate(40 99 30)"/>
+    <circle cx="60" cy="78" r="54" fill="#ff5a5f" stroke="#141a3d" stroke-width="6"/>
+    <circle cx="60" cy="78" r="41" fill="#fff8e7" stroke="#141a3d" stroke-width="5"/>
+    <g class="watch-ticks" stroke="#141a3d" stroke-width="3.500" stroke-linecap="round">
+      <path d="M60 42v7M60 107v7M24 78h7M89 78h7"/>
+    </g>
+    <text x="60" y="89" text-anchor="middle" font-family="Lilita One, sans-serif" font-size=${String(face).length > 3 ? 25 : 34} fill="#141a3d">${face}</text>
+  </svg>`;
+}
+
+/** Where the spots go for "How many?". The same seed always gives the same picture. */
+export function spotPositions(jar) {
+  const W = 160; const H = 90; const out = [];
+  if (!jar) return { W, H, r: 4, spots: out };
+  if (jar.mode === 'array') {
+    const gap = Math.min((W - 24) / jar.cols, (H - 16) / jar.rows);
+    const r = Math.min(5.200, gap * 0.36);
+    const x0 = W / 2 - (gap * (jar.cols - 1)) / 2; const y0 = H / 2 - (gap * (jar.rows - 1)) / 2;
+    for (let i = 0; i < jar.rows; i++) for (let j = 0; j < jar.cols; j++) out.push([x0 + j * gap, y0 + i * gap]);
+    return { W, H, r, spots: out };
+  }
+  const rng = makeRng(jar.seed || 1);
+  const r = jar.n > 40 ? 3.300 : jar.n > 22 ? 3.900 : 4.800;
+  let need = r * 2.500; let tries = 0;
+  while (out.length < jar.n && tries < 20000) {
+    tries++;
+    if (tries % 2500 === 0) need *= 0.900; // very crowded: let them sit a little closer
+    const x = r + 3 + rng() * (W - 2 * r - 6); const y = r + 3 + rng() * (H - 2 * r - 6);
+    if (out.every(([a, b]) => (a - x) * (a - x) + (b - y) * (b - y) >= need * need)) out.push([x, y]);
+  }
+  while (out.length < jar.n) out.push([r + 3 + rng() * (W - 2 * r - 6), r + 3 + rng() * (H - 2 * r - 6)]);
+  return { W, H, r, spots: out };
+}
+
+const SPOT_COLORS = ['#ffc93c', '#2ee6c8', '#ff5a5f', '#3d8bff', '#ffffff'];
+/** The board for "How many?": spots when `show` is on, a curtain when it is not. */
+export function SpotField({ jar, show = true, cls = '' }) {
+  const f = spotPositions(jar);
+  const color = jar && jar.mode === 'array' ? SPOT_COLORS[(jar.seed || 0) % 3] : null;
+  return html`<svg class=${'art spot-field ' + (show ? 'is-show ' : 'is-hidden ') + cls} viewBox=${`0 0 ${f.W} ${f.H}`} aria-hidden="true">
+    <rect x="1.500" y="1.500" width=${f.W - 3} height=${f.H - 3} rx="7" fill="#141a3d" stroke="#2b3470" stroke-width="2"/>
+    ${show ? f.spots.map(([x, y], i) => html`<g><circle cx=${x.toFixed(1)} cy=${y.toFixed(1)} r=${f.r} fill=${color || SPOT_COLORS[i % SPOT_COLORS.length]} stroke="#0b1030" stroke-width="1.200"/><circle cx=${(x - f.r * 0.300).toFixed(1)} cy=${(y - f.r * 0.320).toFixed(1)} r=${(f.r * 0.240).toFixed(2)} fill="rgba(255,255,255,.75)"/></g>`)
+    : html`<text x=${f.W / 2} y=${f.H / 2 + 14} text-anchor="middle" font-family="Lilita One, sans-serif" font-size="44" fill="#2b3470">?</text>`}
+  </svg>`;
+}
+
+/** How a time in milliseconds is written: 5.12 */
+export const fmtSecs = (ms) => (Math.max(0, ms) / 1000).toFixed(2);

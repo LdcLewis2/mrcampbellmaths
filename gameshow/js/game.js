@@ -26,12 +26,16 @@ export const ROUND_INFO = {
     how: 'Each right answer fires your rocket. Play it steady, or risk the turbo?' },
   doors: { name: 'Trap doors', kind: 'sync', icon: 'door',
     how: 'No questions. Pick a door and hope. Fall through the trap and you become a ghost, and the ghosts choose the next trap.' },
+  clock: { name: 'Stop the clock', kind: 'sync', icon: 'clock',
+    how: 'No questions. Your stopwatch hides after two seconds. Count in your head and stop it as close to the target as you can.' },
+  jar: { name: 'How many?', kind: 'sync', icon: 'dots',
+    how: 'No questions. Spots flash up on the board for a few seconds. Estimate how many there were. Closest wins.' },
   wager: { name: 'Double or nothing', kind: 'sync', icon: 'dice',
     how: 'The final question. Decide how many points to risk before you see it.',
     paperHow: 'The final question. Decide how many points to risk before you see it.' },
 };
 
-export const DEVICE_ROUNDS = ['quickfire', 'goldrush', 'doors', 'wheel', 'boss', 'rocket', 'wager'];
+export const DEVICE_ROUNDS = ['quickfire', 'goldrush', 'doors', 'clock', 'jar', 'wheel', 'boss', 'rocket', 'wager'];
 export const PAPER_ROUNDS = ['quickfire', 'chests', 'wheel', 'boss', 'wager'];
 
 export const DEFAULT_CFG = {
@@ -63,9 +67,9 @@ export const teamDefs = (n) => TEAM_DEFS.slice(0, clamp(n, 2, TEAM_DEFS.length))
 const ORDER = {
   devices: {
     300: ['quickfire', 'goldrush', 'wager'],
-    600: ['quickfire', 'goldrush', 'doors', 'boss', 'wheel', 'wager'],
-    900: ['quickfire', 'goldrush', 'wheel', 'doors', 'boss', 'rocket', 'wager'],
-    1200: ['quickfire', 'goldrush', 'wheel', 'doors', 'boss', 'rocket', 'quickfire', 'goldrush', 'wager'],
+    600: ['quickfire', 'goldrush', 'clock', 'boss', 'doors', 'wheel', 'wager'],
+    900: ['quickfire', 'goldrush', 'jar', 'wheel', 'doors', 'boss', 'clock', 'rocket', 'wager'],
+    1200: ['quickfire', 'goldrush', 'jar', 'wheel', 'doors', 'boss', 'clock', 'rocket', 'quickfire', 'goldrush', 'wager'],
   },
   paper: {
     300: ['quickfire', 'chests', 'wager'],
@@ -81,8 +85,15 @@ const ORDER = {
     1200: ['quickfire', 'wheel', 'quickfire', 'wheel', 'quickfire', 'wager'],
   },
 };
-const WEIGHT = { quickfire: 1, wheel: 1.15, chests: 1.15, goldrush: 1.3, boss: 1.2, rocket: 1.2, wager: 0, doors: 0 };
-const DOORS_SECS = 72;    // trap doors is a fixed-length round
+const WEIGHT = { quickfire: 1, wheel: 1.15, chests: 1.15, goldrush: 1.3, boss: 1.2, rocket: 1.2, wager: 0, doors: 0, clock: 0, jar: 0 };
+// Rounds with no questions run for a set length whatever the show length.
+const FIXED_SECS = { doors: 72, clock: 72, jar: 78 };
+// "Closest to the target" games: stop the clock, how many.
+const NEAR = { clock: true, jar: true };
+const NEAR_STEPS = 3;
+const NEAR_PTS = [200, 150, 100, 60, 30];   // bullseye, very close, close, near, a long way off
+const CLOCK_TARGETS = [[5000], [3140, 4200, 6500], [7770, 8000, 9990, 10000]]; // milliseconds, one list per go
+const JAR_SHOW_MS = 3800;  // how long the spots stay on the board
 const DOOR_STEPS = 4;
 const FINAL_RESERVE = 65; // seconds kept back for the final question
 
@@ -93,7 +104,12 @@ export function buildPlan(cfg) {
   const keys = Object.keys(table).map(Number).sort((a, b) => a - b);
   const key = keys.reduce((best, k) => (Math.abs(k - cfg.durationSec) < Math.abs(best - cfg.durationSec) ? k : best), keys[0]);
   const allowed = cfg.rounds && cfg.rounds.length ? cfg.rounds : (cfg.play === 'paper' ? PAPER_ROUNDS : DEVICE_ROUNDS);
-  let plan = table[key].filter((t) => allowed.includes(t));
+  // Keep the rounds the teacher left switched on. Where one was switched off, its place goes to a
+  // round that is switched on but would not normally appear in a show of this length.
+  const base = table[key];
+  const spare = allowed.filter((t) => t !== 'wager' && !base.includes(t) && ROUND_INFO[t]);
+  let plan = [];
+  for (const t of base) { if (allowed.includes(t)) plan.push(t); else if (t !== 'wager' && spare.length) plan.push(spare.shift()); }
   if (!plan.some((t) => t !== 'wager')) plan = ['quickfire', ...plan];
   // Avoid the same round twice in a row where another is available.
   return plan.map((type) => ({ type }));
@@ -185,7 +201,7 @@ export class Game {
     return {
       id, tok, name, av, team: null, score: 0, rank: 1, streak: 0, best: 0, right: 0, wrong: 0,
       joinedAt: this.now(), seen: this.now(), pu: { double: 0, shield: 0, fifty: 0 },
-      a: null, dip: null, sp: null, wg: null, dr: null, act: {}, note: null,
+      a: null, dip: null, sp: null, wg: null, dr: null, ng: null, act: {}, note: null,
       st: { dmg: 0, gold: 0, stolen: 0, luck: 0, fastMs: 0, fastN: 0, moon: 0, low: 1 },
     };
   }
@@ -219,6 +235,7 @@ export class Game {
       case 'spin': if (r && r.wheel && r.wheel.st === 'wait' && r.wheel.sp === p.id) this._spin(); break;
       case 'wager': this._wager(p, m.pct); break;
       case 'door': this._door(p, m); break;
+      case 'near': this._near(p, m); break;
       case 'chest': case 'miss': case 'hit': case 'boost': this._solo(p, m); break;
       default: break;
     }
@@ -306,9 +323,11 @@ export class Game {
       return;
     }
     switch (r.ph) {
-      case 'intro': return r.type === 'wager' ? this._wagerPhase() : r.type === 'doors' ? this._doorsPick() : this._ask();
+      case 'intro': return r.type === 'wager' ? this._wagerPhase() : r.type === 'doors' ? this._doorsPick() : NEAR[r.type] ? this._nearGo() : this._ask();
       case 'pick': return this._doorsDrop();
       case 'drop': return this._doorsAfter();
+      case 'go': return this._nearResults();
+      case 'res': return this._nearAfter();
       case 'wager': return this._ask();
       case 'ask': return this._lock();
       case 'mark': return this.confirmMarks();
@@ -364,6 +383,14 @@ export class Game {
         break;
       }
       case 'drop': if (auto && t >= r.t.phaseEnd) this._doorsAfter(); break;
+      case 'go': {
+        const on = this.online();
+        const all = on.length > 0 && on.every((p) => p.ng && p.ng.k === r.step);
+        if (all && !r.t.allIn) r.t.allIn = t;
+        if (t >= r.t.phaseEnd || (r.t.allIn && t >= r.t.allIn + 900 && t >= (r.t.hideAt || 0))) this._nearResults();
+        break;
+      }
+      case 'res': if (auto && t >= r.t.phaseEnd) this._nearAfter(); break;
       case 'reveal': if (auto && t >= r.t.phaseEnd) this._afterReveal(); break;
       case 'bonus': {
         if (r.bonus === 'wheel') {
@@ -397,11 +424,11 @@ export class Game {
     const type = s.plan[i].type;
     const later = s.plan.slice(i);
     const hasFinal = later.some((x, k) => k > 0 && x.type === 'wager');
-    const doorsLater = later.filter((x, k) => k > 0 && x.type === 'doors').length;
-    const remaining = (s.clock.endsAt - t) / 1000 - (hasFinal ? FINAL_RESERVE : 0) - doorsLater * DOORS_SECS;
+    const fixedLater = sum(later.slice(1), (x) => FIXED_SECS[x.type] || 0);
+    const remaining = (s.clock.endsAt - t) / 1000 - (hasFinal ? FINAL_RESERVE : 0) - fixedLater;
     if (type !== 'wager' && remaining < 22 && !this.isPaper) return this._startRound(i + 1); // out of time: go to the final
     const wsum = sum(later, (x) => WEIGHT[x.type]) || 1;
-    const budget = type === 'wager' ? FINAL_RESERVE : type === 'doors' ? DOORS_SECS : Math.max(30, remaining * WEIGHT[type] / wsum);
+    const budget = type === 'wager' ? FINAL_RESERVE : FIXED_SECS[type] || Math.max(30, remaining * WEIGHT[type] / wsum);
     const info = ROUND_INFO[type];
     const kind = this.isPaper ? 'sync' : info.kind;
     const mult = 1 + 0.15 * i;
@@ -411,7 +438,9 @@ export class Game {
       t: { start: t, phaseEnd: t + (kind === 'solo' ? 7000 : 5500), budgetEnd: t + budget * 1000 },
       qi: -1, qn: 1, qk: '', q: null, bonus: null,
     };
-    for (const p of this.list()) { p.a = null; p.dip = null; p.sp = null; p.wg = null; p.act = {}; p.note = null; p.dr = null; }
+    for (const p of this.list()) { p.a = null; p.dip = null; p.sp = null; p.wg = null; p.act = {}; p.note = null; p.dr = null; p.ng = null; }
+    // Short of time: two goes instead of three.
+    if (NEAR[type]) { r.step = 0; r.steps = remaining < FIXED_SECS[type] - 20 && !this.isPaper ? NEAR_STEPS - 1 : NEAR_STEPS; r.near = null; r.res = null; }
     if (type === 'doors') { r.step = 0; r.steps = DOOR_STEPS; r.alive = this.list().map((p) => p.id); r.trap = null; r.jam = false; r.fell = []; r.caught = 0; }
     if (kind === 'solo') {
       r.runSec = Math.round(clamp(budget - 15, 40, 240));
@@ -451,7 +480,7 @@ export class Game {
         let allowed = (s.cfg.rounds && s.cfg.rounds.length ? s.cfg.rounds : DEVICE_ROUNDS).filter((x) => x !== 'wager');
         // Only a little time spare: a couple of quick questions fit best.
         if (spare < 80 && allowed.some((x) => x === 'quickfire' || x === 'wheel')) allowed = allowed.filter((x) => x === 'quickfire' || x === 'wheel');
-        else if (spare < DOORS_SECS + 10) allowed = allowed.filter((x) => x !== 'doors');
+        else allowed = allowed.filter((x) => !FIXED_SECS[x] || spare >= FIXED_SECS[x] + 10);
         if (allowed.length) {
           const played = s.history.map((h) => h.type);
           const lastSeen = (x) => played.lastIndexOf(x);
@@ -537,6 +566,77 @@ export class Game {
       return this._roundOutro();
     }
     this._doorsPick();
+  }
+
+  // ---------- closest to the target: stop the clock, how many ----------
+  /** What goes on the board for one go of "How many?": a loose scatter, then a neat array, then a big scatter. */
+  _jar(step) {
+    const rnd = (lo, hi) => lo + Math.floor(this.rng() * (hi - lo + 1));
+    const seed = Math.floor(this.rng() * 1e9);
+    if (step === 2) { const rows = rnd(3, 6); const cols = rnd(5, 9); return { mode: 'array', rows, cols, n: rows * cols, seed }; }
+    return { mode: 'scatter', n: step === 1 ? rnd(9, 17) : rnd(26, 58), seed };
+  }
+  _nearGo() {
+    const r = this.s.round; const t = this.now();
+    r.step++; r.ph = 'go'; r.res = null; delete r.t.allIn; delete r.t.hideAt;
+    for (const p of this.list()) p.ng = null;
+    if (r.type === 'clock') {
+      const target = pick(CLOCK_TARGETS[Math.min(r.step, CLOCK_TARGETS.length) - 1], this.rng);
+      r.near = { target };
+      r.t.goAt = t + 4500;                       // "3, 2, 1" first
+      r.t.phaseEnd = r.t.goAt + target + 3500;   // still running after this: too late
+    } else {
+      const jar = this._jar(r.step);
+      r.near = { target: jar.n, jar };
+      r.t.goAt = t + 3500;                       // "eyes on the board"
+      r.t.hideAt = r.t.goAt + JAR_SHOW_MS;
+      r.t.phaseEnd = r.t.hideAt + 11000;
+    }
+    this.emit('phase', { ph: 'go' });
+    this.changed();
+  }
+  /** A player's go: how long their stopwatch ran (milliseconds), or how many they think there were. */
+  _near(p, m) {
+    const r = this.s.round; const t = this.now();
+    if (!r || !NEAR[r.type] || r.ph !== 'go' || m.k !== r.step || (p.ng && p.ng.k === r.step)) return;
+    let v = Math.round(Number(m.v));
+    if (!Number.isFinite(v)) return;
+    // Times are kept to a hundredth of a second, the same as the board shows, so a tie on screen is a real tie.
+    if (r.type === 'clock') { if (t < r.t.goAt - 500) return; v = clamp(Math.round(v / 10) * 10, 0, 60000); }
+    else v = clamp(v, 0, 9999);
+    p.ng = { k: r.step, v };
+    this.emit('answer', { pid: p.id });
+    this.changed();
+  }
+  _nearResults() {
+    const r = this.s.round; const t = this.now();
+    if (r.ph !== 'go') return;
+    const target = r.near.target;
+    const rows = this.list().filter((p) => p.ng && p.ng.k === r.step)
+      .map((p) => ({ p, err: Math.abs(p.ng.v - target) })).sort((a, b) => a.err - b.err);
+    const best = rows.length ? rows[0].err : null;
+    rows.forEach(({ p, err }, i) => {
+      const rel = err / Math.max(1, target);
+      const band = r.type === 'clock'
+        ? (err <= 50 ? 0 : err <= 150 ? 1 : err <= 350 ? 2 : err <= 750 ? 3 : 4)
+        : (err === 0 ? 0 : rel <= 0.05 || err <= 1 ? 1 : rel <= 0.12 ? 2 : rel <= 0.25 ? 3 : 4);
+      const top = err === best;
+      const pts = round10(NEAR_PTS[band] * r.mult) + (top ? round10(100 * r.mult) : 0);
+      p.score += pts;
+      if (top) p.st.close = (p.st.close || 0) + 1;
+      Object.assign(p.ng, { err, band, pts, pos: i + 1, top: top ? 1 : 0 });
+    });
+    r.res = { target, n: rows.length, order: rows.map((x) => x.p.id), bull: rows.filter((x) => x.p.ng.band === 0).length };
+    r.ph = 'res'; r.t.phaseEnd = t + (r.type === 'jar' ? 9500 : 8500);
+    this._rank();
+    this.emit('near', { n: rows.length, bull: r.res.bull });
+    this.changed();
+  }
+  _nearAfter() {
+    const r = this.s.round;
+    if (r.ph !== 'res') return;
+    if (r.step >= r.steps) return this._roundOutro();
+    this._nearGo();
   }
 
   // ---------- questions everyone answers together ----------
@@ -1055,6 +1155,7 @@ export class Game {
       { k: 'sharp', name: 'Sharpshooter', v: (p) => (p.right + p.wrong >= 5 ? Math.round(100 * p.right / (p.right + p.wrong)) : 0), min: 60, fmt: (v) => `${v}% of answers right` },
       { k: 'lucky', name: 'Lucky duck', v: (p) => p.st.luck, min: 100, fmt: (v) => `${v} points from mystery boxes` },
       { k: 'moon', name: 'First on the moon', v: (p) => (p.st.moon === 1 ? 1 : 0), min: 1, fmt: () => 'Won the rocket race' },
+      { k: 'close', name: 'On the button', v: (p) => p.st.close || 0, min: 1, fmt: (v) => (v === 1 ? 'Closest to the target' : `Closest to the target ${v} times`) },
       { k: 'doors', name: 'Trap door survivor', v: (p) => (p.st.doors ? 1 + p.score / 1e6 : 0), min: 1, fmt: () => 'Made it past every trap door' },
       { k: 'thief', name: 'Master thief', v: (p) => p.st.stolen, min: 40, fmt: (v) => `${v} points pinched` },
       { k: 'fast', name: 'Lightning fingers', v: (p) => (p.st.fastN >= 3 && !this.s.cfg.calm ? Math.round(100000 / (p.st.fastMs / p.st.fastN + 500)) : 0), min: 1, fmt: (_, p) => `Fastest right answers: ${(p.st.fastMs / p.st.fastN / 1000).toFixed(1)}s on average` },
@@ -1100,6 +1201,7 @@ export class Game {
         if (p.wg) x.wg = p.wg;
         if (r.wheel && r.wheel.gains && r.wheel.gains[p.id] !== undefined) x.gain = r.wheel.gains[p.id];
         if (r.type === 'doors') { x.al = r.alive.includes(p.id) ? 1 : 0; if (p.dr && p.dr.k === r.step) x.dr = p.dr; if (r.fell.includes(p.id)) x.fell = 1; }
+        if (NEAR[r.type] && p.ng && p.ng.k === r.step) x.ng = r.ph === 'res' ? p.ng : { k: p.ng.k }; // nobody's go is shown until the results
       } else if (r && p.sp) {
         x.seq = p.sp.seq; x.out = p.sp.out; x.g = p.sp.g; x.h = p.sp.h; x.d = p.sp.d;
         if (p.note) x.note = p.note;
@@ -1115,6 +1217,12 @@ export class Game {
       if (r.rv) R.rv = { ci: r.rv.ci, ans: r.rv.ans, counts: r.rv.counts, nRight: r.rv.nRight, nAns: r.rv.nAns };
       if (r.kind === 'sync') R.na = this.list().filter((p) => p.a && p.a.qk === r.qk && p.a.at).length;
       if (r.wheel) R.wheel = { sp: r.wheel.sp, st: r.wheel.st, w: r.wheel.w };
+      if (NEAR[r.type]) {
+        R.step = r.step; R.steps = r.steps;
+        // The clock's target is public. The number of spots stays secret until the results.
+        if (r.near && (r.type === 'clock' || r.ph === 'res')) R.near = { target: r.near.target };
+        if (r.res) R.res = { n: r.res.n, top: r.res.order.slice(0, 3) };
+      }
       if (r.type === 'doors') { R.step = r.step; R.steps = r.steps; R.nAlive = r.alive.length; R.bonusPts = r.bonusPts; if (r.ph !== 'pick') { R.trap = r.trap; R.jam = r.jam; R.caught = r.caught; } }
       if (r.kind === 'solo') {
         R.runSec = r.runSec; R.pool = !!r.pool;

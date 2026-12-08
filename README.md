@@ -65,6 +65,7 @@ node --test tests/engine.test.mjs       # the engine: whole shows played by robo
 python3 tests/serve.py 8765 &           # then, with Playwright installed:
 python3 tests/e2e.py devices 5          # a full show in a real browser
 python3 tests/e2e.py paper 10
+python3 tests/near.py                   # the two no-question games, with screenshots
 ```
 
 ### Credits

@@ -38,6 +38,10 @@ function runShow(show, { skill = 0.8, maxMs = 40 * 60 * 1000, pace = 1 } = {}) {
       if (r.kind === 'sync') {
         if (r.ph === 'pick' && !(p.dr && p.dr.k === r.step) && rng() < 0.3) g.handle({ t: 'door', id, tok, k: r.step, v: Math.floor(rng() * 3) });
         if (r.ph === 'wager' && !p.wg) g.handle({ t: 'wager', id, tok, pct: [10, 25, 50, 100][Math.floor(rng() * 4)] });
+        if (r.ph === 'go' && !(p.ng && p.ng.k === r.step) && g.now() >= (r.t.hideAt || r.t.goAt) && rng() < 0.25) {
+          const target = r.near.target;
+          g.handle({ t: 'near', id, tok, k: r.step, v: r.type === 'clock' ? Math.round(target + (rng() - 0.5) * 1600) : Math.round(target * (0.7 + rng() * 0.6)) });
+        }
         if (r.ph === 'ask' && !(p.a && p.a.qk === r.qk) && rng() < 0.2 * pace) {
           const right = rng() < skill;
           const v = r.q.type === 'mc' ? (right ? r.q.ci : (r.q.ci + 1) % r.q.opts.length) : (right ? r.q.ans : '99999');
@@ -57,6 +61,7 @@ function runShow(show, { skill = 0.8, maxMs = 40 * 60 * 1000, pace = 1 } = {}) {
     // every snapshot must be serialisable and never leak the answer before the reveal
     const snap = JSON.parse(JSON.stringify(g.snapshot()));
     if (snap.r && snap.r.ph === 'ask') { assert.equal(snap.r.rv, undefined); assert.equal(snap.r.q.ans, undefined); assert.equal(snap.r.q.ci, undefined); }
+    if (snap.r && snap.r.ty === 'jar' && snap.r.ph === 'go') { assert.equal(snap.r.near, undefined, 'the number of spots is secret until the results'); for (const q of Object.values(snap.P)) assert.ok(!q.x.ng || q.x.ng.v === undefined, 'nobody can see another guess early'); }
   }
   return { elapsed, seen };
 }
@@ -99,7 +104,7 @@ test('teams in a long show: every round type, team scores stay consistent', () =
   runShow(show);
   const st = show.g.teamStandings();
   assert.equal(st.length, 4); assert.ok(st.every((t) => t.size >= 3 && t.score >= 0));
-  for (const type of ['quickfire', 'goldrush', 'wheel', 'doors', 'boss', 'rocket', 'wager']) assert.ok(show.g.s.history.some((h) => h.type === type), 'played ' + type);
+  for (const type of ['quickfire', 'goldrush', 'jar', 'wheel', 'doors', 'boss', 'clock', 'rocket', 'wager']) assert.ok(show.g.s.history.some((h) => h.type === type), 'played ' + type);
 });
 
 test('teams mode shares players between teams and ranks them', () => {
@@ -252,12 +257,105 @@ test('trap doors: ghosts vote, a full house jams the trap, survivors get a bonus
   assert.ok(g.list().every((p) => p.score >= 0));
 });
 
+test('stop the clock: closest wins, bands score, nothing is shown early, three goes then scores', () => {
+  const show = makeShow({ durationSec: 600, rounds: ['clock', 'wager'] }, 6, 11);
+  const { g, advance, ids } = show;
+  g.start(); advance(6000); g.tick();
+  const r = () => g.s.round;
+  assert.equal(r().type, 'clock'); assert.equal(r().ph, 'go'); assert.equal(r().step, 1);
+  const target = r().near.target; assert.equal(target, 5000, 'the first target is always five seconds');
+  assert.equal(g.snapshot().r.near.target, 5000, 'the target is public');
+  const send = (id, v, k = r().step) => g.handle({ t: 'near', id, tok: g.s.players[id].tok, k, v });
+  send(ids[0], 4000); assert.equal(g.s.players[ids[0]].ng, null, 'a stop before the clock starts is ignored');
+  advance(4600); g.tick(); // clock is running
+  const before = Object.fromEntries(ids.map((id) => [id, g.s.players[id].score]));
+  send(ids[0], target + 23);   // bullseye (kept to a hundredth of a second: 5.02)
+  send(ids[1], target - 120);  // very close
+  send(ids[2], target + 300);  // close
+  send(ids[3], target - 700);  // near
+  send(ids[4], target + 4000); // miles off
+  send(ids[0], target);        // a second go is ignored
+  send(ids[1], target, 9);     // wrong go number is ignored
+  let snap = g.snapshot();
+  assert.deepEqual(snap.P[ids[0]].x.ng, { k: 1 }, 'only "has stopped" is shared before the results');
+  assert.equal(r().ph, 'go', 'still waiting for the last player');
+  advance(12000); g.tick();
+  assert.equal(r().ph, 'res');
+  const P = g.s.players; const m = r().mult; const ten = (n) => Math.round(n / 10) * 10;
+  assert.equal(P[ids[0]].ng.v, target + 20, 'first stop stands');
+  assert.equal(P[ids[0]].score - before[ids[0]], ten(200 * m) + ten(100 * m), 'bullseye plus the closest bonus');
+  assert.equal(P[ids[1]].score - before[ids[1]], ten(150 * m));
+  assert.equal(P[ids[2]].score - before[ids[2]], ten(100 * m));
+  assert.equal(P[ids[3]].score - before[ids[3]], ten(60 * m));
+  assert.equal(P[ids[4]].score - before[ids[4]], ten(30 * m));
+  assert.equal(P[ids[5]].score - before[ids[5]], 0, 'no stop, no points');
+  assert.deepEqual(r().res.order.slice(0, 2), [ids[0], ids[1]]);
+  snap = g.snapshot();
+  assert.equal(snap.P[ids[1]].x.ng.err, 120); assert.deepEqual(snap.r.res.top, [ids[0], ids[1], ids[2]]);
+  // when everyone has stopped the results come straight away
+  advance(9000); g.tick(); assert.equal(r().ph, 'go'); assert.equal(r().step, 2);
+  advance(4600); g.tick(); ids.forEach((id, i) => send(id, r().near.target + i * 100));
+  g.tick(); advance(1000); g.tick(); assert.equal(r().ph, 'res');
+  assert.equal(P[ids[0]].st.close, 2);
+  advance(9000); g.tick(); assert.equal(r().step, 3);
+  advance(30000); g.tick(); assert.equal(r().ph, 'res', 'the go ends on its own if nobody stops');
+  assert.equal(r().res.n, 0);
+  advance(9000); g.tick(); assert.equal(r().ph, 'outro');
+  const done = r().id; advance(8000); g.tick(); assert.notEqual(r().id, done, 'the show moves on to the next round');
+});
+
+test('how many: an array on the second go, close guesses score, exact is a bullseye', () => {
+  const show = makeShow({ durationSec: 600, rounds: ['jar', 'wager'] }, 5, 23); // not normally in a 10 minute show: it takes a switched-off round's place
+  const { g, advance, ids } = show;
+  g.start(); advance(6000); g.tick();
+  const r = () => g.s.round;
+  assert.equal(r().type, 'jar'); assert.equal(r().ph, 'go');
+  const send = (id, v) => g.handle({ t: 'near', id, tok: g.s.players[id].tok, k: r().step, v });
+  let jar = r().near.jar; assert.equal(jar.mode, 'scatter'); assert.ok(jar.n >= 9 && jar.n <= 17);
+  assert.equal(g.snapshot().r.near, undefined, 'the number is secret while they guess');
+  advance(3500 + 3800 + 200); g.tick();
+  const before = Object.fromEntries(ids.map((id) => [id, g.s.players[id].score]));
+  send(ids[0], jar.n); send(ids[1], jar.n + 1); send(ids[2], jar.n * 3); send(ids[3], 'lots'); send(ids[4], -5);
+  assert.equal(g.s.players[ids[3]].ng, null, 'a guess that is not a number is ignored');
+  assert.equal(g.s.players[ids[4]].ng.v, 0, 'guesses are kept in range');
+  advance(12000); g.tick(); assert.equal(r().ph, 'res');
+  const m = r().mult; const ten = (n) => Math.round(n / 10) * 10; const P = g.s.players;
+  assert.equal(P[ids[0]].score - before[ids[0]], ten(200 * m) + ten(100 * m));
+  assert.equal(P[ids[1]].score - before[ids[1]], ten(150 * m), 'one away counts as very close');
+  assert.equal(P[ids[2]].score - before[ids[2]], ten(30 * m));
+  assert.equal(g.snapshot().r.near.target, jar.n, 'the number is shown with the results');
+  advance(10000); g.tick(); assert.equal(r().step, 2);
+  jar = r().near.jar; assert.equal(jar.mode, 'array'); assert.equal(jar.n, jar.rows * jar.cols);
+  // two players tie for closest: both get the bonus
+  advance(3500 + 3800 + 200); g.tick();
+  const b2 = Object.fromEntries(ids.map((id) => [id, P[id].score]));
+  send(ids[0], jar.n - 2); send(ids[1], jar.n + 2); send(ids[2], jar.n + 30);
+  advance(12000); g.tick(); assert.equal(r().ph, 'res');
+  assert.equal(P[ids[0]].score - b2[ids[0]], P[ids[1]].score - b2[ids[1]]);
+  assert.ok(P[ids[0]].ng.top && P[ids[1]].ng.top && !P[ids[2]].ng.top);
+  advance(10000); g.tick(); assert.equal(r().step, 3); assert.ok(r().near.jar.n >= 26);
+});
+
+test('no-question rounds keep their fixed length and the show still ends on time', () => {
+  for (const durationSec of [600, 900, 1200]) {
+    const show = makeShow({ durationSec }, 10, durationSec);
+    const { elapsed } = runShow(show);
+    const types = show.g.s.history.map((h) => h.type);
+    assert.ok(types.includes('clock'), durationSec + ': stop the clock is in the show');
+    assert.equal(types.includes('jar'), durationSec >= 900);
+    assert.ok(elapsed / 1000 <= durationSec + 30 && elapsed / 1000 >= durationSec - 75, `${durationSec}: ended after ${elapsed / 1000}s`);
+  }
+});
+
 test('plans', () => {
   assert.deepEqual(buildPlan({ ...DEFAULT_CFG, durationSec: 300 }).map((r) => r.type), ['quickfire', 'goldrush', 'wager']);
   assert.ok(buildPlan({ ...DEFAULT_CFG, durationSec: 600 }).some((r) => r.type === 'doors'));
   assert.ok(!buildPlan({ ...DEFAULT_CFG, play: 'paper', durationSec: 1200 }).some((r) => r.type === 'doors'));
   assert.deepEqual(buildPlan({ ...DEFAULT_CFG, durationSec: 600, rounds: ['boss', 'wager'] }).map((r) => r.type), ['boss', 'wager']);
   assert.deepEqual(buildPlan({ ...DEFAULT_CFG, durationSec: 600, rounds: ['wager'] }).map((r) => r.type), ['quickfire', 'wager']);
+  assert.deepEqual(buildPlan({ ...DEFAULT_CFG, durationSec: 300, rounds: ['boss', 'jar', 'wager'] }).map((r) => r.type), ['boss', 'jar', 'wager'], 'rounds the teacher chose are used even in a short show');
+  assert.deepEqual(buildPlan({ ...DEFAULT_CFG, durationSec: 600 }).map((r) => r.type), ['quickfire', 'goldrush', 'clock', 'boss', 'doors', 'wheel', 'wager']);
+  assert.ok(!buildPlan({ ...DEFAULT_CFG, play: 'paper', durationSec: 1200 }).some((r) => r.type === 'clock' || r.type === 'jar'), 'device-only rounds never appear in a paper show');
   assert.ok(paperQuestionTotal({ ...DEFAULT_CFG, durationSec: 600 }) >= 8);
 });
 

@@ -1,6 +1,6 @@
 // The host screen: goes on the projector and runs the show.
 import { html, render, useState, useEffect, useRef, useMemo, Avatar, MathText, Shape, Icon, TimerRing, MysteryBox, Chest, Boss, Rocket, Wheel, wheelAngle, Door, DOOR_COLORS,
-  ANSWER_STYLES, PRIZE_TEXT, chestText, useFullscreen, qrSvg } from './ui.js';
+  ANSWER_STYLES, PRIZE_TEXT, chestText, useFullscreen, qrSvg, useNow, Stopwatch, SpotField, fmtSecs } from './ui.js';
 import { Game, ROUND_INFO, WHEEL_WEDGES, POWERUP_INFO } from './game.js';
 import { createTransport, transportKind, pingServer } from './transport.js';
 import { saveHost, loadHost, clearHost } from './store.js';
@@ -109,6 +109,7 @@ function useShowSound(game) {
     if (r.kind === 'solo' && r.ph === 'run') song = r.type === 'boss' ? 'boss' : 'rush';
     else if (r.ph === 'ask' || r.ph === 'wager') song = r.type === 'wager' ? 'final' : 'think';
     else if (r.ph === 'pick') song = 'final';
+    else if (r.ph === 'go' && r.type === 'jar') song = 'think'; // stop the clock is played in silence: that is the fun of it
   }
   useEffect(() => { audio.music(song); }, [song]);
   const left = r && r.ph === 'ask' ? Math.ceil((r.t.askEnd - game.now()) / 1000) : 99;
@@ -132,7 +133,8 @@ function useShowSound(game) {
       case 'bossdown': audio.sfx('bossdown'); break;
       case 'landed': audio.sfx('landed'); break;
       case 'spin': audio.sfx('whoosh'); break;
-      case 'phase': if (d.ph === 'pick') audio.sfx('ask'); break;
+      case 'phase': if (d.ph === 'pick' || d.ph === 'go') audio.sfx('ask'); break;
+      case 'near': audio.sfx('suspense'); setTimeout(() => audio.sfx(d.bull ? 'jackpot' : d.n ? 'correct' : 'wrong'), 2600); break;
       case 'drop': audio.sfx('suspense'); setTimeout(() => audio.sfx(d.n ? 'fall' : 'safe'), 1500); break;
       case 'wheel': audio.sfx('wheelstop'); break;
       case 'scores': audio.sfx('whoosh'); break;
@@ -283,6 +285,8 @@ function RoundArt({ type }) {
   if (type === 'rocket') return html`<div class="intro-art tilt"><${Rocket} /></div>`;
   if (type === 'wheel') return html`<div class="intro-art slow-spin"><${Wheel} /></div>`;
   if (type === 'doors') return html`<div class="intro-art doors3"><${Door} i=${0} /><${Door} i=${1} state="trap" /><${Door} i=${2} /></div>`;
+  if (type === 'clock') return html`<div class="intro-art watch"><${Stopwatch} face="?" /></div>`;
+  if (type === 'jar') return html`<div class="intro-art spots"><${SpotField} jar=${{ mode: 'scatter', n: 23, seed: 7 }} /></div>`;
   if (type === 'wager') return html`<div class="intro-art dice2"><${Icon} name="dice" /><${Icon} name="dice" /></div>`;
   return html`<div class="intro-art"><${MysteryBox} /></div>`;
 }
@@ -513,6 +517,99 @@ function DoorsOutro({ game }) {
     ${winners.length ? html`<p class="lead">+${fmtNum(r.bonusPts)} each for making it through</p>` : null}
     <div class="prize-feed big">${winners.slice(0, 14).map((p) => html`<${PlayerChip} game=${game} p=${p} cls="pop gold" />`)}</div>
     <${Board} rows=${overallRows(game)} max=${3} cls="compact" />
+  </div>`;
+}
+
+// ---------- no-question games: stop the clock, how many ----------
+function NearGo({ game }) {
+  const r = game.s.round; const now = game.s.paused || game.now();
+  useNow(100);
+  const all = game.list();
+  const done = all.filter((p) => p.ng && p.ng.k === r.step);
+  const toGo = (r.t.goAt - now) / 1000;
+  const count = toGo > 0 ? Math.min(3, Math.ceil(toGo)) : 0;
+  useEffect(() => { if (count > 0) audio.sfx('tock'); else audio.sfx('whoosh'); }, [count]);
+  const crowd = html`<div class=${'answered-row' + (done.length > 22 ? ' many' : '')} aria-hidden="true">${done.map((p) => html`<${Avatar} key=${p.id} spec=${p.av} cls="av-sm" />`)}</div>`;
+  if (r.type === 'clock') {
+    const running = toGo <= 0; const el = now - r.t.goAt;
+    return html`<div class="near-view near-clock">
+      <div class="near-head"><p class="intro-n">Go ${r.step} of ${r.steps}</p><h1 class="big-title">Stop your clock at <b>${fmtSecs(r.near.target)}</b> seconds</h1></div>
+      <div class="near-mid">
+        <div class=${'near-watch' + (running ? ' running' : '')}><${Stopwatch} face=${running ? (el < 1000 ? 'GO' : '?') : count} /></div>
+        <div class="near-side">
+          <p class="lead">${running ? 'Count in your head. Press STOP when you think it is time.' : 'Thumbs ready. Your stopwatch hides after two seconds.'}</p>
+          <div class="answers-in wide"><b>${done.length}</b><span>of ${all.length} have stopped</span></div>
+          ${crowd}
+        </div>
+      </div>
+    </div>`;
+  }
+  const showing = now >= r.t.goAt && now < r.t.hideAt; const hidden = now >= r.t.hideAt;
+  const left = (r.t.phaseEnd - now) / 1000;
+  return html`<div class="near-view near-jar">
+    <div class="near-head"><p class="intro-n">Go ${r.step} of ${r.steps}</p>
+      <h1 class="big-title">${hidden ? 'How many were there?' : showing ? 'How many spots?' : html`Eyes on the board in <b>${count}</b>`}</h1></div>
+    <div class="near-mid">
+      <div class=${'near-field' + (showing ? ' flash' : '')}><${SpotField} jar=${r.near.jar} show=${showing} /></div>
+      <div class="near-side">
+        ${hidden ? html`<${TimerRing} left=${left} total=${11} cls="ring-sm" />
+          <div class="answers-in wide"><b>${done.length}</b><span>of ${all.length} have guessed</span></div>${crowd}`
+        : html`<p class="lead">${showing ? 'Quick. Count, group or estimate.' : 'They will only be there for a few seconds.'}</p>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+/** Everyone's go on a number line, furthest away first, closest last. */
+function NearLine({ game, rows, target, range, fmt }) {
+  const n = rows.length; const step = Math.min(90, 2200 / Math.max(1, n));
+  const bins = {};
+  const placed = rows.map((x) => {
+    const off = clamp((x.v - target) / range, -1.08, 1.08);
+    const bin = Math.round(off * 13); const level = bins[bin] = (bins[bin] || 0) + 1;
+    return { ...x, left: 50 + off * 44, level: level - 1, out: Math.abs(off) > 1 };
+  });
+  const ticks = [-1, -0.5, 0, 0.5, 1];
+  return html`<div class="near-line">
+    <div class="near-avs">
+      ${placed.map((x) => html`<span key=${x.p.id} class=${'near-av' + (x.p.ng.top ? ' top' : '') + (x.out ? ' out' : '')} style=${`left:${x.left.toFixed(1)}%;bottom:${(Math.min(x.level, 7) * 1.450).toFixed(2)}rem;animation-delay:${Math.round((n - x.p.ng.pos) * step)}ms;z-index:${40 - x.level}`}>
+        <${Avatar} spec=${x.p.av} cls="av-sm" />
+      </span>`)}
+    </div>
+    <div class="near-axis">${ticks.map((f) => html`<span class=${'near-tick' + (f === 0 ? ' mid' : '')} style=${`left:${50 + f * 44}%`}><b>${fmt(target + f * range)}</b></span>`)}</div>
+  </div>`;
+}
+
+function NearRes({ game }) {
+  const r = game.s.round; const P = game.s.players;
+  const clock = r.type === 'clock'; const target = r.res.target;
+  const rows = r.res.order.map((id) => P[id]).filter((p) => p && p.ng).map((p) => ({ p, v: p.ng.v }));
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => { setShown(true); if (rows.length) burst({ x: 0.5, y: 0.45, count: r.res.bull ? 110 : 60 }); }, 2700);
+    return () => clearTimeout(id);
+  }, []);
+  const fmt = clock ? (v) => fmtSecs(v) : (v) => String(Math.max(0, Math.round(v)));
+  // For counts the line runs to a multiple of four either side, so every label on it is a whole number.
+  const range = clock ? 1500 : 4 * Math.max(1, Math.ceil(target / 8));
+  const top = rows.filter((x) => x.p.ng.top);
+  const away = (x) => (x.p.ng.err === 0 ? (clock ? 'dead on the target' : 'spot on') : clock ? `${fmtSecs(x.p.ng.err)} seconds away` : `${x.p.ng.err} away`);
+  let lead;
+  if (!rows.length) lead = clock ? 'Nobody stopped the clock that time.' : 'Nobody guessed that time.';
+  else if (!shown) lead = 'Who was closest?';
+  else if (top.length > 2) lead = html`<b>${top.length} players</b> tied for closest, ${away(top[0])}`;
+  else lead = html`Closest: <b>${top.map((x) => x.p.name).join(' and ')}</b>, ${away(top[0])}${top[0].p.ng.band === 0 && top[0].p.ng.err ? '. A bullseye' : ''}`;
+  return html`<div class=${'near-view near-res' + (clock ? ' near-clock' : ' near-jar') + (shown ? ' shown' : '')}>
+    <div class="near-head">
+      <p class="intro-n">Go ${r.step} of ${r.steps}</p>
+      <h1 class="big-title">${clock ? html`The target was <b>${fmtSecs(target)}</b> seconds` : html`There were <b>${target}</b>${r.near.jar.mode === 'array' ? html` <small>(${r.near.jar.rows} rows of ${r.near.jar.cols})</small>` : ''}`}</h1>
+      <p class="lead">${lead}</p>
+    </div>
+    <div class="near-mid">
+      ${clock ? null : html`<div class="near-field small"><${SpotField} jar=${r.near.jar} show=${true} /></div>`}
+      <${NearLine} game=${game} rows=${rows} target=${target} range=${range} fmt=${fmt} />
+    </div>
+    <div class="prize-feed near-top">${shown ? rows.slice(0, 5).map((x, i) => html`<${PlayerChip} game=${game} p=${x.p} cls=${'pop' + (x.p.ng.top ? ' gold' : '')} extra=${html`<i>${fmt(x.v)}</i><em>+${fmtNum(x.p.ng.pts)}</em>`} />`) : null}</div>
   </div>`;
 }
 
@@ -776,6 +873,8 @@ function Stage({ ctl }) {
     else if (r.ph === 'wager') view = html`<${WagerView} game=${game} />`;
     else if (r.ph === 'pick' || r.ph === 'drop') { key = r.id + 'doors'; view = html`<${Doors} game=${game} />`; }
     else if (r.ph === 'outro' && r.type === 'doors') view = html`<${DoorsOutro} game=${game} />`;
+    else if (r.ph === 'go') { key = r.id + 'go' + r.step; view = html`<${NearGo} game=${game} />`; }
+    else if (r.ph === 'res') { key = r.id + 'res' + r.step; view = html`<${NearRes} game=${game} />`; }
     else if (r.ph === 'ask') view = html`<${Ask} game=${game} />`;
     else if (r.ph === 'mark') view = html`<${Mark} game=${game} />`;
     else if (r.ph === 'reveal') view = html`<${Reveal} game=${game} />`;

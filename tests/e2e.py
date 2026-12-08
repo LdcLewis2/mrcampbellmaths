@@ -28,6 +28,7 @@ PUPIL_PLAY = """() => {
   if ((b = q('.wager')).length && !document.querySelector('.wager.sel')) return pick(b).click();
   if ((b = q('.boxbtn')).length) return pick(b).click();
   if ((b = q('.boost')).length) return pick(b).click();
+  if ((b = q('.stop-btn.live')).length) { if (Math.random() < 0.35) b[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return; }
   if ((b = q('.charge')).length) { for (let i = 0; i < 4; i++) b[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return; }
   if ((b = q('.btn-huge.pulse')).length) return b[0].click();
   if (q('.keypad').length) { const ans = String(window.__peek ? window.__peek() : '7'); const go = q('.keypad-go'); const screen = document.querySelector('.keypad-screen');

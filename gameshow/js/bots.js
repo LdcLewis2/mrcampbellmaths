@@ -31,6 +31,21 @@ export function stepBots(game, bots, speed = 1) {
       if (r.ph === 'pick' && !(p.dr && p.dr.k === r.step)) {
         if (b.doorKey !== r.id + ':' + r.step) { b.doorKey = r.id + ':' + r.step; wait(1, 5); continue; }
         send({ t: 'door', k: r.step, v: Math.floor(Math.random() * 3) });
+      } else if (r.ph === 'go' && !(p.ng && p.ng.k === r.step)) {
+        // Stop the clock / How many: decide once what this robot will do, then do it when the moment comes.
+        const key = r.id + ':' + r.step;
+        if (b.nearKey !== key) {
+          b.nearKey = key;
+          const sharp = Math.random() < 0.15;
+          if (r.type === 'clock') {
+            b.nearV = Math.max(300, Math.round(r.near.target + (Math.random() + Math.random() - 1) * (sharp ? 220 : 1100)));
+            b.nearAt = r.t.goAt + b.nearV;
+          } else {
+            b.nearV = Math.max(1, Math.round(r.near.target * (1 + (Math.random() + Math.random() - 1) * (sharp ? 0.04 : 0.35))));
+            b.nearAt = r.t.hideAt + 1200 + Math.random() * 6500 / b.speed;
+          }
+        }
+        if (game.now() >= b.nearAt) send({ t: 'near', k: r.step, v: b.nearV });
       } else if (r.ph === 'wager' && !p.wg) { if (game.now() - r.t.wagerStart > 1500 * b.speed + 1000) send({ t: 'wager', pct: [10, 25, 25, 50, 50, 100][Math.floor(Math.random() * 6)] }); }
       else if (r.ph === 'ask' && !(p.a && p.a.qk === r.qk)) {
         if (b.askKey !== r.qk) { b.askKey = r.qk; b.next = now + (2 + Math.random() * 8) * 1000 / b.speed / speed; continue; }
