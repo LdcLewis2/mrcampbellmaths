@@ -73,8 +73,9 @@ class Client {
       this.lastJoin = now; this.raw({ t: 'join', name: this.name, av: this.av });
     }
     if (this.s.stage === 'in') {
-      for (const p of this.pending.values()) if (now - p.sent > 1500 && now - p.made < 20000) { p.sent = now; this.raw(p.msg); }
-      if (!this.lastHb || now - this.lastHb > 6000) { this.lastHb = now; this.raw({ t: 'hb' }); }
+      // The host gathers small changes up for about a second, so give it time before asking again.
+      for (const p of this.pending.values()) if (now - p.sent > 2500 && now - p.made < 25000) { p.sent = now; this.raw(p.msg); }
+      if (!this.lastHb || now - this.lastHb > 9000) { this.lastHb = now; this.raw({ t: 'hb' }); }
     }
     this.set({}); // refresh "host has gone quiet" checks
   }
@@ -152,7 +153,7 @@ function Join({ s }) {
 
 function Connecting({ s }) {
   const waited = Date.now() - client.startedAt;
-  const failed = s.status === 'failed';
+  const failed = s.status === 'failed' || (waited > 9000 && s.status !== 'online');
   const slow = waited > 9000 && !s.heard;
   return html`<div class="center-msg">
     <div class="spinner" aria-hidden="true"></div>

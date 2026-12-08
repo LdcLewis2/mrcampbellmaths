@@ -178,7 +178,8 @@ export class Game {
   get isSelf() { return this.isPaper && this.s.cfg.scoring === 'self'; }
   get isTeams() { return !this.isPaper && this.s.cfg.grouping === 'teams'; }
   list() { return Object.values(this.s.players); }
-  online() { const t = this.now(); return this.list().filter((p) => p.paper || t - p.seen < 16000); }
+  /** Players heard from lately. Devices check in every 9 seconds, so this allows for one missed check-in. */
+  online() { const t = this.now(); return this.list().filter((p) => p.paper || t - p.seen < 22000); }
 
   _newPlayer(id, tok, name, av) {
     return {
@@ -209,7 +210,9 @@ export class Game {
       case 'hb': break;
       case 'emo': this.emit('emote', { pid: p.id, e: String(m.e || '').slice(0, 8) }); break;
       case 'upd': if (s.phase === 'lobby' && typeof m.av === 'string') { p.av = m.av.slice(0, 20); this.changed(); } break;
-      case 'need': if (r && r.pool) this.outbox.push({ t: 'pool', rid: r.id, items: r.pool }); break;
+      case 'need': // several pupils often ask at once: one reply reaches them all
+        if (r && r.pool && this.now() - (r.poolAt || 0) > 1500) { r.poolAt = this.now(); this.outbox.push({ t: 'pool', rid: r.id, items: r.pool }); }
+        break;
       case 'ans': this._answer(p, m); break;
       case 'pu': this._usePower(p, m); break;
       case 'dip': this._dip(p, m.qk, m.i); break;
@@ -416,6 +419,7 @@ export class Game {
       if (type === 'boss') { const n = Math.max(1, this.online().length); r.hp0 = r.hp = Math.round(n * r.runSec * 1.05 / 10) * 10; r.won = false; r.lastHit = null; }
       if (type === 'rocket') { r.goal = clamp(Math.round(r.runSec / 8), 8, 25); r.landed = []; }
       for (const p of this.list()) this._soloInit(p);
+      r.poolAt = this.now();
       this.outbox.push({ t: 'pool', rid: r.id, items: r.pool });
     } else {
       const perQ = this.isPaper ? 50 : (type === 'wheel' ? 44 : 34);

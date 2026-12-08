@@ -12,7 +12,7 @@ GitHub Pages serves the files in this repository exactly as they are.
 | `play/` | Short link for pupils: `mrcampbellmaths.com/play` |
 | `docs/research.md` | The research the game design is based on |
 | `tests/` | Automated tests |
-| `.github/workflows/keepalive.yml` | A daily ping that stops the free live-play server going to sleep |
+| `.github/workflows/keepalive.yml` | A ping, four times a day, that stops the free live-play server going to sleep |
 
 ## The Maths Game Show
 
@@ -37,6 +37,14 @@ single row used by the keep-alive ping. The key in `gameshow/js/config.js` is a 
 
 Supabase's security adviser flags the `ping()` function because anyone can call it without signing in. That is on purpose:
 it is the keep-alive, it takes no input and it can only update its own timestamp.
+
+### How much live play the free plan allows
+
+The free Supabase plan relays 2 million messages a month, and it counts one for every device a message is delivered to.
+The game is built to be light on this: the host sends its updates to the class about once a second (straight away for big
+moments like a new question), and pupils post their answers to the host only, never to each other. A 20-minute show with a
+full class of 30 uses roughly 60,000 to 100,000 messages, so there is room for about 20 full-class shows a month. Paper
+shows and practice shows with robot players use none.
 
 If the Supabase project is ever paused or deleted, paper shows still work (they need no internet). To restore live play,
 create a new free Supabase project and put its URL and publishable key in `gameshow/js/config.js`.

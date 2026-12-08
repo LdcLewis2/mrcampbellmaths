@@ -9,7 +9,9 @@ const NOUN = ['Penguin', 'Otter', 'Tiger', 'Dragon', 'Falcon', 'Panda', 'Llama',
   'Octopus', 'Parrot', 'Raccoon', 'Shark', 'Turtle', 'Unicorn', 'Wombat', 'Fox', 'Owl', 'Moose', 'Comet', 'Calculator', 'Protractor'];
 
 export function sillyName(rng = Math.random) {
-  return `${pick(ADJ, rng)} ${pick(NOUN, rng)}`;
+  // Nicknames are cut off at 16 letters, so skip pairs that would not fit ("Electric Calculator").
+  for (let i = 0; i < 30; i++) { const n = `${pick(ADJ, rng)} ${pick(NOUN, rng)}`; if (n.length <= 16) return n; }
+  return 'Lucky Otter';
 }
 
 // Words that must not appear in a nickname. Kept short on purpose: the teacher can

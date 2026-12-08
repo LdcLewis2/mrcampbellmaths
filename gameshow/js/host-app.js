@@ -14,9 +14,9 @@ const LAUNCH_KEY = 'mgs.launch.v1';
 
 // ---------- controller: engine + network + saving ----------
 class Ctl {
-  constructor(game) {
+  constructor(game, speed = 1) {
     this.game = game; this.fns = new Set(); this.status = game.isPaper ? 'paper' : 'connecting';
-    this.lastSent = 0; this.sendTimer = null; this.saveTimer = null;
+    this.speed = speed; this.lastSent = 0; this.sendTimer = null; this.sendAt = 0; this.sentKey = ''; this.saveTimer = null;
     if (!game.isPaper) {
       this.tr = createTransport({ code: game.s.code, role: 'host' });
       this.tr.onStatus((st) => { this.status = st; if (st === 'online') this.broadcast(); this.notify(); });
@@ -26,8 +26,11 @@ class Ctl {
     game.subscribe(() => { this.queueBroadcast(); this.queueSave(); this.notify(); });
     // The clock runs in a worker so the show keeps going if this tab is in the background
     // (browsers slow down ordinary timers in hidden tabs).
-    let n = 0;
-    const onTick = () => { game.tick(); this.flush(); if (++n % 15 === 0) this.broadcast(); };
+    const onTick = () => {
+      game.tick(); this.flush();
+      // Nothing has changed for a while: say "still here" so pupils know the host is alive.
+      if (this.tr && !this.sendTimer && Date.now() - this.lastSent > 4000 / this.speed) this.broadcast();
+    };
     try {
       const src = 'setInterval(() => postMessage(0), 200);';
       this.worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
@@ -39,14 +42,33 @@ class Ctl {
   sub(fn) { this.fns.add(fn); return () => this.fns.delete(fn); }
   notify() { this.fns.forEach((f) => f()); }
   flush() { const out = this.game.outbox.splice(0); if (this.tr) for (const m of out) this.tr.send(m); }
-  queueBroadcast() {
-    if (!this.tr || this.sendTimer) return;
-    const r = this.game.s.round;
-    const gap = r && r.kind === 'solo' && r.ph === 'run' ? 700 : 250;
-    const wait = Math.max(0, this.lastSent + gap - Date.now());
-    this.sendTimer = setTimeout(() => { this.sendTimer = null; this.broadcast(); }, wait);
+  /** The parts of the show that every pupil's screen depends on. When one changes, tell them quickly. */
+  stageKey() {
+    const s = this.game.s; const r = s.round; const w = r && r.wheel;
+    return [s.phase, s.paused ? 1 : 0, s.locked ? 1 : 0, s.podium ? s.podium.step : '', r ? [r.id, r.ph, r.qk, r.bonus, r.step, r.won ? 1 : 0, r.assist > 1 ? 1 : 0, w ? w.st + ':' + w.sp : ''].join(',') : ''].join('|');
   }
-  broadcast() { if (!this.tr) return; this.lastSent = Date.now(); this.tr.send({ t: 's', s: this.game.snapshot() }); this.flush(); }
+  /**
+   * Send the state to pupils soon, but not too often: every copy of every message counts
+   * against the free server's monthly allowance, and each update goes to every pupil.
+   * Big moments (a new question, time up, the reveal) go out fast. Small changes
+   * (someone answered, a score moved) are gathered up and sent about once a second.
+   */
+  queueBroadcast() {
+    if (!this.tr) return;
+    const urgent = this.stageKey() !== this.sentKey;
+    const players = Object.keys(this.game.s.players).length;
+    const gap = (urgent ? 200 : Math.max(900, players * 30)) / this.speed;
+    const at = Math.max(Date.now(), this.lastSent + gap);
+    if (this.sendTimer) { if (at >= this.sendAt) return; clearTimeout(this.sendTimer); }
+    this.sendAt = at;
+    this.sendTimer = setTimeout(() => { this.sendTimer = null; this.broadcast(); }, Math.max(0, at - Date.now()));
+  }
+  broadcast() {
+    if (!this.tr) return;
+    if (this.sendTimer) { clearTimeout(this.sendTimer); this.sendTimer = null; }
+    this.lastSent = Date.now(); this.sentKey = this.stageKey();
+    this.tr.send({ t: 's', s: this.game.snapshot() }); this.flush();
+  }
   queueSave() { if (this.saveTimer) return; this.saveTimer = setTimeout(() => { this.saveTimer = null; saveHost(this.game.toJSON()); }, 1200); }
 }
 
@@ -801,7 +823,7 @@ function boot() {
   if (!game) { const st = loadHost(); if (st) game = new Game({ restore: st, now }); }
   const root = document.getElementById('app');
   if (!game) return render(html`<${NoShow} />`, root);
-  const ctl = new Ctl(game);
+  const ctl = new Ctl(game, speed);
   window.__game = game; window.__ctl = ctl;
   // Robot players for the "try it out" demo.
   const bots = [];
