@@ -190,6 +190,7 @@ function Lobby({ game, ctl }) {
     floatEmote(d.e, document.querySelector(`[data-pid="${d.pid}"]`));
   });
   const start = () => { audio.unlockAudio(); game.start(); };
+  const practice = transportKind() === 'local';
   const bad = ctl.status === 'failed' || ctl.status === 'offline';
   const tile = (p) => html`<button type="button" class=${'tile' + (sel === p.id ? ' sel' : '') + (jump[p.id] && Date.now() - jump[p.id] < 700 ? ' jump' : '')} data-pid=${p.id} key=${p.id} onClick=${() => setSel(sel === p.id ? null : p.id)}>
     <${Avatar} spec=${p.av} cls="av-md" /><b>${p.name}</b>
@@ -197,6 +198,7 @@ function Lobby({ game, ctl }) {
   </button>`;
   return html`<div class="lobby">
     <section class="join-card">
+      ${practice ? html`<p class="practice">Practice show: only this computer can join</p>` : null}
       <p class="join-step">On your device, go to</p>
       <p class="join-url" style=${`font-size:${Math.min(1.75, 17.5 / (join.shown.length * 0.56)).toFixed(2)}rem`}>${join.shown}</p>
       <p class="join-step">then type this code</p>
@@ -270,7 +272,9 @@ function Intro({ game }) {
 function Ask({ game }) {
   const r = game.s.round; const now = game.s.paused || game.now();
   const left = (r.t.askEnd - now) / 1000; const total = (r.t.askEnd - r.t.askStart) / 1000;
-  const on = game.online(); const na = game.list().filter((p) => p.a && p.a.qk === r.qk).length;
+  const on = game.online();
+  const inList = game.list().filter((p) => p.a && p.a.qk === r.qk).sort((a, b) => a.a.at - b.a.at);
+  const na = inList.length;
   return html`<div class="ask">
     <aside class="ask-side">
       <${TimerRing} left=${left} total=${total} />
@@ -281,6 +285,7 @@ function Ask({ game }) {
       <p class="q-n">Question ${r.qi + 1}${r.type === 'wager' ? '' : ''}</p>
       <${QuestionCard} q=${r.q} />
       ${r.q.type === 'mc' ? html`<${HostOptions} q=${r.q} />` : html`<p class="type-hint">${game.isPaper ? 'Write your answer' : 'Type your answer on your device'}</p>`}
+      ${game.isPaper ? null : html`<div class=${'answered-row' + (inList.length > 22 ? ' many' : '')} aria-hidden="true">${inList.map((p) => html`<${Avatar} key=${p.id} spec=${p.av} cls="av-sm" />`)}</div>`}
     </div>
   </div>`;
 }
@@ -314,6 +319,7 @@ function Reveal({ game }) {
     ${self
       ? html`<p class="lead self-score">${r.type === 'wager' ? 'Right? Add your bet to your score. Wrong? Take it away.' : html`Got it right? Add <b>${fmtNum(r.worth)}</b> points.`}</p>`
       : html`<p class="lead">${rv.nRight === 0 ? 'Nobody got that one' : rv.nRight === rv.nAns && rv.nAns > 1 ? 'Everyone got it' : `${rv.nRight} of ${game.list().length} got it`}</p>`}
+    ${!game.isPaper && r.type === 'wager' ? html`<div class="prize-feed">${game.list().filter((p) => p.a && p.a.qk === r.qk && p.a.pts > 0).sort((a, b) => b.a.pts - a.a.pts).slice(0, 5).map((p) => html`<${PlayerChip} game=${game} p=${p} cls="pop gold" extra=${' +' + fmtNum(p.a.pts)} />`)}</div>` : null}
     ${!game.isPaper && r.q.type === 'open' && rv.typed && rv.typed.length ? html`<div class="typed">
       <span>Also typed:</span>
       ${rv.typed.map(([t, n]) => html`<button type="button" class="typed-btn" onClick=${() => game.acceptTyped(t)} title="Mark this answer as correct">${t}${n > 1 ? ` ×${n}` : ''} <${Icon} name="check" /></button>`)}
@@ -751,9 +757,11 @@ function Stage({ ctl }) {
   }
   const info = r ? ROUND_INFO[r.type] : null;
   const left = game.secondsLeft();
-  const join = !game.isPaper && s.phase === 'show' ? joinInfo(game) : null;
+  const practice = !game.isPaper && transportKind() === 'local';
+  const join = !game.isPaper && !practice && s.phase === 'show' ? joinInfo(game) : null;
   const urgentAsk = r && r.ph === 'ask' && (r.t.askEnd - game.now()) < 5500 && !s.paused;
-  return html`<div class=${'stage ph-' + s.phase + (r ? ' r-' + r.type + ' rp-' + r.ph : '') + (urgentAsk ? ' hurry' : '') + (s.paused ? ' is-paused' : '') + (game.isPaper || !s.cfg.auto ? ' is-manual' : '')}>
+  return html`<div class=${'stage ph-' + s.phase + (r ? ' r-' + r.type + ' rp-' + r.ph : '') + (urgentAsk ? ' hurry' : '') + (s.paused ? ' is-paused' : '') + (game.isPaper || !s.cfg.auto ? ' is-manual' : '') + (s.cfg.festive ? ' festive' : '')}>
+    ${s.cfg.festive ? html`<div class="snow" aria-hidden="true"><i></i><i></i><i></i></div>` : null}
     <${Bulbs} />
     <header class="h-top">
       <div class="h-title">${CONFIG.showName}</div>
@@ -763,7 +771,7 @@ function Stage({ ctl }) {
     <main class="h-main" key=${key}>${view}</main>
     ${game.isPaper && !game.isSelf && s.phase === 'show' ? html`<${PaperDock} game=${game} />` : null}
     <footer class="h-foot">
-      <div class="h-join">${join ? html`Join at <b>${join.shown}</b> with code <b class="code">${s.code}</b>` : ctl.status === 'online' && s.phase === 'lobby' ? html`<span class="live"><${Icon} name="wifi" /> Live</span>` : ''}
+      <div class="h-join">${practice ? html`<span class="live">Practice show with robot players</span>` : join ? html`Join at <b>${join.shown}</b> with code <b class="code">${s.code}</b>` : ctl.status === 'online' && s.phase === 'lobby' ? html`<span class="live"><${Icon} name="wifi" /> Live</span>` : ''}
         ${!game.isPaper && (ctl.status === 'offline' || ctl.status === 'failed') && s.phase !== 'lobby' ? html`<span class="warn-chip">Connection lost. Trying again.</span>` : null}</div>
       <${Controls} game=${game} ctl=${ctl} />
     </footer>

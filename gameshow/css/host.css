@@ -306,3 +306,18 @@ h3 { font-family: var(--display); font-weight: 400; font-size: 1.35rem; color: v
 .door-col.safe .door-crowd .av { animation: bob .7s 3; }
 @keyframes fall-away { 20% { transform: translateY(-.6rem) rotate(-10deg); } 100% { transform: translateY(9rem) rotate(200deg) scale(.4); opacity: 0; } }
 .prize-feed.big { max-height: 5.6rem; }
+
+/* ---------- little extras ---------- */
+.practice { background: var(--violet); color: #fff; font-weight: 700; font-size: .85rem; padding: .2rem .6rem; border-radius: .6rem; border: .14rem solid var(--line); margin-bottom: .5rem; }
+.answered-row { display: flex; flex-wrap: wrap; justify-content: center; gap: .15rem; min-height: 2.7rem; max-height: 5.4rem; overflow: hidden; max-width: 52rem; }
+.answered-row .av { animation: pop .35s cubic-bezier(.3, 1.5, .5, 1) both; }
+.answered-row.many .av { width: 1.8rem; height: 1.9rem; }
+/* Festive snow: three layers of dots drifting down at different speeds. */
+.snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.snow i { position: absolute; inset: -100% 0 0 0; opacity: .7; animation: snowfall linear infinite; }
+.snow i:nth-child(1) { background: radial-gradient(circle, #fff 0 .14rem, transparent .16rem) 0 0 / 9rem 9rem, radial-gradient(circle, #fff 0 .1rem, transparent .12rem) 4rem 5rem / 9rem 9rem; animation-duration: 14s; }
+.snow i:nth-child(2) { background: radial-gradient(circle, #fff 0 .2rem, transparent .22rem) 2rem 1rem / 13rem 13rem, radial-gradient(circle, #fff 0 .12rem, transparent .14rem) 9rem 8rem / 13rem 13rem; animation-duration: 9s; opacity: .55; }
+.snow i:nth-child(3) { background: radial-gradient(circle, #fff 0 .26rem, transparent .29rem) 6rem 3rem / 19rem 19rem; animation-duration: 6.5s; opacity: .4; }
+@keyframes snowfall { to { transform: translateY(50%); } }
+.stage.festive .h-top, .stage.festive .h-main, .stage.festive .h-foot, .stage.festive .dock { position: relative; z-index: 1; }
+.stage.festive .h-title::after { content: ' ❄'; }

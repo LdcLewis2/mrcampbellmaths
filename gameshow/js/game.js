@@ -47,6 +47,7 @@ export const DEFAULT_CFG = {
   auto: true,             // devices: move on automatically
   sillyNames: false,      // devices: random nicknames only
   lateJoin: true,
+  festive: false,         // snow on the host screen
   rounds: null,           // null = all rounds for the mode
   setName: 'Times tables',
 };

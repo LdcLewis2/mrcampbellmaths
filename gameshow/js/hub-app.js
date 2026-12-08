@@ -131,6 +131,7 @@ function Setup({ cfg, setCfg, sets, goto }) {
 
     <section class="card">
       <h2>Options</h2>
+      <label class="check"><input type="checkbox" checked=${!!cfg.festive} onChange=${(e) => up({ festive: e.target.checked })} /> <span><b>Festive snow</b><small>Gentle snowfall on the big screen. For the last week before Christmas.</small></span></label>
       <label class="check"><input type="checkbox" checked=${cfg.calm} onChange=${(e) => up({ calm: e.target.checked })} /> <span><b>Calm mode</b><small>No bonus for answering quickly, and 15 seconds longer on every question.</small></span></label>
       ${!paper ? html`
         <label class="check"><input type="checkbox" checked=${cfg.sillyNames} onChange=${(e) => up({ sillyNames: e.target.checked })} /> <span><b>Random nicknames only</b><small>Everyone gets a name like Turbo Penguin. Rude names are blocked either way.</small></span></label>

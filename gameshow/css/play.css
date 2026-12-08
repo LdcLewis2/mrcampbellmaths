@@ -140,3 +140,12 @@ h2 { font-family: var(--display); font-weight: 400; font-size: 2.15rem; line-hei
 .p-doors.ghost h2 { color: #d9c9ff; }
 .one-door { width: 7.5rem; }
 .p-doors .timebar { width: 100%; }
+
+/* ---------- your character reacts ---------- */
+.result-face { position: relative; width: 9rem; }
+.result-face .av-xl { width: 9rem; height: 9.6rem; }
+.result-face > .icon { position: absolute; right: -.6rem; bottom: .2rem; width: 3.4rem; height: 3.4rem; animation: pop .4s .15s both; }
+.result-face.ok .av { animation: cheer .5s 3 alternate ease-in-out; }
+.result-face.no .av { animation: shake .4s 1; filter: saturate(.55); transform-origin: bottom; }
+.result-face.wait > .icon { color: var(--line); background: var(--yellow); border: .16rem solid var(--line); border-radius: 50%; padding: .55rem; }
+@keyframes cheer { to { transform: translateY(-14%) rotate(6deg); } }

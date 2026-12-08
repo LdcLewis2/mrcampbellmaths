@@ -29,7 +29,7 @@ The evidence on timed maths is mixed, and worth being honest about. A University
 11 to 13 year olds in which having to work answers out quickly ranked fifth of twenty anxiety-provoking classroom experiences.
 Against that, Education Week reported 2024 research finding that short timed fluency exercises did not make maths anxiety worse.
 
-**In the game:** timers are generous and the clock is mostly there for drama. Three of the six rounds (gold rush, boss battle,
+**In the game:** timers are generous and the clock is mostly there for drama. Three of the rounds (gold rush, boss battle,
 rocket race) have no per-question timer at all: pupils work at their own speed.
 
 Sources: [University of Derby, The irrationality of quick maths](https://derby.ac.uk/blog/the-irrationality-of-quick-maths),
@@ -65,9 +65,10 @@ Reviews of the two platforms that pupils this age ask for by name point to the s
 questions, power-ups, random events, stealing from other players, and choices to make between questions. One teacher guide sums up Blooket's
 gold-stealing mode as "chaos in the best way". The same reviews carry a warning: pupils can end up concentrating on the game rather than the maths.
 
-**In the game:** six different rounds, three power-ups, chests with gold, bandits and steals, a wheel one pupil spins for everyone, a risk-or-safe
-choice in the rocket race and a bet on the final question. Every one of those is only unlocked by a right answer, so the maths stays the way in.
-Since this is an end-of-term treat, the balance is deliberately tilted towards play.
+**In the game:** seven different rounds, three power-ups, chests with gold, bandits and steals, a wheel one pupil spins for everyone, a risk-or-safe
+choice in the rocket race and a bet on the final question. Almost all of it is only unlocked by a right answer, so the maths stays the way in.
+Since this is an end-of-term treat, the balance is deliberately tilted towards play, and one round (trap doors) has no questions at all:
+it is pure nerve, and pupils who fall become ghosts who vote on where the next trap goes, so nobody sits out.
 
 Sources: [Differentiated Teaching, Blooket vs Gimkit](https://www.differentiatedteaching.com/blooket),
 [Game-based learning course notes on Blooket's strengths and limits](https://sites.google.com/view/gbl-edcp544/blooket/strengths-limitations)

@@ -78,6 +78,30 @@ for (const [mins, pace] of [[5, 1], [10, 1], [15, 1], [20, 1], [10, 0.25], [15, 
   });
 }
 
+for (const n of [1, 2, 3, 40]) {
+  test(`a 15 minute show works with ${n} player${n === 1 ? '' : 's'}`, () => {
+    const show = makeShow({ durationSec: 900, maxPlayers: 40 }, n, 30 + n);
+    assert.equal(show.g.list().length, n);
+    runShow(show);
+    const { g, advance } = show;
+    assert.equal(g.s.phase, 'podium');
+    for (let i = 0; i < 400 && g.s.podium.step < 5; i++) { advance(250); g.tick(); JSON.stringify(g.snapshot()); }
+    assert.equal(g.s.podium.step, 5);
+    assert.ok(g.list().every((p) => Number.isFinite(p.score) && p.score >= 0));
+    g.playAgain();
+    assert.equal(g.s.phase, 'lobby'); assert.equal(g.list().length, n); assert.ok(g.list().every((p) => p.score === 0));
+    g.start(); advance(6000); g.tick(); assert.equal(g.s.phase, 'show');
+  });
+}
+
+test('teams in a long show: every round type, team scores stay consistent', () => {
+  const show = makeShow({ durationSec: 1200, grouping: 'teams', teamCount: 4 }, 14, 77);
+  runShow(show);
+  const st = show.g.teamStandings();
+  assert.equal(st.length, 4); assert.ok(st.every((t) => t.size >= 3 && t.score >= 0));
+  for (const type of ['quickfire', 'goldrush', 'wheel', 'doors', 'boss', 'rocket', 'wager']) assert.ok(show.g.s.history.some((h) => h.type === type), 'played ' + type);
+});
+
 test('teams mode shares players between teams and ranks them', () => {
   const show = makeShow({ durationSec: 300, grouping: 'teams', teamCount: 3 }, 8, 3);
   const sizes = [0, 1, 2].map((t) => show.g.list().filter((p) => p.team === t).length);

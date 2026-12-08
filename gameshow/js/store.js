@@ -28,7 +28,9 @@ export function tidySet(set) {
 // ----- show settings -----
 export function loadSettings() {
   const s = read(KEYS.settings, {});
-  return { ...DEFAULT_CFG, setId: BUILTIN_SET.id, tables: ALL_TABLES, ...s };
+  // Snow is switched on by default in December, until the teacher chooses otherwise.
+  const festive = new Date().getMonth() === 11;
+  return { ...DEFAULT_CFG, setId: BUILTIN_SET.id, tables: ALL_TABLES, festive, ...s };
 }
 export function saveSettings(s) { return write(KEYS.settings, s); }
 

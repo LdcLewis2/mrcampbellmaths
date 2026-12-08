@@ -61,7 +61,7 @@ class Client {
       this.pools[m.rid] = m.items;
       this.set({});
     } else if (m.t === 'no' && m.id === this.id) {
-      if (m.why === 'unknown') { this.lastJoin = 0; return; } // the host restarted: join again
+      if (m.why === 'unknown') { this.lastJoin = 0; if (this.s.stage === 'in') this.set({ stage: 'connecting' }); return; } // the host lost us: join again
       this.set({ stage: 'rejected', why: m.why });
       if (this.loop) clearInterval(this.loop);
     }
@@ -270,7 +270,7 @@ function SyncRound({ snap, me }) {
   if (r.ph === 'outro' && r.ty === 'doors') return html`<${Standing} snap=${snap} me=${me} note=${me.x.al ? `You survived the trap doors: +${fmtNum(r.bonusPts || 0)}` : ''} />`;
   if (r.ph === 'ask' && r.q) {
     if (answered) return html`<div class="p-card p-locked">
-      <div class="lock-badge"><${Icon} name="check" /></div>
+      <div class="result-face wait"><${Avatar} spec=${me.a} cls="av-xl bob" /><${Icon} name="lock" /></div>
       <h2>Locked in</h2>
       <p>${r.q.type === 'mc' && myV !== null && myV !== undefined ? html`You chose <b><${MathText} text=${r.q.opts[myV]} /></b>` : myV ? html`You said <b>${myV}</b>` : ''}</p>
       <p class="muted">Waiting for everyone else</p>
@@ -297,7 +297,7 @@ function Result({ snap, me }) {
   useEffect(() => { if (ok) { buzz([30, 40, 30]); burst({ x: 0.5, y: 0.35, count: 40, power: 0.7 }); } else buzz(80); }, [r.qk]);
   const pts = x.pts || 0;
   return html`<div class=${'p-card p-result ' + (ok ? 'is-right' : 'is-wrong')}>
-    <div class="result-badge"><${Icon} name=${ok ? 'check' : 'cross'} /></div>
+    <div class=${'result-face ' + (ok ? 'ok' : 'no')}><${Avatar} spec=${me.a} cls="av-xl" /><${Icon} name=${ok ? 'check' : 'cross'} /></div>
     <h2>${ok ? 'Correct' : none ? 'Out of time' : 'Not this time'}</h2>
     ${pts ? html`<p class="pts">${pts > 0 ? '+' : '−'}${fmtNum(Math.abs(pts))}</p>` : null}
     ${!ok ? html`<p>The answer was <b><${MathText} text=${r.rv.ans} /></b></p>` : null}
