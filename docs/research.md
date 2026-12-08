@@ -41,7 +41,8 @@ Studies of leaderboards keep finding the same split: they are among the most mot
 A doctoral study at the University of Southern Queensland found that a low rank hurt learners' feelings, attitude and performance.
 
 **In the game:** the big screen only ever shows the top five (or the teams). Each pupil sees their own place privately on their device,
-with how far they are behind the next player. The screen also calls out the biggest climber, and the end-of-show awards go to
+with how far they are behind the next player. At the end, pupils in the lower half see their points and right answers rather
+than a finishing place. The screen also calls out the biggest climber, and the end-of-show awards go to
 different players for different things: best streak, most boss damage, biggest comeback and so on.
 
 Sources: [NSF-funded study of leaderboards in a maths practice game](https://par.nsf.gov/servlets/purl/10510520),

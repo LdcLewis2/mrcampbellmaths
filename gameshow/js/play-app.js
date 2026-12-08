@@ -613,13 +613,15 @@ function Podium({ snap, me }) {
   const n = Object.keys(snap.P).length;
   const team = snap.teams && snap.teams.find((t) => t.id === me.t);
   const award = (snap.aw || []).find((a) => a.pid === client.id);
+  // The last thing a pupil sees should not be "30th out of 30": the lower half get their points and answers, not a place.
+  const topHalf = me.r <= Math.max(3, Math.ceil(n / 2));
   useEffect(() => { if (step >= 3 && (me.r <= 3 || (team && team.r === 1))) burst({ x: 0.5, y: 0.3, count: 120 }); }, [step >= 3]);
   if (step < 3) return html`<div class="p-card p-intro"><h2>That is the show</h2><p>Eyes on the big screen for the results</p></div>`;
   return html`<div class="p-card p-final">
     ${team ? html`<small>${team.n} finished ${ordinal(team.r)}</small>` : null}
     <${Avatar} spec=${me.a} cls="av-xl" />
-    <h2>${me.r === 1 ? 'You won' : `You finished ${ordinal(me.r)}`}</h2>
-    <p class="muted">out of ${n} players</p>
+    <h2>${me.r === 1 ? 'You won' : topHalf ? `You finished ${ordinal(me.r)}` : 'Well played'}</h2>
+    ${topHalf ? html`<p class="muted">out of ${n} players</p>` : null}
     <p class="pts">${fmtNum(me.s)}</p>
     ${me.st ? html`<p>${me.st.right} right answers. Best streak: ${me.st.best}</p>` : null}
     ${step >= 4 && award ? html`<p class="award"><${Icon} name="star" /> ${award.name}: ${award.text}</p>` : null}
