@@ -347,6 +347,17 @@ test('no-question rounds keep their fixed length and the show still ends on time
   }
 });
 
+test('a show of only no-question games still fills its time', () => {
+  const show = makeShow({ durationSec: 300, rounds: ['clock', 'jar', 'wager'] }, 8, 31);
+  const { elapsed } = runShow(show);
+  const types = show.g.s.history.map((h) => h.type);
+  assert.equal(show.g.s.phase, 'podium');
+  assert.deepEqual(types.slice(0, 2), ['clock', 'jar']); assert.equal(types[types.length - 1], 'wager');
+  assert.ok(types.length >= 4, 'a shorter extra game fills the gap before the final: ' + types.join(' > '));
+  // (robot players answer the final question at once, so these test shows end a little early)
+  assert.ok(elapsed / 1000 >= 300 - 95 && elapsed / 1000 <= 300 + 30, `ended after ${elapsed / 1000}s`);
+});
+
 test('plans', () => {
   assert.deepEqual(buildPlan({ ...DEFAULT_CFG, durationSec: 300 }).map((r) => r.type), ['quickfire', 'goldrush', 'wager']);
   assert.ok(buildPlan({ ...DEFAULT_CFG, durationSec: 600 }).some((r) => r.type === 'doors'));

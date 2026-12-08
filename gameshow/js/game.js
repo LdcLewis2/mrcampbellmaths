@@ -440,7 +440,7 @@ export class Game {
     };
     for (const p of this.list()) { p.a = null; p.dip = null; p.sp = null; p.wg = null; p.act = {}; p.note = null; p.dr = null; p.ng = null; }
     // Short of time: two goes instead of three.
-    if (NEAR[type]) { r.step = 0; r.steps = remaining < FIXED_SECS[type] - 20 && !this.isPaper ? NEAR_STEPS - 1 : NEAR_STEPS; r.near = null; r.res = null; }
+    if (NEAR[type]) { r.step = 0; r.steps = remaining < FIXED_SECS[type] - 6 ? NEAR_STEPS - 1 : NEAR_STEPS; r.near = null; r.res = null; }
     if (type === 'doors') { r.step = 0; r.steps = DOOR_STEPS; r.alive = this.list().map((p) => p.id); r.trap = null; r.jam = false; r.fell = []; r.caught = 0; }
     if (kind === 'solo') {
       r.runSec = Math.round(clamp(budget - 15, 40, 240));
@@ -480,7 +480,8 @@ export class Game {
         let allowed = (s.cfg.rounds && s.cfg.rounds.length ? s.cfg.rounds : DEVICE_ROUNDS).filter((x) => x !== 'wager');
         // Only a little time spare: a couple of quick questions fit best.
         if (spare < 80 && allowed.some((x) => x === 'quickfire' || x === 'wheel')) allowed = allowed.filter((x) => x === 'quickfire' || x === 'wheel');
-        else allowed = allowed.filter((x) => !FIXED_SECS[x] || spare >= FIXED_SECS[x] + 10);
+        // Stop the clock and How many? can be cut to two goes, so they fit a smaller gap than trap doors.
+        else allowed = allowed.filter((x) => !FIXED_SECS[x] || NEAR[x] || spare >= FIXED_SECS[x] + 10);
         if (allowed.length) {
           const played = s.history.map((h) => h.type);
           const lastSeen = (x) => played.lastIndexOf(x);
