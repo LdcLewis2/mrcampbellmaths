@@ -24,12 +24,14 @@ export const ROUND_INFO = {
     paperHow: 'Work together. Every right answer hits the Number Cruncher.' },
   rocket: { name: 'Rocket race', kind: 'solo', icon: 'rocket',
     how: 'Each right answer fires your rocket. Play it steady, or risk the turbo?' },
+  doors: { name: 'Trap doors', kind: 'sync', icon: 'door',
+    how: 'No questions. Pick a door and hope. Fall through the trap and you become a ghost, and the ghosts choose the next trap.' },
   wager: { name: 'Double or nothing', kind: 'sync', icon: 'dice',
     how: 'The final question. Decide how many points to risk before you see it.',
     paperHow: 'The final question. Decide how many points to risk before you see it.' },
 };
 
-export const DEVICE_ROUNDS = ['quickfire', 'goldrush', 'wheel', 'boss', 'rocket', 'wager'];
+export const DEVICE_ROUNDS = ['quickfire', 'goldrush', 'doors', 'wheel', 'boss', 'rocket', 'wager'];
 export const PAPER_ROUNDS = ['quickfire', 'chests', 'wheel', 'boss', 'wager'];
 
 export const DEFAULT_CFG = {
@@ -60,9 +62,9 @@ export const teamDefs = (n) => TEAM_DEFS.slice(0, clamp(n, 2, TEAM_DEFS.length))
 const ORDER = {
   devices: {
     300: ['quickfire', 'goldrush', 'wager'],
-    600: ['quickfire', 'goldrush', 'boss', 'wheel', 'wager'],
-    900: ['quickfire', 'goldrush', 'wheel', 'boss', 'rocket', 'wager'],
-    1200: ['quickfire', 'goldrush', 'wheel', 'boss', 'rocket', 'quickfire', 'goldrush', 'wager'],
+    600: ['quickfire', 'goldrush', 'doors', 'boss', 'wheel', 'wager'],
+    900: ['quickfire', 'goldrush', 'wheel', 'doors', 'boss', 'rocket', 'wager'],
+    1200: ['quickfire', 'goldrush', 'wheel', 'doors', 'boss', 'rocket', 'quickfire', 'goldrush', 'wager'],
   },
   paper: {
     300: ['quickfire', 'chests', 'wager'],
@@ -71,7 +73,9 @@ const ORDER = {
     1200: ['quickfire', 'chests', 'wheel', 'boss', 'quickfire', 'chests', 'wheel', 'wager'],
   },
 };
-const WEIGHT = { quickfire: 1, wheel: 1.15, chests: 1.15, goldrush: 1.3, boss: 1.2, rocket: 1.2, wager: 0 };
+const WEIGHT = { quickfire: 1, wheel: 1.15, chests: 1.15, goldrush: 1.3, boss: 1.2, rocket: 1.2, wager: 0, doors: 0 };
+const DOORS_SECS = 72;    // trap doors is a fixed-length round
+const DOOR_STEPS = 4;
 const FINAL_RESERVE = 65; // seconds kept back for the final question
 
 /** The running order for a show. */
@@ -172,7 +176,7 @@ export class Game {
     return {
       id, tok, name, av, team: null, score: 0, rank: 1, streak: 0, best: 0, right: 0, wrong: 0,
       joinedAt: this.now(), seen: this.now(), pu: { double: 0, shield: 0, fifty: 0 },
-      a: null, dip: null, sp: null, wg: null, act: {}, note: null,
+      a: null, dip: null, sp: null, wg: null, dr: null, act: {}, note: null,
       st: { dmg: 0, gold: 0, stolen: 0, luck: 0, fastMs: 0, fastN: 0, moon: 0, low: 1 },
     };
   }
@@ -203,6 +207,7 @@ export class Game {
       case 'dip': this._dip(p, m.qk, m.i); break;
       case 'spin': if (r && r.wheel && r.wheel.st === 'wait' && r.wheel.sp === p.id) this._spin(); break;
       case 'wager': this._wager(p, m.pct); break;
+      case 'door': this._door(p, m); break;
       case 'chest': case 'miss': case 'hit': case 'boost': this._solo(p, m); break;
       default: break;
     }
@@ -290,7 +295,9 @@ export class Game {
       return;
     }
     switch (r.ph) {
-      case 'intro': return r.type === 'wager' ? this._wagerPhase() : this._ask();
+      case 'intro': return r.type === 'wager' ? this._wagerPhase() : r.type === 'doors' ? this._doorsPick() : this._ask();
+      case 'pick': return this._doorsDrop();
+      case 'drop': return this._doorsAfter();
       case 'wager': return this._ask();
       case 'ask': return this._lock();
       case 'mark': return this.confirmMarks();
@@ -338,6 +345,14 @@ export class Game {
         if (t >= r.t.askEnd || (r.t.allIn && t >= r.t.allIn + 700)) this._lock();
         break;
       }
+      case 'pick': {
+        const on = this.online();
+        const all = on.length > 0 && on.every((p) => p.dr && p.dr.k === r.step);
+        if (all && !r.t.allPick) r.t.allPick = t;
+        if (t >= r.t.phaseEnd || (r.t.allPick && t >= r.t.allPick + 900)) this._doorsDrop();
+        break;
+      }
+      case 'drop': if (auto && t >= r.t.phaseEnd) this._doorsAfter(); break;
       case 'reveal': if (auto && t >= r.t.phaseEnd) this._afterReveal(); break;
       case 'bonus': {
         if (r.bonus === 'wheel') {
@@ -371,10 +386,11 @@ export class Game {
     const type = s.plan[i].type;
     const later = s.plan.slice(i);
     const hasFinal = later.some((x, k) => k > 0 && x.type === 'wager');
-    const remaining = (s.clock.endsAt - t) / 1000 - (hasFinal ? FINAL_RESERVE : 0);
+    const doorsLater = later.filter((x, k) => k > 0 && x.type === 'doors').length;
+    const remaining = (s.clock.endsAt - t) / 1000 - (hasFinal ? FINAL_RESERVE : 0) - doorsLater * DOORS_SECS;
     if (type !== 'wager' && remaining < 22 && !this.isPaper) return this._startRound(i + 1); // out of time: go to the final
     const wsum = sum(later, (x) => WEIGHT[x.type]) || 1;
-    const budget = type === 'wager' ? FINAL_RESERVE : Math.max(30, remaining * WEIGHT[type] / wsum);
+    const budget = type === 'wager' ? FINAL_RESERVE : type === 'doors' ? DOORS_SECS : Math.max(30, remaining * WEIGHT[type] / wsum);
     const info = ROUND_INFO[type];
     const kind = this.isPaper ? 'sync' : info.kind;
     const mult = 1 + 0.15 * i;
@@ -384,7 +400,8 @@ export class Game {
       t: { start: t, phaseEnd: t + (kind === 'solo' ? 7000 : 5500), budgetEnd: t + budget * 1000 },
       qi: -1, qn: 1, qk: '', q: null, bonus: null,
     };
-    for (const p of this.list()) { p.a = null; p.dip = null; p.sp = null; p.wg = null; p.act = {}; p.note = null; }
+    for (const p of this.list()) { p.a = null; p.dip = null; p.sp = null; p.wg = null; p.act = {}; p.note = null; p.dr = null; }
+    if (type === 'doors') { r.step = 0; r.steps = DOOR_STEPS; r.alive = this.list().map((p) => p.id); r.trap = null; r.jam = false; r.fell = []; r.caught = 0; }
     if (kind === 'solo') {
       r.runSec = Math.round(clamp(budget - 15, 40, 240));
       r.pool = this._buildPool();
@@ -421,7 +438,8 @@ export class Game {
       if ((!next || next.type === 'wager') && spare > 45) {
         let allowed = (s.cfg.rounds && s.cfg.rounds.length ? s.cfg.rounds : DEVICE_ROUNDS).filter((x) => x !== 'wager');
         // Only a little time spare: a couple of quick questions fit best.
-        if (spare < 80 && allowed.some((x) => ROUND_INFO[x].kind === 'sync')) allowed = allowed.filter((x) => ROUND_INFO[x].kind === 'sync');
+        if (spare < 80 && allowed.some((x) => x === 'quickfire' || x === 'wheel')) allowed = allowed.filter((x) => x === 'quickfire' || x === 'wheel');
+        else if (spare < DOORS_SECS + 10) allowed = allowed.filter((x) => x !== 'doors');
         if (allowed.length) {
           const played = s.history.map((h) => h.type);
           const lastSeen = (x) => played.lastIndexOf(x);
@@ -448,6 +466,65 @@ export class Game {
   _buildPool() {
     const qs = shuffle(this.s.questions, this.rng).slice(0, 120);
     return qs.map((q) => [q.type === 'mc' ? 1 : 0, q.q, obf(q.a), q.wrong || []]);
+  }
+
+  // ---------- trap doors: no questions, just nerve ----------
+  _doorsPick() {
+    const r = this.s.round; const t = this.now();
+    r.step++; r.ph = 'pick'; r.trap = null; r.jam = false; r.fell = []; r.caught = 0;
+    r.t.pickStart = t; r.t.phaseEnd = t + 9000; delete r.t.allPick;
+    r.alive = r.alive.filter((id) => this.s.players[id]);
+    for (const p of this.list()) p.dr = null;
+    this.emit('phase', { ph: 'pick' });
+    this.changed();
+  }
+  _door(p, m) {
+    const r = this.s.round;
+    if (!r || r.type !== 'doors' || r.ph !== 'pick' || m.k !== r.step) return;
+    const v = Number(m.v);
+    if (![0, 1, 2].includes(v)) return;
+    p.dr = { k: r.step, v };
+    this.emit('answer', { pid: p.id });
+    this.changed();
+  }
+  _doorsDrop() {
+    const r = this.s.round; const t = this.now(); const P = this.s.players;
+    if (r.ph !== 'pick') return;
+    const alive = r.alive.map((id) => P[id]).filter(Boolean);
+    const ghosts = this.list().filter((p) => !r.alive.includes(p.id));
+    // Anyone who did not choose in time is put behind a random door.
+    for (const p of alive) if (!(p.dr && p.dr.k === r.step)) p.dr = { k: r.step, v: Math.floor(this.rng() * 3), auto: 1 };
+    // From the second door on, the ghosts vote for where the trap goes.
+    const votes = [0, 0, 0];
+    for (const g of ghosts) if (g.dr && g.dr.k === r.step) votes[g.dr.v]++;
+    const top = Math.max(...votes);
+    const options = top > 0 ? [0, 1, 2].filter((i) => votes[i] === top) : [0, 1, 2];
+    const trap = pick(options, this.rng);
+    let fallers = alive.filter((p) => p.dr.v === trap);
+    const jam = alive.length > 0 && fallers.length === alive.length; // everyone on the trap: it jams and nobody falls
+    if (jam) fallers = [];
+    const safe = alive.filter((p) => !fallers.includes(p));
+    const pts = round10(80 * r.mult);
+    for (const p of safe) { p.score += pts; p.dr.pts = pts; p.dr.safe = 1; }
+    for (const p of fallers) { p.dr.safe = 0; }
+    if (fallers.length) for (const g of ghosts) if (g.dr && g.dr.k === r.step && g.dr.v === trap) { const b = round10(40 * r.mult); g.score += b; g.dr.pts = b; g.dr.caught = fallers.length; }
+    r.trap = trap; r.jam = jam; r.fell = fallers.map((p) => p.id); r.votes = votes; r.caught = fallers.length;
+    r.alive = safe.map((p) => p.id);
+    r.ph = 'drop'; r.t.phaseEnd = t + 6000;
+    this._rank();
+    this.emit('drop', { n: fallers.length, jam });
+    this.changed();
+  }
+  _doorsAfter() {
+    const r = this.s.round;
+    if (r.ph !== 'drop') return;
+    if (r.step >= r.steps || r.alive.length <= 1) {
+      const bonus = round10(200 * r.mult);
+      r.survivors = r.alive.slice(); r.bonusPts = bonus;
+      for (const id of r.alive) { const p = this.s.players[id]; if (p) { p.score += bonus; p.st.doors = 1; } }
+      return this._roundOutro();
+    }
+    this._doorsPick();
   }
 
   // ---------- questions everyone answers together ----------
@@ -955,6 +1032,7 @@ export class Game {
       { k: 'sharp', name: 'Sharpshooter', v: (p) => (p.right + p.wrong >= 5 ? Math.round(100 * p.right / (p.right + p.wrong)) : 0), min: 60, fmt: (v) => `${v}% of answers right` },
       { k: 'lucky', name: 'Lucky duck', v: (p) => p.st.luck, min: 100, fmt: (v) => `${v} points from mystery boxes` },
       { k: 'moon', name: 'First on the moon', v: (p) => (p.st.moon === 1 ? 1 : 0), min: 1, fmt: () => 'Won the rocket race' },
+      { k: 'doors', name: 'Trap door survivor', v: (p) => (p.st.doors ? 1 + p.score / 1e6 : 0), min: 1, fmt: () => 'Made it past every trap door' },
       { k: 'thief', name: 'Master thief', v: (p) => p.st.stolen, min: 40, fmt: (v) => `${v} points pinched` },
       { k: 'fast', name: 'Lightning fingers', v: (p) => (p.st.fastN >= 3 && !this.s.cfg.calm ? Math.round(100000 / (p.st.fastMs / p.st.fastN + 500)) : 0), min: 1, fmt: (_, p) => `Fastest right answers: ${(p.st.fastMs / p.st.fastN / 1000).toFixed(1)}s on average` },
     ];
@@ -998,6 +1076,7 @@ export class Game {
         if (p.act.hide) x.hide = p.act.hide;
         if (p.wg) x.wg = p.wg;
         if (r.wheel && r.wheel.gains && r.wheel.gains[p.id] !== undefined) x.gain = r.wheel.gains[p.id];
+        if (r.type === 'doors') { x.al = r.alive.includes(p.id) ? 1 : 0; if (p.dr && p.dr.k === r.step) x.dr = p.dr; if (r.fell.includes(p.id)) x.fell = 1; }
       } else if (r && p.sp) {
         x.seq = p.sp.seq; x.out = p.sp.out; x.g = p.sp.g; x.h = p.sp.h; x.d = p.sp.d;
         if (p.note) x.note = p.note;
@@ -1013,6 +1092,7 @@ export class Game {
       if (r.rv) R.rv = { ci: r.rv.ci, ans: r.rv.ans, counts: r.rv.counts, nRight: r.rv.nRight, nAns: r.rv.nAns };
       if (r.kind === 'sync') R.na = this.list().filter((p) => p.a && p.a.qk === r.qk && p.a.at).length;
       if (r.wheel) R.wheel = { sp: r.wheel.sp, st: r.wheel.st, w: r.wheel.w };
+      if (r.type === 'doors') { R.step = r.step; R.steps = r.steps; R.nAlive = r.alive.length; R.bonusPts = r.bonusPts; if (r.ph !== 'pick') { R.trap = r.trap; R.jam = r.jam; R.caught = r.caught; } }
       if (r.kind === 'solo') {
         R.runSec = r.runSec; R.pool = !!r.pool;
         if (r.type === 'boss') { R.hp = r.hp; R.hp0 = r.hp0; R.won = r.won; R.bonusPts = r.bonusPts; R.killer = r.killer; R.weak = r.assist > 1 ? 1 : 0; }

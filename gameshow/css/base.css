@@ -71,6 +71,11 @@ a { color: inherit; }
 .chest-art.k-bandit .chest-glow ellipse, .chest-art.k-empty .chest-glow ellipse { fill: #4a2d6b; }
 .chest-art.k-steal .chest-glow ellipse { fill: #ff8fd0; }
 .chest-art.k-shield .chest-glow ellipse, .chest-art.k-saved .chest-glow ellipse, .chest-art.k-blocked .chest-glow ellipse { fill: #9ad9ff; }
+.door-art .door-leaf { transform-origin: 14px 90px; transition: transform .5s cubic-bezier(.5, 0, .3, 1.4); }
+.door-art .door-pit { opacity: 0; transition: opacity .2s; }
+.door-art.is-trap .door-leaf { transform: perspective(300px) rotateY(-78deg); }
+.door-art.is-trap .door-pit { opacity: 1; }
+.door-art.is-safe { filter: drop-shadow(0 0 .6rem #2fbf71); }
 .rocket-flame { transform-origin: 30px 82px; animation: flame .18s infinite alternate; }
 @keyframes flame { to { transform: scaleY(.7) scaleX(.85); } }
 .boss-art { animation: boss-bob 2.4s ease-in-out infinite; }

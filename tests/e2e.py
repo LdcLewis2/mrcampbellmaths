@@ -46,7 +46,16 @@ with sync_playwright() as p:
         host.click('.seg >> text=Teams')
     host.click(f'text={MINS} minutes')
     host.screenshot(path=f'{OUT}/00-setup.png', full_page=True)
-    host.click('text=Open the ' + ('lobby' if MODE == 'devices' else 'show'))
+    SPEED = os.environ.get('SPEED', '')
+    if SPEED:  # run the clock faster: go to the host page ourselves so the speed setting is in the address
+        host.evaluate("""() => { const real = Storage.prototype.setItem; }""")
+        with host.expect_navigation():
+            host.click('text=Open the ' + ('lobby' if MODE == 'devices' else 'show'))
+        launch = None
+        # the first load consumed the launch settings and saved the show; reload it with the faster clock
+        host.goto(f'{BASE}/gameshow/host.html?t=local&speed={SPEED}')
+    else:
+        host.click('text=Open the ' + ('lobby' if MODE == 'devices' else 'show'))
     host.wait_for_function('window.__game')
     code = host.evaluate('window.__game.s.code')
     pupil = None
@@ -64,13 +73,13 @@ with sync_playwright() as p:
     host.screenshot(path=f'{OUT}/01-lobby.png')
     host.click('text=Start the show')
     seen = {}; t0 = time.time(); last_key = None; key_since = time.time()
-    while time.time() - t0 < MINS * 60 + 120:
+    while time.time() - t0 < (MINS * 60 + 120) / float(SPEED or 1) + 60:
         st = host.evaluate("""() => { const g = window.__game, s = g.s, r = s.round;
           return { phase: s.phase, step: s.podium ? s.podium.step : -1, type: r ? r.type : '', ph: r ? r.ph : '', bonus: r ? (r.bonus || '') : '', wst: r && r.wheel ? r.wheel.st : '', kind: r ? r.kind : '', q: r && r.queue ? r.queue.length : 0, left: g.secondsLeft() }; }""")
         key = f"{st['phase']}-{st['type']}-{st['ph']}-{st['bonus']}-{st['wst']}-{st['step']}"
         if key != last_key: last_key = key; key_since = time.time()
         age = time.time() - key_since
-        want_shot = key not in seen and age > (2.2 if st['ph'] == 'run' else 0.9 if st['wst'] != 'spin' else 3.0)
+        want_shot = key not in seen and age > (2.2 if st['ph'] == 'run' else (0.9 if not SPEED else 0.25) if st['wst'] != 'spin' else (3.0 if not SPEED else 0.6))
         if want_shot:
             seen[key] = len(seen)
             n = f"{len(seen) + 1:02d}"
@@ -99,7 +108,7 @@ with sync_playwright() as p:
         # Devices: do not wait out the long timed sections in a test.
         if MODE == 'devices' and os.environ.get('FAST') == '1' and st['ph'] == 'run' and age > float(os.environ.get('RUN', '14')): host.evaluate('window.__game.next()')
         if MODE == 'devices' and os.environ.get('FAST') == '2' and st['phase'] == 'show' and key in seen and age > (9 if st['ph'] == 'run' else 2.5) and st['wst'] != 'spin': host.evaluate('window.__game.next()')
-        host.wait_for_timeout(350)
+        host.wait_for_timeout(350 if not SPEED else 120)
     final = host.evaluate("() => ({ phase: window.__game.s.phase, scores: window.__game.list().map((p) => [p.name, p.score]), hist: window.__game.s.history.map((h) => h.type), awards: window.__game.s.awards.map((a) => a.name) })")
     print(json.dumps(final))
     print('screens:', len(seen), 'elapsed', round(time.time() - t0))

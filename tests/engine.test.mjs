@@ -36,6 +36,7 @@ function runShow(show, { skill = 0.8, maxMs = 40 * 60 * 1000, pace = 1 } = {}) {
       const tok = p.tok;
       g.handle({ t: 'hb', id, tok });
       if (r.kind === 'sync') {
+        if (r.ph === 'pick' && !(p.dr && p.dr.k === r.step) && rng() < 0.3) g.handle({ t: 'door', id, tok, k: r.step, v: Math.floor(rng() * 3) });
         if (r.ph === 'wager' && !p.wg) g.handle({ t: 'wager', id, tok, pct: [10, 25, 50, 100][Math.floor(rng() * 4)] });
         if (r.ph === 'ask' && !(p.a && p.a.qk === r.qk) && rng() < 0.2 * pace) {
           const right = rng() < skill;
@@ -191,8 +192,45 @@ for (const scoring of ['screen', 'self']) {
   });
 }
 
+test('trap doors: ghosts vote, a full house jams the trap, survivors get a bonus', () => {
+  const show = makeShow({ durationSec: 600, rounds: ['doors', 'wager'] }, 6, 9);
+  const { g, advance } = show;
+  g.start(); advance(6000); g.tick();
+  assert.equal(g.s.round.type, 'doors'); assert.equal(g.s.round.ph, 'pick');
+  const send = (id, v) => g.handle({ t: 'door', id, tok: g.s.players[id].tok, k: g.s.round.step, v });
+  // everyone behind door 0: whatever the trap is, either all are safe or it jams
+  show.ids.forEach((id) => send(id, 0)); advance(300); g.tick(); advance(1200); g.tick();
+  assert.equal(g.s.round.ph, 'drop');
+  assert.equal(g.s.round.alive.length, 6, 'nobody falls when everyone shares a door (safe, or the trap jams)');
+  advance(7000); g.tick(); assert.equal(g.s.round.ph, 'pick'); assert.equal(g.s.round.step, 2);
+  // force a fall: three behind each of two doors, repeat until someone has fallen
+  let guard = 0;
+  while (g.s.round.type === 'doors' && g.s.round.alive.length === 6 && guard++ < 20) {
+    if (g.s.round.ph === 'pick') { show.ids.forEach((id, i) => send(id, i % 3)); advance(300); g.tick(); advance(1200); g.tick(); }
+    else { advance(7000); g.tick(); }
+  }
+  if (g.s.round.type === 'doors' && g.s.round.ph === 'drop') {
+    assert.equal(g.s.round.alive.length, 4); assert.equal(g.s.round.fell.length, 2);
+    const snap = g.snapshot(); const fallen = g.s.round.fell[0];
+    assert.equal(snap.P[fallen].x.al, 0); assert.equal(snap.P[fallen].x.fell, 1);
+    advance(7000); g.tick();
+    if (g.s.round.ph === 'pick') {
+      // the two ghosts vote for door 2; everyone alive stands behind door 2 and one behind door 1
+      const alive = g.s.round.alive.slice(); const ghosts = show.ids.filter((id) => !alive.includes(id));
+      ghosts.forEach((id) => send(id, 2)); alive.forEach((id, i) => send(id, i === 0 ? 1 : 2)); advance(300); g.tick(); advance(1200); g.tick();
+      assert.equal(g.s.round.trap, 2, 'the ghosts chose the trap'); assert.deepEqual(g.s.round.alive, [alive[0]]);
+      assert.ok(g.s.players[ghosts[0]].dr.pts > 0, 'ghosts score for catching players');
+    }
+  }
+  for (let i = 0; i < 200 && g.s.round && g.s.round.type === 'doors'; i++) { advance(500); g.tick(); if (g.s.round && g.s.round.ph === 'pick') show.ids.forEach((id) => send(id, 1)); }
+  assert.ok(g.s.history.some((h) => h.type === 'doors'));
+  assert.ok(g.list().every((p) => p.score >= 0));
+});
+
 test('plans', () => {
   assert.deepEqual(buildPlan({ ...DEFAULT_CFG, durationSec: 300 }).map((r) => r.type), ['quickfire', 'goldrush', 'wager']);
+  assert.ok(buildPlan({ ...DEFAULT_CFG, durationSec: 600 }).some((r) => r.type === 'doors'));
+  assert.ok(!buildPlan({ ...DEFAULT_CFG, play: 'paper', durationSec: 1200 }).some((r) => r.type === 'doors'));
   assert.deepEqual(buildPlan({ ...DEFAULT_CFG, durationSec: 600, rounds: ['boss', 'wager'] }).map((r) => r.type), ['boss', 'wager']);
   assert.deepEqual(buildPlan({ ...DEFAULT_CFG, durationSec: 600, rounds: ['wager'] }).map((r) => r.type), ['quickfire', 'wager']);
   assert.ok(paperQuestionTotal({ ...DEFAULT_CFG, durationSec: 600 }) >= 8);

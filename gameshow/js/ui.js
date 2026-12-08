@@ -136,6 +136,22 @@ export function Boss({ stage = 0 }) {
   </svg>`;
 }
 
+export const DOOR_COLORS = ['#ff5a5f', '#3d8bff', '#2fbf71'];
+/** A numbered door. state: '' closed, 'trap' swung open over a pit, 'safe' closed with a tick. */
+export function Door({ i = 0, state = '' }) {
+  const c = DOOR_COLORS[i % 3];
+  return html`<svg class=${'art door-art' + (state ? ' is-' + state : '')} viewBox="0 0 120 170" aria-hidden="true">
+    <rect x="6" y="6" width="108" height="160" rx="12" fill="#141a3d" stroke="#141a3d" stroke-width="5"/>
+    <g class="door-pit"><rect x="14" y="14" width="92" height="150" rx="6" fill="#2a0f2e"/><circle cx="46" cy="70" r="7" fill="#ffc93c"/><circle cx="74" cy="70" r="7" fill="#ffc93c"/><circle cx="48" cy="71" r="3" fill="#141a3d"/><circle cx="76" cy="71" r="3" fill="#141a3d"/><path d="M40 98Q60 86 80 98" fill="none" stroke="#ffc93c" stroke-width="4" stroke-linecap="round"/></g>
+    <g class="door-leaf">
+      <rect x="14" y="14" width="92" height="150" rx="6" fill=${c} stroke="#141a3d" stroke-width="4"/>
+      <rect x="26" y="26" width="68" height="52" rx="5" fill="rgba(255,255,255,.2)"/><rect x="26" y="90" width="68" height="60" rx="5" fill="rgba(0,0,0,.12)"/>
+      <circle cx="92" cy="92" r="6" fill="#ffc93c" stroke="#141a3d" stroke-width="3"/>
+      <text x="60" y="68" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="40" fill="#fff" stroke="#141a3d" stroke-width="1.500">${i + 1}</text>
+    </g>
+  </svg>`;
+}
+
 export function Rocket({ color = '#ff5a5f', flame = true }) {
   return html`<svg class="art rocket-art" viewBox="0 0 60 110" aria-hidden="true">
     ${flame ? html`<path class="rocket-flame" d="M22 82Q30 112 38 82Z" fill="#ffc93c" stroke="#ff9340" stroke-width="3" stroke-linejoin="round"/>` : null}

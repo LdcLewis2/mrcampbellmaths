@@ -47,8 +47,8 @@ class AudioEngine {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 6;
     this.master.connect(comp); comp.connect(ctx.destination);
-    this.musicBus = ctx.createGain(); this.musicBus.gain.value = 0.2; this.musicBus.connect(this.master);
-    this.sfxBus = ctx.createGain(); this.sfxBus.gain.value = 0.5; this.sfxBus.connect(this.master);
+    this.musicBus = ctx.createGain(); this.musicBus.gain.value = 0.36; this.musicBus.connect(this.master);
+    this.sfxBus = ctx.createGain(); this.sfxBus.gain.value = 1.5; this.sfxBus.connect(this.master);
     this.noiseBuf = this._noise();
     this.song = null; this.step = 0; this.nextTime = 0; this.timer = null; this.urgent = false;
   }
@@ -93,20 +93,20 @@ class AudioEngine {
 
   sfx(name) {
     switch (name) {
-      case 'tick': this.tone({ type: 'square', f: 880, d: 0.04, g: 0.08 }); break;
-      case 'tock': this.tone({ type: 'square', f: 1175, d: 0.07, g: 0.14 }); break;
+      case 'tick': this.tone({ type: 'square', f: 880, d: 0.05, g: 0.2 }); break;
+      case 'tock': this.tone({ type: 'square', f: 1175, d: 0.09, g: 0.24 }); break;
       case 'join': this.arp([72, 79], { gap: 0.08, d: 0.14, g: 0.22 }); break;
-      case 'pop': this.tone({ type: 'sine', f: 520, f2: 900, d: 0.08, g: 0.2 }); break;
-      case 'lock': this.tone({ type: 'sine', f: 440, f2: 700, d: 0.07, g: 0.14 }); break;
-      case 'click': this.tone({ type: 'square', f: 1400, d: 0.02, g: 0.07 }); break;
-      case 'whoosh': this.noise({ d: 0.45, g: 0.25, lp: 400, sweep: 6000 }); break;
+      case 'pop': this.tone({ type: 'sine', f: 520, f2: 900, d: 0.1, g: 0.4 }); break;
+      case 'lock': this.tone({ type: 'sine', f: 440, f2: 700, d: 0.09, g: 0.3 }); break;
+      case 'click': this.tone({ type: 'square', f: 1400, d: 0.03, g: 0.18 }); break;
+      case 'whoosh': this.noise({ d: 0.45, g: 0.7, lp: 400, sweep: 6000 }); break;
       case 'round': this.noise({ d: 0.5, g: 0.2, lp: 300, sweep: 5000 }); this.arp([60, 67, 72, 76], { type: 'sawtooth', gap: 0.09, d: 0.3, g: 0.16, t: 0.15 }); break;
       case 'ask': this.arp([67, 72], { gap: 0.1, d: 0.2, g: 0.2 }); break;
       case 'timeup': this.arp([72, 67, 60], { type: 'square', gap: 0.12, d: 0.18, g: 0.12 }); break;
       case 'correct': this.arp([72, 76, 79, 84], { gap: 0.07, d: 0.2, g: 0.25 }); break;
-      case 'wrong': this.tone({ type: 'sawtooth', f: 196, f2: 130, d: 0.35, g: 0.16, lp: 900 }); break;
+      case 'wrong': this.tone({ type: 'sawtooth', f: 196, f2: 130, d: 0.4, g: 0.45, lp: 900 }); break;
       case 'reveal': this.noise({ d: 0.3, g: 0.14, hp: 3000 }); this.arp([60, 64, 67, 72], { gap: 0.02, d: 0.5, g: 0.16 }); break;
-      case 'coin': this.tone({ type: 'square', f: 988, d: 0.07, g: 0.12 }); this.tone({ type: 'square', f: 1319, t: 0.07, d: 0.25, g: 0.12 }); break;
+      case 'coin': this.tone({ type: 'square', f: 988, d: 0.07, g: 0.16 }); this.tone({ type: 'square', f: 1319, t: 0.07, d: 0.25, g: 0.16 }); break;
       case 'chest': this.noise({ d: 0.09, g: 0.3, lp: 700 }); this.tone({ type: 'triangle', f: 300, f2: 900, t: 0.06, d: 0.25, g: 0.18 }); break;
       case 'jackpot': this.arp([72, 76, 79, 84, 88, 91, 96], { gap: 0.06, d: 0.25, g: 0.22 }); this.noise({ t: 0.3, d: 0.6, g: 0.1, hp: 6000 }); break;
       case 'bandit': this.arp([67, 63, 58], { type: 'sawtooth', gap: 0.12, d: 0.22, g: 0.14 }); break;
@@ -119,18 +119,21 @@ class AudioEngine {
       case 'bossdown':
         this.noise({ d: 1.4, g: 0.45, lp: 3000, sweep: 100 }); this.tone({ type: 'sawtooth', f: 220, f2: 30, d: 1.2, g: 0.3, lp: 1200 });
         this.arp([60, 64, 67, 72, 76, 79, 84], { type: 'sawtooth', gap: 0.1, d: 0.4, g: 0.16, t: 1.2 }); break;
-      case 'spintick': this.tone({ type: 'square', f: 1500, d: 0.02, g: 0.1 }); break;
+      case 'spintick': this.tone({ type: 'square', f: 1500, d: 0.03, g: 0.3 }); break;
       case 'wheelstop': this.arp([67, 72, 76, 79], { gap: 0.02, d: 0.7, g: 0.2 }); break;
       case 'drumroll': for (let i = 0; i < 44; i++) this.noise({ t: i * 0.055, d: 0.05, g: 0.06 + i * 0.006, hp: 900, lp: 5000 }); break;
       case 'fanfare':
         this.arp([60, 60, 60, 64, 67, 72], { type: 'sawtooth', gap: 0.14, d: 0.3, g: 0.2 });
         [60, 64, 67, 72].forEach((n) => this.tone({ type: 'sawtooth', f: midi(n), t: 0.84, d: 1.2, g: 0.14, lp: 2500 }));
         this.noise({ t: 0.84, d: 0.8, g: 0.12, hp: 5000 }); break;
-      case 'launch': this.noise({ d: 0.5, g: 0.25, lp: 500, sweep: 4000 }); this.tone({ type: 'sawtooth', f: 120, f2: 700, d: 0.5, g: 0.14, lp: 2000 }); break;
+      case 'launch': this.noise({ d: 0.5, g: 0.5, lp: 500, sweep: 4000 }); this.tone({ type: 'sawtooth', f: 120, f2: 700, d: 0.5, g: 0.25, lp: 2000 }); break;
       case 'turbo': this.noise({ d: 0.7, g: 0.3, lp: 600, sweep: 8000 }); this.tone({ type: 'sawtooth', f: 150, f2: 1400, d: 0.7, g: 0.16, lp: 3000 }); break;
       case 'stall': [0, 0.12, 0.24].forEach((t, i) => this.tone({ type: 'sawtooth', f: 160 - i * 30, d: 0.1, g: 0.16, t, lp: 800 })); break;
       case 'landed': this.arp([67, 72, 76, 79, 84], { gap: 0.09, d: 0.3, g: 0.22 }); break;
-      case 'charge': this.tone({ type: 'square', f: 300, f2: 420, d: 0.05, g: 0.08 }); break;
+      case 'suspense': for (let i = 0; i < 22; i++) this.noise({ t: i * 0.06, d: 0.05, g: 0.08 + i * 0.012, hp: 900, lp: 5000 }); break;
+      case 'fall': this.tone({ type: 'sine', f: 900, f2: 90, d: 0.7, g: 0.3 }); this.noise({ t: 0.65, d: 0.3, g: 0.4, lp: 900 }); this.tone({ type: 'sine', f: 110, f2: 40, t: 0.65, d: 0.35, g: 0.5 }); break;
+      case 'safe': this.arp([67, 72, 76], { gap: 0.08, d: 0.25, g: 0.25 }); break;
+      case 'charge': this.tone({ type: 'square', f: 300, f2: 420, d: 0.06, g: 0.2 }); break;
       case 'allin': this.tone({ type: 'sawtooth', f: 110, d: 0.6, g: 0.2, lp: 700 }); this.arp([57, 60, 64], { type: 'square', gap: 0.15, d: 0.2, g: 0.1 }); break;
       default: break;
     }

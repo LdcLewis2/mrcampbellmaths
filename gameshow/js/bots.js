@@ -15,7 +15,7 @@ export function addBots(game, n) {
 }
 
 /** Call a few times a second. Each bot does at most one thing per call. */
-export function stepBots(game, bots) {
+export function stepBots(game, bots, speed = 1) {
   const s = game.s; const r = s.round; const now = Date.now();
   for (const b of bots) {
     const p = s.players[b.id];
@@ -26,11 +26,14 @@ export function stepBots(game, bots) {
     if (s.phase === 'lobby') { if (Math.random() < 0.01) send({ t: 'emo', e: Math.random() < 0.5 ? 'jump' : ['👋', '😂', '🎉', '🔥'][Math.floor(Math.random() * 4)] }); continue; }
     if (s.phase !== 'show' || !r) continue;
     if (now < b.next) continue;
-    const wait = (lo, hi) => { b.next = now + (lo + Math.random() * (hi - lo)) * 1000 / b.speed; };
+    const wait = (lo, hi) => { b.next = now + (lo + Math.random() * (hi - lo)) * 1000 / b.speed / speed; };
     if (r.kind === 'sync') {
-      if (r.ph === 'wager' && !p.wg) { if (now - r.t.wagerStart > 1500 * b.speed + 1000) send({ t: 'wager', pct: [10, 25, 25, 50, 50, 100][Math.floor(Math.random() * 6)] }); }
+      if (r.ph === 'pick' && !(p.dr && p.dr.k === r.step)) {
+        if (b.doorKey !== r.id + ':' + r.step) { b.doorKey = r.id + ':' + r.step; wait(1, 5); continue; }
+        send({ t: 'door', k: r.step, v: Math.floor(Math.random() * 3) });
+      } else if (r.ph === 'wager' && !p.wg) { if (game.now() - r.t.wagerStart > 1500 * b.speed + 1000) send({ t: 'wager', pct: [10, 25, 25, 50, 50, 100][Math.floor(Math.random() * 6)] }); }
       else if (r.ph === 'ask' && !(p.a && p.a.qk === r.qk)) {
-        if (b.askKey !== r.qk) { b.askKey = r.qk; b.next = now + (2 + Math.random() * 8) * 1000 / b.speed; continue; }
+        if (b.askKey !== r.qk) { b.askKey = r.qk; b.next = now + (2 + Math.random() * 8) * 1000 / b.speed / speed; continue; }
         const right = Math.random() < b.skill;
         const v = r.q.type === 'mc' ? (right ? r.q.ci : (r.q.ci + 1 + Math.floor(Math.random() * (r.q.opts.length - 1))) % r.q.opts.length) : (right ? String(r.q.ans).split(';')[0] : String(Math.floor(Math.random() * 99)));
         send({ t: 'ans', qk: r.qk, v });

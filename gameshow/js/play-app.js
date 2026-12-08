@@ -1,5 +1,5 @@
 // The pupil's screen: join with a code and a nickname, then play along.
-import { html, render, useState, useEffect, useRef, useMemo, Avatar, MathText, Shape, Icon, MysteryBox, Chest, Boss, Rocket, ANSWER_STYLES, PRIZE_TEXT, chestText } from './ui.js';
+import { html, render, useState, useEffect, useRef, useMemo, Avatar, MathText, Shape, Icon, MysteryBox, Chest, Boss, Rocket, Door, ANSWER_STYLES, PRIZE_TEXT, chestText } from './ui.js';
 import { createTransport, transportKind } from './transport.js';
 import { loadPlayer, savePlayer } from './store.js';
 import { uid, cleanCode, fmtNum, ordinal, clamp, shuffle, makeRng, hashStr, deobf } from './util.js';
@@ -264,6 +264,8 @@ function SyncRound({ snap, me }) {
 
   if (r.ph === 'intro') return html`<div class="p-card p-intro"><small>Round ${snap.ri + 1}</small><h2>${info.name}</h2><p>${info.how}</p></div>`;
   if (r.ph === 'wager') return html`<${Wager} snap=${snap} me=${me} />`;
+  if (r.ph === 'pick' || r.ph === 'drop') return html`<${DoorsTurn} snap=${snap} me=${me} />`;
+  if (r.ph === 'outro' && r.ty === 'doors') return html`<${Standing} snap=${snap} me=${me} note=${me.x.al ? `You survived the trap doors: +${fmtNum(r.bonusPts || 0)}` : ''} />`;
   if (r.ph === 'ask' && r.q) {
     if (answered) return html`<div class="p-card p-locked">
       <div class="lock-badge"><${Icon} name="check" /></div>
@@ -368,7 +370,48 @@ function Wager({ snap, me }) {
   </div>`;
 }
 
-function Standing({ snap, me }) {
+function DoorsTurn({ snap, me }) {
+  const r = snap.r; const x = me.x;
+  const [local, setLocal] = useState(null); // {k, v}
+  const [open, setOpen] = useState(false);
+  const drop = r.ph === 'drop';
+  useEffect(() => { setOpen(false); if (!drop) return undefined; const id = setTimeout(() => setOpen(true), 1500); return () => clearTimeout(id); }, [drop, r.step]);
+  const mine = x.dr && x.dr.k === r.step ? x.dr.v : local && local.k === r.step ? local.v : null;
+  const fellNow = drop && x.fell;
+  const wasAlive = x.al || fellNow;
+  useEffect(() => { if (open && drop) { if (fellNow) buzz(300); else if (wasAlive) { buzz([30, 40, 30]); burst({ x: 0.5, y: 0.4, count: 40, power: 0.7 }); } } }, [open]);
+  const choose = (v) => {
+    buzz(25); setLocal({ k: r.step, v });
+    client.intent('door:' + r.id + ':' + r.step, { t: 'door', k: r.step, v }, (s, m) => !m || (m.x.dr && m.x.dr.k === r.step && m.x.dr.v === v) || !s.r || s.r.ph !== 'pick' || s.r.step !== r.step);
+  };
+  if (drop) {
+    if (!open) return html`<div class="p-card p-doors"><div class="spinner big" aria-hidden="true"></div><h2>The trap is behind</h2></div>`;
+    const dr = x.dr || {};
+    if (wasAlive) return html`<div class=${'p-card p-doors p-result ' + (fellNow ? 'is-wrong' : 'is-right')}>
+      <div class="one-door"><${Door} i=${r.trap} state=${r.jam ? '' : 'trap'} /></div>
+      <h2>${r.jam ? 'The trap jammed. Safe' : fellNow ? 'You fell through the trap' : 'Safe'}</h2>
+      ${!fellNow && dr.pts ? html`<p class="pts">+${fmtNum(dr.pts)}</p>` : null}
+      ${fellNow ? html`<p>You are a ghost now. Next door, you help choose the trap.</p>` : html`<p class="muted">${r.nAlive} still standing</p>`}
+    </div>`;
+    return html`<div class="p-card p-doors">
+      <div class="one-door"><${Door} i=${r.trap} state=${r.jam ? '' : 'trap'} /></div>
+      <h2>${dr.caught ? `Your trap caught ${dr.caught}` : r.jam ? 'The trap jammed' : `The trap was door ${r.trap + 1}`}</h2>
+      ${dr.pts ? html`<p class="pts sm">+${fmtNum(dr.pts)}</p>` : html`<p class="muted">${r.caught ? `${r.caught} fell` : 'Nobody fell'}</p>`}
+    </div>`;
+  }
+  const ghost = !x.al;
+  return html`<div class=${'p-card p-doors' + (ghost ? ' ghost' : '')}>
+    <${TimeBar} start=${r.t.pickStart} end=${r.t.phaseEnd} />
+    <small>Door ${r.step} of ${r.steps}</small>
+    <h2>${ghost ? 'You are a ghost. Where should the trap go?' : mine === null ? 'Pick a door' : `Door ${mine + 1}. Fingers crossed`}</h2>
+    <div class="boxes doors">
+      ${[0, 1, 2].map((i) => html`<button type="button" class=${'boxbtn still' + (mine === i ? ' sel' : '') + (mine !== null && mine !== i ? ' fade' : '')} onClick=${() => choose(i)} aria-label=${'Door ' + (i + 1)} aria-pressed=${mine === i}><${Door} i=${i} /></button>`)}
+    </div>
+    <p class="muted">${ghost ? 'Most votes wins. You score if your trap catches someone.' : 'One door is a trap. You can change your mind until time runs out.'}</p>
+  </div>`;
+}
+
+function Standing({ snap, me, note }) {
   const all = Object.entries(snap.P).map(([id, p]) => ({ id, ...p })).sort((a, b) => b.s - a.s);
   const idx = all.findIndex((p) => p.id === client.id);
   const above = idx > 0 ? all[idx - 1] : null;
@@ -377,6 +420,7 @@ function Standing({ snap, me }) {
     ${team ? html`<small>${team.n} are ${ordinal(team.r)}</small>` : null}
     <h2>${me.r === 1 ? 'You are in the lead' : `You are ${ordinal(me.r)}`}</h2>
     <p class="pts">${fmtNum(me.s)}</p>
+    ${note ? html`<p class="award">${note}</p>` : null}
     ${above && above.s > me.s ? html`<p class="muted">${fmtNum(above.s - me.s)} behind ${above.n}</p>` : null}
     <${Emotes} />
   </div>`;

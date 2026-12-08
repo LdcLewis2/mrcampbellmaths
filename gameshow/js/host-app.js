@@ -1,5 +1,5 @@
 // The host screen: goes on the projector and runs the show.
-import { html, render, useState, useEffect, useRef, useMemo, Avatar, MathText, Shape, Icon, TimerRing, MysteryBox, Chest, Boss, Rocket, Wheel, wheelAngle,
+import { html, render, useState, useEffect, useRef, useMemo, Avatar, MathText, Shape, Icon, TimerRing, MysteryBox, Chest, Boss, Rocket, Wheel, wheelAngle, Door, DOOR_COLORS,
   ANSWER_STYLES, PRIZE_TEXT, chestText, useFullscreen, qrSvg } from './ui.js';
 import { Game, ROUND_INFO, WHEEL_WEDGES, POWERUP_INFO } from './game.js';
 import { createTransport, transportKind, pingServer } from './transport.js';
@@ -24,8 +24,16 @@ class Ctl {
       pingServer();
     }
     game.subscribe(() => { this.queueBroadcast(); this.queueSave(); this.notify(); });
-    this.tick = setInterval(() => { game.tick(); this.flush(); }, 200);
-    this.beat = setInterval(() => this.broadcast(), 3000);
+    // The clock runs in a worker so the show keeps going if this tab is in the background
+    // (browsers slow down ordinary timers in hidden tabs).
+    let n = 0;
+    const onTick = () => { game.tick(); this.flush(); if (++n % 15 === 0) this.broadcast(); };
+    try {
+      const src = 'setInterval(() => postMessage(0), 200);';
+      this.worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      this.worker.onmessage = onTick;
+      this.worker.onerror = () => { this.worker = null; this.tick = setInterval(onTick, 200); };
+    } catch (e) { this.tick = setInterval(onTick, 200); }
     addEventListener('beforeunload', () => saveHost(game.toJSON()));
   }
   sub(fn) { this.fns.add(fn); return () => this.fns.delete(fn); }
@@ -69,6 +77,7 @@ function useShowSound(game) {
   else if (r && !s.paused) {
     if (r.kind === 'solo' && r.ph === 'run') song = r.type === 'boss' ? 'boss' : 'rush';
     else if (r.ph === 'ask' || r.ph === 'wager') song = r.type === 'wager' ? 'final' : 'think';
+    else if (r.ph === 'pick') song = 'final';
   }
   useEffect(() => { audio.music(song); }, [song]);
   const left = r && r.ph === 'ask' ? Math.ceil((r.t.askEnd - game.now()) / 1000) : 99;
@@ -92,6 +101,8 @@ function useShowSound(game) {
       case 'bossdown': audio.sfx('bossdown'); break;
       case 'landed': audio.sfx('landed'); break;
       case 'spin': audio.sfx('whoosh'); break;
+      case 'phase': if (d.ph === 'pick') audio.sfx('ask'); break;
+      case 'drop': audio.sfx('suspense'); setTimeout(() => audio.sfx(d.n ? 'fall' : 'safe'), 1500); break;
       case 'wheel': audio.sfx('wheelstop'); break;
       case 'scores': audio.sfx('whoosh'); break;
       case 'podium': audio.sfx('drumroll'); break;
@@ -180,13 +191,13 @@ function Lobby({ game, ctl }) {
   return html`<div class="lobby">
     <section class="join-card">
       <p class="join-step">On your device, go to</p>
-      <p class="join-url">${join.shown}</p>
+      <p class="join-url" style=${`font-size:${Math.min(1.75, 17.5 / (join.shown.length * 0.56)).toFixed(2)}rem`}>${join.shown}</p>
       <p class="join-step">then type this code</p>
       <div class="code-tiles" aria-label=${'Game code ' + s.code.split('').join(' ')}>${s.code.split('').map((c) => html`<span>${c}</span>`)}</div>
       ${qr ? html`<div class="qr" dangerouslySetInnerHTML=${{ __html: qr }} />` : null}
     </section>
     <section class="crowd-wrap">
-      <h2 class="crowd-h">${players.length === 0 ? 'Waiting for players' : players.length === 1 ? '1 player is in' : `${players.length} players are in`}${s.cfg.maxPlayers < CONFIG.maxPlayers ? html`<small> of ${s.cfg.maxPlayers}</small>` : null}</h2>
+      <h2 class="crowd-h">${players.length === 0 ? 'Waiting for players' : players.length === 1 ? '1 player is in' : `${players.length} players are in`}${players.length && s.cfg.maxPlayers < CONFIG.maxPlayers ? html`<small> of ${s.cfg.maxPlayers}</small>` : null}</h2>
       ${bad ? html`<p class="warn" role="alert">Cannot reach the live game server, so devices will not be able to join. Check the internet connection on this computer. You can still run a paper show from the setup page.</p>` : null}
       ${game.isTeams
         ? html`<div class="team-cols">${s.teams.map((t) => html`<div class="team-col" style=${`--team:${t.color}`}><h3>${t.name}</h3><div class="crowd">${players.filter((p) => p.team === t.id).map(tile)}</div></div>`)}</div>`
@@ -230,6 +241,7 @@ function RoundArt({ type }) {
   if (type === 'boss') return html`<div class="intro-art"><${Boss} stage=${1} /></div>`;
   if (type === 'rocket') return html`<div class="intro-art tilt"><${Rocket} /></div>`;
   if (type === 'wheel') return html`<div class="intro-art slow-spin"><${Wheel} /></div>`;
+  if (type === 'doors') return html`<div class="intro-art doors3"><${Door} i=${0} /><${Door} i=${1} state="trap" /><${Door} i=${2} /></div>`;
   if (type === 'wager') return html`<div class="intro-art dice2"><${Icon} name="dice" /><${Icon} name="dice" /></div>`;
   return html`<div class="intro-art"><${MysteryBox} /></div>`;
 }
@@ -396,6 +408,57 @@ function BossPaper({ game }) {
       <p class="lead">${r.won ? 'The Number Cruncher is defeated. Bonus points for everyone.' : 'Every right answer does 25 damage.'}</p>
       <div class="prize-feed">${r.hits.map((h) => { const p = game.s.players[h.pid]; return p ? html`<span class="chip pop" style=${`--team:${p.color}`}><${Avatar} spec=${p.av} cls="av-xs" /><b>${p.name}</b> −${h.dmg}</span>` : null; })}</div>
     </div>
+  </div>`;
+}
+
+function Doors({ game }) {
+  const r = game.s.round; const P = game.s.players; const now = game.s.paused || game.now();
+  const drop = r.ph === 'drop';
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    setOpen(false);
+    if (!drop) return undefined;
+    const id = setTimeout(() => { setOpen(true); if (r.caught) shake(document.querySelector('.doors-row'), true); else burst({ x: 0.5, y: 0.5, count: 60 }); }, 1500);
+    return () => clearTimeout(id);
+  }, [drop, r.step]);
+  const all = game.list();
+  const ghosts = all.filter((p) => !r.alive.includes(p.id) && !(drop && r.fell.includes(p.id)));
+  const standing = drop ? all.filter((p) => r.alive.includes(p.id) || r.fell.includes(p.id)) : all.filter((p) => r.alive.includes(p.id));
+  const chosen = standing.filter((p) => p.dr && p.dr.k === r.step).length;
+  const left = (r.t.phaseEnd - now) / 1000;
+  let title; let lead;
+  if (!drop) { title = `Door ${r.step} of ${r.steps}: choose`; lead = `${chosen} of ${standing.length} have chosen.${ghosts.length ? ` ${ghosts.length} ${ghosts.length === 1 ? 'ghost is' : 'ghosts are'} setting the trap.` : ''}`; }
+  else if (!open) { title = 'The trap is behind'; lead = 'Hold on tight'; }
+  else if (r.jam) { title = 'The trap jammed'; lead = 'Everyone was on it, so nobody falls. Lucky.'; }
+  else if (!r.caught) { title = `Door ${r.trap + 1}. Nobody was on it`; lead = 'Everyone is safe this time.'; }
+  else { title = `Door ${r.trap + 1} was the trap`; lead = `${r.caught} ${r.caught === 1 ? 'player fell' : 'players fell'}. ${r.alive.length} still standing.`; }
+  return html`<div class="doors-view">
+    <div class="doors-head">
+      <div><h1 class="big-title">${title}</h1><p class="lead">${lead}</p></div>
+      ${!drop ? html`<${TimerRing} left=${left} total=${9} cls="ring-sm" />` : null}
+    </div>
+    <div class="doors-row">
+      ${[0, 1, 2].map((i) => {
+        const here = drop ? standing.filter((p) => p.dr && p.dr.v === i) : [];
+        const isTrap = open && r.trap === i;
+        return html`<div class=${'door-col' + (isTrap ? (r.jam ? ' jam' : ' trap') : open ? ' safe' : '')}>
+          <div class="door-box"><${Door} i=${i} state=${isTrap && !r.jam ? 'trap' : open && !isTrap ? 'safe' : ''} /></div>
+          <div class="door-crowd">${here.slice(0, 12).map((p) => html`<${Avatar} key=${p.id} spec=${p.av} cls="av-sm" />`)}${here.length > 12 ? html`<b>+${here.length - 12}</b>` : null}</div>
+        </div>`;
+      })}
+    </div>
+  </div>`;
+}
+
+function DoorsOutro({ game }) {
+  const r = game.s.round; const P = game.s.players;
+  const winners = (r.survivors || []).map((id) => P[id]).filter(Boolean);
+  return html`<div class="scores">
+    <p class="intro-n">Trap doors</p>
+    <h1 class="big-title">${winners.length === 0 ? 'Nobody made it' : winners.length === 1 ? `${winners[0].name} is the last one standing` : `${winners.length} survivors`}</h1>
+    ${winners.length ? html`<p class="lead">+${fmtNum(r.bonusPts)} each for making it through</p>` : null}
+    <div class="prize-feed big">${winners.slice(0, 14).map((p) => html`<${PlayerChip} game=${game} p=${p} cls="pop gold" />`)}</div>
+    <${Board} rows=${overallRows(game)} max=${game.isTeams ? 6 : 4} cls="compact" />
   </div>`;
 }
 
@@ -657,6 +720,8 @@ function Stage({ ctl }) {
       else { key = r.id + 'run'; view = r.type === 'goldrush' ? html`<${GoldRush} game=${game} />` : r.type === 'boss' ? html`<${BossBattle} game=${game} />` : html`<${RocketRace} game=${game} />`; }
     }
     else if (r.ph === 'wager') view = html`<${WagerView} game=${game} />`;
+    else if (r.ph === 'pick' || r.ph === 'drop') { key = r.id + 'doors'; view = html`<${Doors} game=${game} />`; }
+    else if (r.ph === 'outro' && r.type === 'doors') view = html`<${DoorsOutro} game=${game} />`;
     else if (r.ph === 'ask') view = html`<${Ask} game=${game} />`;
     else if (r.ph === 'mark') view = html`<${Mark} game=${game} />`;
     else if (r.ph === 'reveal') view = html`<${Reveal} game=${game} />`;
@@ -694,16 +759,20 @@ function NoShow() {
 
 function boot() {
   let game = null;
+  const q = new URLSearchParams(location.search);
+  // ?speed=4 runs the show clock four times faster. For testing only.
+  const speed = Math.max(1, Number(q.get('speed')) || 1); const t0 = Date.now();
+  const now = speed === 1 ? Date.now : () => t0 + (Date.now() - t0) * speed;
   try {
     const raw = localStorage.getItem(LAUNCH_KEY);
     if (raw) {
       localStorage.removeItem(LAUNCH_KEY);
       const launch = JSON.parse(raw);
-      game = new Game({ cfg: launch.cfg, questions: launch.questions });
+      game = new Game({ cfg: launch.cfg, questions: launch.questions, now });
       saveHost(game.toJSON());
     }
   } catch (e) { /* fall through to restore */ }
-  if (!game) { const st = loadHost(); if (st) game = new Game({ restore: st }); }
+  if (!game) { const st = loadHost(); if (st) game = new Game({ restore: st, now }); }
   const root = document.getElementById('app');
   if (!game) return render(html`<${NoShow} />`, root);
   const ctl = new Ctl(game);
@@ -713,7 +782,7 @@ function boot() {
   window.__addBots = (n) => { bots.push(...addBots(game, n)); ctl.flush(); };
   const nb = parseInt(new URLSearchParams(location.search).get('bots'), 10);
   if (nb > 0 && game.s.phase === 'lobby' && !game.list().length) window.__addBots(Math.min(nb, 39));
-  setInterval(() => { if (bots.length) { stepBots(game, bots); ctl.flush(); } }, 300);
+  setInterval(() => { if (bots.length) { stepBots(game, bots, speed); ctl.flush(); } }, 300);
   render(html`<${Stage} ctl=${ctl} />`, root);
 }
 boot();

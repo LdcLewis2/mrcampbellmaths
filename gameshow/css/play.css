@@ -130,3 +130,11 @@ h2 { font-family: var(--display); font-weight: 400; font-size: 2.15rem; line-hei
 .lobby-av { background: none; border: 0; padding: 0; }
 .team-pill { background: var(--team); color: var(--line); font-weight: 700; padding: .2rem .9rem; border-radius: 99rem; border: .14rem solid var(--line); }
 .p-final .av-xl, .p-lobby .av-xl { width: 11rem; height: 11.7rem; }
+
+/* ---------- trap doors ---------- */
+.boxes.doors { gap: .7rem; }
+.boxbtn.still { animation: none; }
+.boxbtn.still:active { transform: scale(.95); }
+.p-doors.ghost h2 { color: #d9c9ff; }
+.one-door { width: 7.5rem; }
+.p-doors .timebar { width: 100%; }
