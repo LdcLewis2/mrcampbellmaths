@@ -42,9 +42,9 @@ it is the keep-alive, it takes no input and it can only update its own timestamp
 
 The free Supabase plan relays 2 million messages a month, and it counts one for every device a message is delivered to.
 The game is built to be light on this: the host sends its updates to the class about once a second (straight away for big
-moments like a new question), and pupils post their answers to the host only, never to each other. A 20-minute show with a
-full class of 30 uses roughly 60,000 to 100,000 messages, so there is room for about 20 full-class shows a month. Paper
-shows and practice shows with robot players use none.
+moments like a new question), and pupils post their answers to the host only, never to each other. Measured with 30 robot
+players, a 20-minute show uses about 46,000 messages, so there is room for roughly 40 full-class shows a month
+(`python3 tests/measure.py` repeats the measurement). Paper shows and practice shows with robot players use none.
 
 If the Supabase project is ever paused or deleted, paper shows still work (they need no internet). To restore live play,
 create a new free Supabase project and put its URL and publishable key in `gameshow/js/config.js`.

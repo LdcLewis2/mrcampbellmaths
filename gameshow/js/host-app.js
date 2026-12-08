@@ -26,10 +26,15 @@ class Ctl {
     game.subscribe(() => { this.queueBroadcast(); this.queueSave(); this.notify(); });
     // The clock runs in a worker so the show keeps going if this tab is in the background
     // (browsers slow down ordinary timers in hidden tabs).
+    this.jobs = [];
     const onTick = () => {
       game.tick(); this.flush();
+      for (const job of this.jobs) job();
+      if (!this.tr) return;
+      // Ordinary timers are held back in a hidden tab, so the worker's tick also sends anything that is due.
+      if (this.sendAt) this.sendDue();
       // Nothing has changed for a while: say "still here" so pupils know the host is alive.
-      if (this.tr && !this.sendTimer && Date.now() - this.lastSent > 4000 / this.speed) this.broadcast();
+      else if (Date.now() - this.lastSent > 4000 / this.speed) this.broadcast();
     };
     try {
       const src = 'setInterval(() => postMessage(0), 200);';
@@ -51,21 +56,25 @@ class Ctl {
    * Send the state to pupils soon, but not too often: every copy of every message counts
    * against the free server's monthly allowance, and each update goes to every pupil.
    * Big moments (a new question, time up, the reveal) go out fast. Small changes
-   * (someone answered, a score moved) are gathered up and sent about once a second.
+   * (someone answered, a score moved) are gathered up and sent together: twice a second
+   * for a small group, about once a second for a full class.
    */
   queueBroadcast() {
     if (!this.tr) return;
     const urgent = this.stageKey() !== this.sentKey;
     const players = Object.keys(this.game.s.players).length;
-    const gap = (urgent ? 200 : Math.max(900, players * 30)) / this.speed;
+    // 30ms a player keeps the class total near 33 deliveries a second however big the class is.
+    const gap = (urgent ? 200 : Math.max(500, players * 30)) / this.speed;
     const at = Math.max(Date.now(), this.lastSent + gap);
-    if (this.sendTimer) { if (at >= this.sendAt) return; clearTimeout(this.sendTimer); }
+    if (this.sendAt && at >= this.sendAt) return;
     this.sendAt = at;
-    this.sendTimer = setTimeout(() => { this.sendTimer = null; this.broadcast(); }, Math.max(0, at - Date.now()));
+    clearTimeout(this.sendTimer);
+    this.sendTimer = setTimeout(() => this.sendDue(), Math.max(0, at - Date.now()));
   }
+  sendDue() { if (this.sendAt && Date.now() >= this.sendAt - 5) this.broadcast(); }
   broadcast() {
     if (!this.tr) return;
-    if (this.sendTimer) { clearTimeout(this.sendTimer); this.sendTimer = null; }
+    clearTimeout(this.sendTimer); this.sendTimer = null; this.sendAt = 0;
     this.lastSent = Date.now(); this.sentKey = this.stageKey();
     this.tr.send({ t: 's', s: this.game.snapshot() }); this.flush();
   }
@@ -830,7 +839,8 @@ function boot() {
   window.__addBots = (n) => { bots.push(...addBots(game, n)); ctl.flush(); };
   const nb = parseInt(new URLSearchParams(location.search).get('bots'), 10);
   if (nb > 0 && game.s.phase === 'lobby' && !game.list().length) window.__addBots(Math.min(nb, 39));
-  setInterval(() => { if (bots.length) { stepBots(game, bots, speed); ctl.flush(); } }, 300);
+  let botTick = 0;
+  ctl.jobs.push(() => { if (bots.length && ++botTick % 2 === 0) { stepBots(game, bots, speed); ctl.flush(); } });
   render(html`<${Stage} ctl=${ctl} />`, root);
 }
 boot();

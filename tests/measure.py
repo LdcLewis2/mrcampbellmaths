@@ -50,5 +50,5 @@ total = host_cost + pupil_cost
 print(json.dumps(out))
 print(f'players {N}, {MINS} minutes: host sent {host_sends} updates ({host_sends / secs:.2f} a second), players sent {out["count"]["intents"]} actions + about {hb:.0f} check-ins')
 print(f'messages counted by the server: host {host_cost:,.0f} + players {pupil_cost:,.0f} = {total:,.0f}  ->  about {2_000_000 / total:.0f} shows like this a month on the free plan')
-print(f'peak delivery rate if the host sends at its fastest steady pace: {(N + 1) / max(0.9, N * 0.03):.0f} a second (free limit 100)')
+print(f'peak delivery rate if the host sends at its fastest steady pace: {(N + 1) / max(0.5, N * 0.03):.0f} a second (free limit 100)')
 sys.exit(0 if out['phase'] == 'podium' else 1)
