@@ -1,56 +1,104 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mr Campbell Maths</title>
-<meta name="description" content="Maths games for the classroom from Mr Campbell, starting with the Maths Game Show.">
+<meta name="description" content="Maths games, classroom tools and printables from Mr Campbell: the Maths Game Show, the Pirate Game and more.">
 <link rel="icon" href="gameshow/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="gameshow/css/base.css?v=9">
 <style>
-  html { font-size: clamp(15px, 1.1vw + 11px, 20px); background: #0b1030; }
-  body { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: 1fr auto;
-    background: radial-gradient(ellipse 50% 70% at 20% -10%, #3d55c833, transparent 70%), radial-gradient(ellipse 50% 70% at 80% -10%, #3d55c833, transparent 70%),
+  html { font-size: clamp(15px, .9vw + 11px, 19px); background: #0b1030; }
+  body { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto;
+    background: radial-gradient(ellipse 50% 60% at 15% -10%, #3d55c833, transparent 70%), radial-gradient(ellipse 50% 60% at 85% -10%, #3d55c833, transparent 70%),
       radial-gradient(circle at 1px 1px, #ffffff0d 1.5px, transparent 0) 0 0 / 1.4rem 1.4rem, linear-gradient(#131b47, #0f1535 55%, #0b1030); background-attachment: fixed; }
-  main { width: min(64rem, 100%); margin: 0 auto; padding: 2.5rem 1.4rem 2rem; display: grid; gap: 2.2rem; align-content: center; }
-  .site { font-family: var(--display); font-size: 1.3rem; color: var(--yellow); letter-spacing: .02em; }
-  .hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 2rem; align-items: center; }
-  h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.6rem, 7vw, 5.2rem); line-height: .98; text-shadow: 0 .28rem 0 var(--line); text-wrap: balance; }
-  .hero p { font-size: 1.2rem; max-width: 30rem; margin: 1rem 0 1.5rem; color: #dfe5ff; }
-  .cta { display: flex; gap: .9rem; flex-wrap: wrap; align-items: center; }
-  .stagebox { position: relative; aspect-ratio: 1; max-width: 22rem; justify-self: center; width: 100%; display: grid; place-items: center; }
-  .ring { position: absolute; inset: 0; width: 100%; height: 100%; animation: spin 50s linear infinite; }
-  .ring circle { fill: none; stroke: var(--yellow); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 0 15.700; }
-  .ring circle + circle { stroke: #ffc93c55; stroke-dashoffset: 7.850; }
-  .stagebox .gift { width: 62%; overflow: visible; animation: bob 2.2s ease-in-out infinite; }
-  .join { background: var(--paper); color: var(--line); border: .2rem solid var(--line); border-radius: 1.3rem; box-shadow: 0 .4rem 0 var(--line); padding: 1rem 1.3rem; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-  .join b { font-family: var(--display); font-weight: 400; font-size: 1.4rem; }
-  .join span { display: block; font-size: .95rem; }
+  header { width: min(72rem, 100%); margin: 0 auto; padding: 1.4rem 1.4rem .6rem; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  .site { font-family: var(--display); font-size: clamp(1.8rem, 4vw, 2.6rem); color: var(--yellow); text-shadow: 0 .2rem 0 var(--line); margin-right: auto; }
+  .search { flex: 1 1 16rem; max-width: 24rem; display: flex; align-items: center; gap: .5rem; background: var(--paper); color: var(--line); border: .16rem solid var(--line); border-radius: .9rem; box-shadow: 0 .25rem 0 var(--line); padding: .15rem .8rem; }
+  .search input { flex: 1; border: 0; background: none; color: var(--line); font-size: 1.05rem; padding: .55rem 0; outline: none; min-width: 0; }
+  .search svg { width: 1.2rem; height: 1.2rem; flex: none; }
+  main { width: min(72rem, 100%); margin: 0 auto; padding: .6rem 1.4rem 2rem; display: grid; gap: 1.4rem; align-content: start; }
+  .join { background: var(--paper); color: var(--line); border: .2rem solid var(--line); border-radius: 1.2rem; box-shadow: 0 .4rem 0 var(--line); padding: .9rem 1.2rem; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .join b { font-family: var(--display); font-weight: 400; font-size: 1.4rem; display: block; }
+  .join span { font-size: .92rem; }
+  .join form { display: flex; gap: .6rem; flex-wrap: wrap; }
+  .join input { width: 9rem; font-family: var(--display); font-size: 1.5rem; letter-spacing: .25em; text-transform: uppercase; text-align: center; border: .16rem solid var(--line); border-radius: .8rem; padding: .3rem .5rem; background: #fff; color: var(--line); }
+  .join .err { width: 100%; color: #c62828; font-weight: 700; font-size: .9rem; min-height: 1.1em; }
+  .chips { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .chips button { border: .14rem solid var(--paper); background: transparent; color: var(--paper); border-radius: 999px; padding: .4rem .9rem; font-family: var(--display); font-size: 1rem; }
+  .chips button[aria-pressed=true] { background: var(--paper); color: var(--line); }
+  section h2 { font-family: var(--display); font-weight: 400; font-size: 1.6rem; color: var(--yellow); margin-bottom: .7rem; display: flex; align-items: baseline; gap: .6rem; }
+  section h2 small { font-family: var(--body); font-size: .85rem; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+  .tile { display: grid; grid-template-rows: auto 1fr auto; text-decoration: none; background: var(--paper); color: var(--line); border: .18rem solid var(--line); border-radius: 1.1rem; box-shadow: 0 .35rem 0 var(--line); overflow: hidden; transition: transform .12s, box-shadow .12s; }
+  .tile:hover { transform: translateY(-.2rem); box-shadow: 0 .55rem 0 var(--line); }
+  .tile:active { transform: translateY(.15rem); box-shadow: 0 .15rem 0 var(--line); }
+  .tile .art { height: 7.5rem; display: grid; place-items: center; background: var(--c); border-bottom: .18rem solid var(--line); }
+  .tile .art svg { display: block; height: 6rem; width: auto; max-width: 85%; }
+  .tile .txt { padding: .8rem 1rem .4rem; }
+  .tile h3 { font-family: var(--display); font-weight: 400; font-size: 1.35rem; line-height: 1.1; }
+  .tile p { font-size: .92rem; margin-top: .35rem; color: #2c335a; }
+  .tile .tags { display: flex; gap: .35rem; flex-wrap: wrap; padding: .5rem 1rem .9rem; }
+  .tile .tags span { font-size: .75rem; font-weight: 700; background: #0f15351a; border-radius: 999px; padding: .15rem .55rem; }
+  #list { display: grid; gap: 1.8rem; }
+  .none { color: var(--muted); }
   footer { text-align: center; padding: 1rem; color: var(--muted); font-size: .85rem; }
-  @media (max-width: 44rem) { .hero { grid-template-columns: 1fr; } .stagebox { max-width: 13rem; order: -1; } }
 </style>
 </head>
 <body>
-<main>
+<header>
   <div class="site">Mr Campbell Maths</div>
-  <section class="hero">
-    <div>
-      <h1>The Maths Game Show</h1>
-      <p>Mystery boxes, treasure chests, a boss battle and a wheel to spin, all powered by right answers. For the whole class, on devices or on paper.</p>
-      <div class="cta">
-        <a class="btn btn-go btn-big" href="gameshow/">Set up a show</a>
-      </div>
-    </div>
-    <div class="stagebox" aria-hidden="true">
-      <svg class="ring" viewBox="0 0 220 220"><circle cx="110" cy="110" r="100"/><circle cx="110" cy="110" r="100"/></svg>
-      <svg class="gift" viewBox="0 0 120 120"><g><rect x="12" y="34" width="96" height="24" rx="7" fill="#ff5a5f" stroke="#141a3d" stroke-width="5"/><rect x="52" y="34" width="16" height="24" fill="#ffc93c" stroke="#141a3d" stroke-width="4"/><path d="M60 34C48 14 28 18 38 30C44 36 54 34 60 34ZM60 34C72 14 92 18 82 30C76 36 66 34 60 34Z" fill="#ffc93c" stroke="#141a3d" stroke-width="4.500" stroke-linejoin="round"/></g><rect x="18" y="58" width="84" height="52" rx="7" fill="#ff5a5f" stroke="#141a3d" stroke-width="5"/><rect x="52" y="58" width="16" height="52" fill="#ffc93c" stroke="#141a3d" stroke-width="4"/><text x="34" y="97" font-size="34" font-family="Lilita One, sans-serif" fill="#fff" stroke="#141a3d" stroke-width="1.500" text-anchor="middle">?</text><text x="86" y="97" font-size="34" font-family="Lilita One, sans-serif" fill="#fff" stroke="#141a3d" stroke-width="1.500" text-anchor="middle">?</text></svg>
-    </div>
-  </section>
-  <section class="join">
-    <div><b>Got a game code?</b><span>Pupils join here with the 4 letters from the big screen.</span></div>
-    <a class="btn" href="play/">Join a game</a>
-  </section>
+  <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="q" type="search" placeholder="Search games and tools" aria-label="Search games and tools"></label>
+</header>
+<main>
+  <div class="join">
+    <div><b>Got a game code?</b><span>Pupils: type the code from the big screen.</span></div>
+    <form id="joinForm"><input id="code" maxlength="5" autocomplete="off" aria-label="Game code"><button class="btn btn-go" type="submit">Join</button><div class="err" id="err"></div></form>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div id="list"></div>
 </main>
-<footer>Made for end-of-term maths lessons.</footer>
+<footer>Made by Mr Campbell for maths lessons.</footer>
+<script>
+{
+  const ART = {
+    gift: '<svg viewBox="0 0 120 120"><rect x="12" y="34" width="96" height="24" rx="7" fill="#ff5a5f" stroke="#141a3d" stroke-width="5"/><rect x="52" y="34" width="16" height="24" fill="#ffc93c" stroke="#141a3d" stroke-width="4"/><path d="M60 34C48 14 28 18 38 30C44 36 54 34 60 34ZM60 34C72 14 92 18 82 30C76 36 66 34 60 34Z" fill="#ffc93c" stroke="#141a3d" stroke-width="4.5" stroke-linejoin="round"/><rect x="18" y="58" width="84" height="52" rx="7" fill="#ff5a5f" stroke="#141a3d" stroke-width="5"/><rect x="52" y="58" width="16" height="52" fill="#ffc93c" stroke="#141a3d" stroke-width="4"/><text x="34" y="97" font-size="34" font-family="Lilita One, sans-serif" fill="#fff" stroke="#141a3d" stroke-width="1.5" text-anchor="middle">?</text><text x="86" y="97" font-size="34" font-family="Lilita One, sans-serif" fill="#fff" stroke="#141a3d" stroke-width="1.5" text-anchor="middle">?</text></svg>',
+    ship: '<svg viewBox="0 0 220 150"><path d="M110 8v96M62 30v74M158 34v70" stroke="#5a3a1a" stroke-width="5"/><path d="M110 12l26 6-26 7z" fill="#c62828"/><path d="M78 26q32 8 0 66q-8-30 0-66z" fill="#f6e7c1" stroke="#141a3d" stroke-width="2"/><path d="M118 20q42 12 0 76q-10-36 0-76z" fill="#fff6dc" stroke="#141a3d" stroke-width="2"/><path d="M162 36q30 10 0 58q-8-28 0-58z" fill="#f6e7c1" stroke="#141a3d" stroke-width="2"/><circle cx="125" cy="44" r="7" fill="#2b1d0e"/><path d="M14 98h192l-22 34H40z" fill="#6b4423" stroke="#141a3d" stroke-width="3"/><path d="M20 106h182" stroke="#f2c14e" stroke-width="4"/><circle cx="60" cy="118" r="4" fill="#2b1d0e"/><circle cx="90" cy="118" r="4" fill="#2b1d0e"/><circle cx="120" cy="118" r="4" fill="#2b1d0e"/><circle cx="150" cy="118" r="4" fill="#2b1d0e"/></svg>',
+    wheel: (() => { let s = ''; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, x = (60 + 50 * Math.cos(a)).toFixed(1), y = (60 + 50 * Math.sin(a)).toFixed(1); s += `<line x1="60" y1="60" x2="${x}" y2="${y}"/><circle cx="${x}" cy="${y}" r="7"/>`; } return `<svg viewBox="0 0 120 120"><g stroke="#5a3a1a" fill="#5a3a1a" stroke-width="8" stroke-linecap="round">${s}</g><circle cx="60" cy="60" r="31" fill="none" stroke="#5a3a1a" stroke-width="11"/><circle cx="60" cy="60" r="12" fill="#ffc93c" stroke="#5a3a1a" stroke-width="5"/></svg>`; })(),
+    sheet: '<svg viewBox="0 0 120 120"><rect x="22" y="8" width="76" height="104" rx="6" fill="#fff" stroke="#141a3d" stroke-width="5"/><g stroke="#141a3d" stroke-width="2.5"><path d="M32 28h44M32 40h44M32 52h44M32 64h44M32 76h44"/><path d="M32 28v48M43 28v48M54 28v48M65 28v48M76 28v48"/></g><path d="M80 30l6 6 10-12" fill="none" stroke="#c62828" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><text x="60" y="100" font-size="18" font-family="Lilita One, sans-serif" fill="#141a3d" text-anchor="middle">PDF</text></svg>'
+  };
+  const CATS = [['games', 'Whole-class games', '#ffc93c'], ['tools', 'Classroom tools', '#2ee6c8'], ['print', 'Printables', '#ff9340']];
+  /* Everything on the site. Add new things here and they are sorted into place. */
+  const ITEMS = [
+    { cat: 'games', title: 'Maths Game Show', href: 'gameshow/', art: 'gift', text: 'Mystery boxes, treasure chests, a boss battle and a wheel to spin, all powered by right answers.', tags: ['Devices or paper', 'Times tables', 'Teams'] },
+    { cat: 'games', title: 'Pirate Game (live)', href: 'pirate/?host', art: 'ship', text: 'Pupils fill a 7 × 7 grid on their own devices. Rob, Kill, Swap, the Wheel and optional extras, all run from your board.', tags: ['Devices', 'Coordinates', 'Secret mode'] },
+    { cat: 'tools', title: 'Pirate Game caller', href: 'pirate/caller.html', art: 'wheel', text: 'Run the paper Pirate Game from the board: call squares, let pupils pick, remove squares and spin the Wheel.', tags: ['Paper', 'Coordinates', 'Projector'] },
+    { cat: 'print', title: 'Pirate Game class sheet', href: 'pirate/pirate-game-class-sheet.pdf', art: 'sheet', text: 'The A4 pupil sheet: the 7 × 7 grid, every square to place, and boxes for Shield, Mirror, gold and the bank.', tags: ['PDF', 'A4'] }
+  ];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let cat = 'all';
+  function render() {
+    const q = document.getElementById('q').value.trim().toLowerCase();
+    const hit = it => (cat === 'all' || it.cat === cat) && (!q || (it.title + ' ' + it.text + ' ' + it.tags.join(' ')).toLowerCase().includes(q));
+    const html = CATS.map(([id, name, col]) => {
+      const list = ITEMS.filter(it => it.cat === id && hit(it)).sort((a, b) => a.title.localeCompare(b.title));
+      if (!list.length) return '';
+      return `<section><h2>${esc(name)} <small>${list.length}</small></h2><div class="grid">${list.map(it => `<a class="tile" href="${esc(it.href)}" style="--c:${col}"><div class="art">${ART[it.art]}</div><div class="txt"><h3>${esc(it.title)}</h3><p>${esc(it.text)}</p></div><div class="tags">${it.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div></a>`).join('')}</div></section>`;
+    }).join('');
+    document.getElementById('list').innerHTML = html || '<p class="none">Nothing matches that search.</p>';
+  }
+  document.getElementById('chips').innerHTML = [['all', 'Everything'], ...CATS.map(c => [c[0], c[1]])].map(([id, n]) => `<button type="button" data-c="${id}" aria-pressed="${id === 'all'}">${esc(n)}</button>`).join('');
+  document.getElementById('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.c; document.querySelectorAll('#chips button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); });
+  document.getElementById('q').addEventListener('input', render);
+  document.getElementById('joinForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const c = document.getElementById('code').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (c.length === 4) location.href = 'play/?code=' + c;
+    else if (c.length === 5) location.href = 'pirate/?code=' + c;
+    else document.getElementById('err').textContent = 'Type the code from the big screen.';
+  });
+  render();
+}
+</script>
 </body>
 </html>

@@ -7,12 +7,27 @@ GitHub Pages serves the files in this repository exactly as they are.
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | The home page |
+| `index.html` | The home page: every game, tool and printable, sorted into sections (add new things to the `ITEMS` list near the bottom) |
 | `gameshow/` | The Maths Game Show (setup page, host screen, pupil screen) |
 | `play/` | Short link for pupils: `mrcampbellmaths.com/play` |
+| `pirate/` | The Pirate Game: live game (`index.html`), paper-game caller (`caller.html`) and the A4 class sheet (PDF) |
 | `docs/research.md` | The research the game design is based on |
 | `tests/` | Automated tests |
 | `.github/workflows/keepalive.yml` | A ping, four times a day, that stops the free live-play server going to sleep |
+
+## The Pirate Game
+
+- **Live game** (`pirate/index.html`): pupils go to `mrcampbellmaths.com/pirate` and join with a 5-character code. The teacher opens `mrcampbellmaths.com/pirate/?host`.
+  Settings on the board: who makes the choices (pupils with a time limit, pupils with the teacher revealing, or complete control by the teacher), secret mode, eleven optional extra squares, how the game ends, and what is on the Wheel.
+  Ticked squares are dealt with one at a time, top to bottom in the class sheet's order.
+- **Caller** (`pirate/caller.html`): runs the paper version from the board. Nothing is sent anywhere; progress is kept in the browser.
+- **Class sheet** (`pirate/pirate-game-class-sheet.pdf`).
+
+Each Pirate Game page is a single self-contained HTML file built from the source in `pirate/src/`: edit the source, then run `python3 pirate/src/build.py`.
+
+**What the live Pirate Game stores:** unlike the Game Show, it saves the game in the `pirate_games` table so the teacher's board can be refreshed or reopened mid-game.
+That saved game holds the pupils' first names, their grids and their gold. It can only be read with the teacher's private key (kept in the teacher's browser),
+and games are deleted automatically 30 days after they were last used.
 
 ## The Maths Game Show
 
@@ -32,8 +47,8 @@ How the pieces fit together:
 ### Live play and privacy
 
 Devices talk to each other through a free [Supabase](https://supabase.com) project using Realtime "broadcast".
-Messages are passed along and **nothing is stored**: no accounts, no names, no scores. The only database table is a
-single row used by the keep-alive ping. The key in `gameshow/js/config.js` is a publishable key, which is designed to be public.
+Messages are passed along and the Game Show **stores nothing**: no accounts, no names, no scores. Its only database table is a
+single row used by the keep-alive ping. (The Pirate Game is different: see above.) The key in `gameshow/js/config.js` is a publishable key, which is designed to be public.
 
 Supabase's security adviser flags the `ping()` function because anyone can call it without signing in. That is on purpose:
 it is the keep-alive, it takes no input and it can only update its own timestamp.

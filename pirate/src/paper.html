@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pirate Game caller</title>
+<meta name="claude:search" content="A classroom caller for the Pirate Game, a 7 by 7 coordinate grid game played on paper. The teacher calls random squares, lets a pupil pick one, removes squares and spins a pirate wheel of gold, power-ups and silly forfeits. Pirate-themed board for a projector, with sounds, undo, an auto-call timer and a printable pupil grid.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&family=Pirata+One&family=Handlee&display=swap" rel="stylesheet">
+<style>
+/*COMMON_CSS*/
+.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,1fr);gap:clamp(14px,2vw,28px);max-width:1500px;margin:0 auto;padding:clamp(12px,2vw,24px);align-items:start}
+.boardbox{width:min(100%,calc(100vh - 150px));justify-self:center}
+.side{display:grid;gap:16px}
+.now{position:relative;background:var(--parch);color:var(--brown);border:7px solid var(--wood);border-radius:20px;padding:12px 18px 16px;text-align:center;box-shadow:0 8px 0 #3d250f;overflow:hidden}
+.now .lbl{font:400 24px/1 'Pirata One',serif;color:#7a5428}
+.now .coord{font:400 clamp(90px,13vw,170px)/1 'Lilita One',Impact,sans-serif;color:#6b2b0e;text-shadow:0 6px 0 rgba(0,0,0,.12);letter-spacing:2px}
+.now .coord.rolling{color:#b08a55}
+.now .by{min-height:24px;font-weight:900;color:#7a5428}
+.now .ship{position:absolute;right:-18px;bottom:-14px;width:120px;opacity:.18}
+.ctrls{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ctrls .wide{grid-column:1/-1}
+.callbtn{min-height:78px;font-size:clamp(26px,3vw,36px)}
+.autorow{display:flex;gap:8px;align-items:center;grid-column:1/-1;flex-wrap:wrap}
+.autorow .btn{flex:1}
+.autorow select{min-height:48px;border-radius:12px;border:3px solid var(--wood);background:var(--parch);color:var(--brown);font-weight:800;padding:0 8px}
+.prog{background:rgba(0,0,0,.25);border-radius:14px;padding:12px 14px}
+.prog .bar{height:14px;border-radius:7px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px;display:flex}
+.prog .bar i{display:block;height:100%}
+.prog .stats{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:900}
+.hist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:150px;overflow:auto}
+.hist span{background:var(--gold);color:#4a2f00;border-radius:8px;padding:3px 8px;font:400 17px/1.2 'Lilita One',sans-serif}
+.hist span.p{background:#ffd27a;outline:2px dashed #8a5d10}
+.hist span.r{background:#cdbf9f;color:#6b5a3a;text-decoration:line-through}
+#banner{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:40;display:flex;gap:14px;align-items:center;background:var(--orange);color:#fff;border:4px solid #fff;border-radius:16px;padding:10px 12px 10px 20px;font:400 22px/1.2 'Lilita One',sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:94vw}
+#banner[hidden]{display:none}
+#banner.rm{background:#b71c1c}
+.wpanel{width:min(100%,980px);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:center}
+.wpanel .wheelwrap{width:min(100%,70vh)}
+#wheelModal{transition:background .8s}#wheelModal.spinning{background:rgba(1,10,13,.94)}
+.wside{display:grid;gap:12px;align-content:center}
+.wside .result{justify-content:flex-start;background:#fff6dc;border-radius:16px;padding:12px;min-height:120px}
+.wside .desc{font-weight:800;color:#5a3a1a}
+.round{display:flex;flex-wrap:wrap;gap:6px}
+.round .tile{width:52px;height:58px}.round .tile .ic{width:28px;height:28px}.round .tile.gold .ic{width:38px;height:38px}
+.done{position:fixed;inset:auto 0 0 0;z-index:30;background:var(--gold);color:#3a2400;text-align:center;padding:14px;font:400 clamp(22px,3vw,34px)/1.1 'Lilita One',sans-serif;border-top:5px solid var(--wood)}
+.done[hidden]{display:none}
+.sheetwrap{position:relative;overflow:hidden;background:#fff;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.a4{position:absolute;left:0;top:0;width:595.28pt;height:841.89pt;background:#fff;color:#000;transform-origin:0 0}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.boardbox{width:100%}.wpanel{grid-template-columns:1fr}}
+@page{size:A4;margin:0}
+@media print{body{background:#fff}body>*:not(#printModal){display:none!important}#printModal{position:static;display:block!important;background:#fff;padding:0;backdrop-filter:none}#printModal .panel{border:0;box-shadow:none;max-height:none;padding:0;width:auto;background:#fff}#printModal .noprint{display:none!important}.sheetwrap{width:auto!important;height:auto!important;box-shadow:none;border-radius:0;overflow:visible}.a4{position:relative;transform:none!important}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <!--SHIP-->
+  <div><h1>Pirate Game</h1><div class="sub">Caller for the paper game</div></div>
+  <div class="tools">
+    <button class="btn small ghost" id="rulesBtn" type="button">Rules</button>
+    <button class="btn small ghost" id="printBtn" type="button">Class sheet</button>
+    <button class="btn small ghost" id="setBtn" type="button">Settings</button>
+    <button class="btn small ghost" id="sndBtn" type="button" aria-pressed="true">Sound on</button>
+    <button class="btn small red" id="newBtn" type="button">New game</button>
+  </div>
+</header>
+
+<main class="layout">
+  <div class="boardbox"><div class="board" id="board"></div></div>
+  <aside class="side">
+    <div class="now" aria-live="polite">
+      <div class="lbl">Square called</div>
+      <div class="coord" id="nowCoord">?</div>
+      <div class="by" id="nowBy">Press “Call a square” to begin</div>
+      <!--SHIP-->
+    </div>
+    <div class="ctrls">
+      <button class="btn callbtn wide" id="callBtn" type="button">Call a square</button>
+      <button class="btn teal" id="pickBtn" type="button">Pupil picks</button>
+      <button class="btn red" id="removeBtn" type="button">Remove a square</button>
+      <button class="btn orange wide" id="wheelBtn" type="button"><span class="bi" id="wheelIc"></span>Spin the Wheel</button>
+      <div class="autorow">
+        <button class="btn ghost" id="autoBtn" type="button" aria-pressed="false">Auto-call: off</button>
+        <select id="autoSecs" aria-label="Seconds between auto calls"><option>10</option><option>15</option><option selected>20</option><option>30</option><option>45</option><option>60</option></select>
+        <button class="btn ghost" id="undoBtn" type="button">Undo</button>
+      </div>
+    </div>
+    <div class="prog">
+      <div class="stats"><span id="stCalled">0 called</span><span id="stRemoved">0 removed</span><span id="stLeft">49 left</span></div>
+      <div class="bar"><i id="barC" style="background:var(--gold)"></i><i id="barR" style="background:#d84343"></i></div>
+      <div class="hist" id="hist"></div>
+    </div>
+    <p class="hint">Keys: Space or → calls a square, W spins the Wheel, U undoes.</p>
+  </aside>
+</main>
+
+<div id="banner" hidden><span id="bannerTxt"></span><button class="btn small ghost" id="bannerCancel" type="button">Cancel</button></div>
+<div class="done" id="done" hidden>Every square is done! Count up your gold, pirates!</div>
+
+<div class="overlay" id="wheelModal" hidden>
+  <div class="panel wpanel" style="width:min(100%,1000px)">
+    <button class="x" type="button" data-close="wheelModal" aria-label="Close">×</button>
+    <div class="wheelwrap" id="wheel"></div>
+    <div class="wside">
+      <h2>The Wheel</h2>
+      <div id="spinCount" class="desc">Spin for each pirate who landed on the Wheel.</div>
+      <button class="btn orange callbtn" id="spinBtn" type="button">Spin!</button>
+      <div class="result" id="wResult"><span class="desc">Good luck…</span></div>
+      <div class="round" id="wRound"></div>
+      <button class="btn ghost" type="button" data-close="wheelModal">Back to the board</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="rulesModal" hidden><div class="panel" style="width:min(100%,1000px)"><button class="x" type="button" data-close="rulesModal" aria-label="Close">×</button><h2>How to play</h2><div id="rulesBody"></div></div></div>
+
+<div class="overlay" id="setModal" hidden><div class="panel"><button class="x" type="button" data-close="setModal" aria-label="Close">×</button><h2>Settings</h2>
+  <h3 style="font-size:26px;margin:6px 0">On the Wheel</h3><p class="hint" style="color:#7a5428">Gold from 1 to 10 is always on, with the middle numbers coming up more often. Untick anything you don't want.</p>
+  <div class="checks" id="wheelChecks"></div>
+  <h3 style="font-size:26px;margin:16px 0 6px">Calling</h3>
+  <div class="checks"><label><input type="checkbox" id="optAnim" checked> Drumroll before each square</label></div>
+</div></div>
+
+<div class="overlay" id="printModal" hidden><div class="panel" style="width:min(100%,820px)"><button class="x noprint" type="button" data-close="printModal" aria-label="Close">×</button>
+  <div class="noprint" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><h2 style="margin:0">Class sheet</h2><button class="btn" id="doPrint" type="button">Print</button><span class="hint" style="color:#7a5428">If printing is blocked here, use the class sheet PDF.</span></div>
+  <div class="sheetwrap" id="sheetwrap"><!--SHEET--></div>
+</div></div>
+
+<div class="overlay" id="newModal" hidden><div class="panel" style="width:min(100%,480px);text-align:center"><h2>Start a new game?</h2><p>This clears every called and removed square.</p><div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button class="btn red" id="newYes" type="button">Yes, new game</button><button class="btn ghost" style="color:var(--brown);background:#e9d29a" type="button" data-close="newModal">Keep playing</button></div></div></div>
+
+<script>
+/*COMMON_JS*/
+{
+const KEY = 'pirate-paper-v1';
+const st = Object.assign({ called: [], removed: [], ops: [], wheelOff: [], anim: true, autoSecs: 20 }, store.get(KEY, {}));
+const save = () => store.set(KEY, st);
+let mode = null, rolling = false, auto = false, autoLeft = 0, autoTimer = null, wheel = null, wheelSegs = [], spinNo = 0;
+
+const used = () => new Set([...st.called.map(c => c.i), ...st.removed]);
+const avail = () => { const u = used(), a = []; for (let i = 0; i < 49; i++) if (!u.has(i)) a.push(i); return a; };
+const last = () => st.called.length ? st.called[st.called.length - 1] : null;
+
+function render() {
+  const b = $('#board');
+  b.innerHTML = boardHtml({ called: st.called, removed: st.removed, last: last() ? last().i : -1 });
+  b.classList.toggle('picking', !!mode);
+  const nc = st.called.length, nr = st.removed.length, left = 49 - nc - nr;
+  $('#stCalled').textContent = nc + ' called';
+  $('#stRemoved').textContent = nr + ' removed';
+  $('#stLeft').textContent = left + ' left';
+  $('#barC').style.width = (nc / 49 * 100) + '%';
+  $('#barR').style.width = (nr / 49 * 100) + '%';
+  const items = st.ops.slice().reverse().map(o => {
+    if (o.t === 'remove') return `<span class="r">${lab(o.i)}</span>`;
+    return `<span class="${o.by === 'pupil' ? 'p' : ''}">${lab(o.i)}</span>`;
+  });
+  $('#hist').innerHTML = items.join('');
+  if (!rolling) {
+    const l = last();
+    $('#nowCoord').textContent = l ? lab(l.i) : '?';
+    $('#nowBy').textContent = l ? (l.by === 'pupil' ? 'Picked by a pupil' : `Square ${l.n} of the game`) : 'Press “Call a square” to begin';
+  }
+  $('#callBtn').disabled = left === 0 || rolling;
+  $('#undoBtn').disabled = !st.ops.length || rolling;
+  $('#done').hidden = left !== 0;
+  $('#sndBtn').textContent = SND.muted ? 'Sound off' : 'Sound on';
+  $('#sndBtn').setAttribute('aria-pressed', String(!SND.muted));
+  $('#autoBtn').textContent = auto ? `Auto-call: ${autoLeft}s` : 'Auto-call: off';
+  $('#autoBtn').classList.toggle('on', auto);
+  $('#autoBtn').setAttribute('aria-pressed', String(auto));
+}
+
+function doCall(i, by) {
+  st.called.push({ i, n: st.called.length + 1, by });
+  st.ops.push({ t: 'call', i, by });
+  save();
+  if (49 - st.called.length - st.removed.length === 0) { SND.fanfare(); stopAuto(); }
+}
+function callRandom() {
+  const a = avail(); if (!a.length || rolling) return;
+  SND.unlock();
+  const i = pick(a);
+  if (!st.anim) { doCall(i, 'random'); SND.reveal(); render(); return; }
+  rolling = true; render();
+  const el = $('#nowCoord'); el.classList.add('rolling');
+  $('#nowBy').textContent = 'Drumroll…';
+  SND.drum();
+  const t0 = performance.now();
+  const iv = setInterval(() => {
+    el.textContent = lab(pick(a));
+    if (performance.now() - t0 > 1100) {
+      clearInterval(iv); rolling = false; el.classList.remove('rolling');
+      doCall(i, 'random'); SND.reveal(); render();
+    }
+  }, 70);
+}
+function setMode(m) {
+  mode = m;
+  $('#banner').hidden = !m;
+  $('#banner').classList.toggle('rm', m === 'remove');
+  $('#bannerTxt').textContent = m === 'pick' ? 'Click the square the pupil chose' : m === 'remove' ? 'Click a square to remove it from the game' : '';
+  render();
+}
+$('#board').addEventListener('click', e => {
+  const c = e.target.closest('.cell'); if (!c || !mode) return;
+  const i = +c.dataset.i; if (!avail().includes(i)) return;
+  SND.unlock();
+  if (mode === 'pick') { doCall(i, 'pupil'); SND.reveal(); }
+  else { st.removed.push(i); st.ops.push({ t: 'remove', i }); save(); SND.bad(); if (avail().length === 0) { SND.fanfare(); stopAuto(); } }
+  setMode(null);
+});
+$('#bannerCancel').onclick = () => setMode(null);
+$('#callBtn').onclick = () => { setMode(null); callRandom(); };
+$('#pickBtn').onclick = () => setMode(mode === 'pick' ? null : 'pick');
+$('#removeBtn').onclick = () => setMode(mode === 'remove' ? null : 'remove');
+$('#undoBtn').onclick = () => {
+  const o = st.ops.pop(); if (!o) return;
+  if (o.t === 'call') st.called = st.called.filter(c => c.i !== o.i);
+  else st.removed = st.removed.filter(i => i !== o.i);
+  save(); SND.pop(); render();
+};
+$('#sndBtn').onclick = () => { SND.toggle(); render(); };
+$('#newBtn').onclick = () => openModal('newModal');
+$('#newYes').onclick = () => { st.called = []; st.removed = []; st.ops = []; save(); stopAuto(); closeModal('newModal'); setMode(null); };
+$('#rulesBtn').onclick = () => { $('#rulesBody').innerHTML = rulesHtml(); openModal('rulesModal'); };
+document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) closeModal(c.dataset.close); });
+$$('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) closeModal(o.id); }));
+
+/* Auto-call */
+function stopAuto() { auto = false; clearInterval(autoTimer); render(); }
+function busy() { return rolling || mode || $$('.overlay').some(o => !o.hidden); }
+$('#autoSecs').value = String(st.autoSecs);
+$('#autoSecs').onchange = e => { st.autoSecs = +e.target.value; save(); if (auto) autoLeft = st.autoSecs; render(); };
+$('#autoBtn').onclick = () => {
+  if (auto) return stopAuto();
+  if (!avail().length) return;
+  SND.unlock(); auto = true; autoLeft = st.autoSecs; render();
+  autoTimer = setInterval(() => {
+    if (busy()) return;
+    autoLeft--;
+    if (autoLeft <= 0) { callRandom(); autoLeft = st.autoSecs; }
+    if (!avail().length) stopAuto(); else render();
+  }, 1000);
+};
+
+/* Wheel */
+function buildWheel() { wheelSegs = wheelSegments(st.wheelOff); wheel = makeWheel($('#wheel'), wheelSegs); }
+$('#wheelIc').innerHTML = helmSvg('#fff');
+$('#wheelBtn').onclick = () => {
+  SND.unlock(); setMode(null);
+  if (!wheel) buildWheel();
+  spinNo = 0; $('#wRound').innerHTML = '';
+  $('#wResult').innerHTML = '<span class="desc">Good luck…</span>';
+  $('#spinCount').textContent = 'Spin once for each pirate who landed on the Wheel.';
+  $('#spinBtn').textContent = 'Spin!';
+  openModal('wheelModal');
+};
+const CAPS = { wind: 'Here we go…', spin: 'Round and round it goes…', slow: 'Slowing down…', crawl: 'Where will it stop?!', teeter: 'Ooooh…' };
+$('#spinBtn').onclick = async () => {
+  if (!wheel || wheel.spinning) return;
+  SND.unlock();
+  const btn = $('#spinBtn'); btn.disabled = true; btn.textContent = 'Spinning…';
+  spinNo++;
+  $('#spinCount').textContent = `Spin ${spinNo}`;
+  const res = $('#wResult'); res.classList.remove('pop');
+  const idx = rnd(wheelSegs.length), k = wheelSegs[idx], f = info(k);
+  $('#wheelModal').classList.add('spinning');
+  await wheel.spinTo(idx, {
+    drama: true,
+    onPhase: (ph, left) => {
+      if (CAPS[ph]) res.innerHTML = `<span class="caption">${CAPS[ph]}</span>`;
+      if (ph === 'wind') SND.whoosh();
+      if (ph === 'crawl') SND.roll(left / 1000); // drumroll lasts exactly until the wheel stops
+    }
+  });
+  $('#wheelModal').classList.remove('spinning');
+  SND.cymbal(); setTimeout(() => soundFor(k), 150);
+  burst($('#wheelModal'));
+  res.innerHTML = `${tileHtml(k)}<div><div class="big">${esc(f.kind === 'gold' ? goldVal(k) + ' gold!' : f.name + '!')}</div><div class="desc">${esc(f.desc || 'Add it to your gold.')}</div></div>`;
+  void res.offsetWidth; res.classList.add('pop');
+  $('#wRound').insertAdjacentHTML('beforeend', tileHtml(k));
+  btn.disabled = false; btn.textContent = 'Spin for the next pirate';
+};
+
+/* Settings */
+function renderChecks() {
+  $('#wheelChecks').innerHTML = WHEEL_OPTIONAL.map(k => `<label><input type="checkbox" data-k="${k}" ${st.wheelOff.includes(k) ? '' : 'checked'}> ${esc(info(k).name)}</label>`).join('');
+}
+$('#setBtn').onclick = () => { renderChecks(); $('#optAnim').checked = st.anim; openModal('setModal'); };
+$('#wheelChecks').addEventListener('change', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  st.wheelOff = e.target.checked ? st.wheelOff.filter(x => x !== k) : [...st.wheelOff, k];
+  save(); wheel = null;
+});
+$('#optAnim').onchange = e => { st.anim = e.target.checked; save(); };
+
+/* Printable class sheet */
+$$('#a4 img[data-img]').forEach(i => { i.src = SHEET_IMG[i.dataset.img]; });
+function fitSheet() { const w = $('#sheetwrap'), a = $('#a4'); if (!w || !a) return; const k = w.clientWidth / a.offsetWidth; a.style.transform = `scale(${k})`; w.style.height = (a.offsetHeight * k) + 'px'; }
+$('#printBtn').onclick = () => { openModal('printModal'); fitSheet(); };
+addEventListener('resize', fitSheet);
+$('#doPrint').onclick = () => { try { window.print(); } catch (e) { toast('Printing is blocked here. Use the PDF sheet instead.'); } };
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea')) return;
+  const open = $$('.overlay').find(o => !o.hidden);
+  if (e.key === 'Escape') { if (open) closeModal(open.id); else setMode(null); return; }
+  if (open) { if (open.id === 'wheelModal' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); $('#spinBtn').click(); } return; }
+  if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); $('#callBtn').click(); }
+  else if (e.key === 'w' || e.key === 'W') $('#wheelBtn').click();
+  else if (e.key === 'u' || e.key === 'U') $('#undoBtn').click();
+});
+render();
+}
+</script>
+</body>
+</html>

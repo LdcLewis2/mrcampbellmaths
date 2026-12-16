@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pirate Game live</title>
+<meta name="claude:search" content="A live online version of the classroom Pirate Game. Pupils join on their own devices with a game code and first name, fill a 7 by 7 grid of gold and power-ups, then play as the teacher's projected board calls squares. Includes Rob, Kill, Swap and Present with targeting, Shield and Mirror defences, a spinning pirate Wheel, optional extra squares like the Telescope and Kraken, a complete-control mode and a secret mode.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&family=Pirata+One&display=swap" rel="stylesheet">
+<style>
+/*COMMON_CSS*/
+.view[hidden],[hidden]{display:none!important}
+.card{background:var(--parch);color:var(--brown);border:5px solid var(--wood);border-radius:16px;padding:14px;box-shadow:0 6px 0 #3d250f}
+.card h2{font-size:clamp(24px,3vw,34px);color:#6b2b0e;margin-bottom:6px}
+.dark{background:rgba(0,0,0,.25);border-radius:14px;padding:10px 12px;min-height:0;display:flex;flex-direction:column}
+.dark h3{font-size:24px;color:var(--gold);margin-bottom:6px;flex:none}
+.err{color:#ffb4a8;font-weight:900;min-height:22px}.card .err{color:#b71c1c}
+.conn{display:inline-flex;align-items:center;gap:6px;font-weight:900;font-size:13px;color:var(--muted)}
+.conn i{width:11px;height:11px;border-radius:50%;background:#e0a100}.conn.ok i{background:#4caf50}.conn.bad i{background:#e53935}
+.codebadge{font:400 26px/1 'Lilita One',sans-serif;background:var(--gold);color:#3a2400;border-radius:10px;padding:6px 12px;letter-spacing:3px}
+.scrolly{overflow:auto;min-height:0}
+/* landing */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:28px;align-items:center;min-height:100dvh;max-width:1180px;margin:0 auto;padding:16px}
+.hero .art .ship{width:100%;max-width:520px;filter:drop-shadow(0 16px 24px rgba(0,0,0,.4))}
+.hero h1{font-size:clamp(46px,8vw,92px);color:var(--gold);text-shadow:0 5px 0 #000}
+.hero p{font-size:18px;color:var(--muted);max-width:30em}
+.joinform{display:grid;gap:12px}
+#jCode{text-transform:uppercase;letter-spacing:6px;font:400 30px 'Lilita One',sans-serif;text-align:center}
+.tlink{color:var(--muted);text-align:center;font-weight:800}.tlink a{color:var(--gold)}
+/* host */
+#vHost{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+#vHost .topbar{flex:none;padding:6px 14px}
+#vHost .topbar .ship{width:64px;height:44px}
+#vHost .topbar h1{font-size:34px}
+.hmain{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.95fr) minmax(230px,.7fr);gap:14px;padding:12px}
+.hmain.secret{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(220px,.6fr)}
+.col{display:flex;flex-direction:column;gap:10px;min-height:0}
+.boardbox{container-type:size;min-height:0;display:grid;place-items:center}
+.boardbox .board{width:min(100cqw,100cqh);height:min(100cqw,100cqh);grid-template-rows:auto repeat(7,minmax(0,1fr))}
+.boardbox .cell{aspect-ratio:auto;font-size:min(4.2cqh,4.2cqw)}
+.board.capping .cell.open.ok{cursor:pointer;background:#fff;outline:3px solid var(--orange)}
+.board.capping .cell.sel{outline:5px solid #000!important}
+.now{flex:none;background:var(--parch);color:var(--brown);border:5px solid var(--wood);border-radius:16px;padding:6px 12px 10px;text-align:center;box-shadow:0 6px 0 #3d250f}
+.now .lbl{font:400 20px/1 'Pirata One',serif;color:#7a5428}
+.now .coord{font:400 clamp(52px,7vh,110px)/1 'Lilita One',Impact,sans-serif;color:#6b2b0e}
+.now .coord.rolling{color:#b08a55}
+.now .by{font-weight:900;color:#7a5428;min-height:20px;font-size:15px}
+.got{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:6px;max-height:84px;overflow:auto}
+.got span{display:inline-flex;align-items:center;gap:5px;background:#fff6dc;border-radius:9px;padding:2px 7px 2px 2px;font-weight:900;font-size:13px}
+.got span i{width:24px;height:24px;border-radius:6px;background:var(--tc);padding:2px;display:block;border:1.5px solid #111}
+.ctrls{flex:none;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px}
+.ctrls .wide{grid-column:1/-1}
+.callbtn{min-height:60px;font-size:clamp(22px,2.4vw,30px)}
+.queue{flex:1;min-height:0}
+.qhead{background:var(--parch);color:var(--brown);border-radius:14px;border:4px solid var(--orange);padding:10px;display:grid;gap:8px}
+.qtop{display:flex;align-items:center;gap:10px}
+.qtop .tile{width:52px;height:58px;flex:none}.qtop .tile .ic{width:30px;height:30px}
+.qtop .t{font:400 24px/1.1 'Lilita One',sans-serif;color:#6b2b0e}
+.qtop .s{font-weight:900;color:#7a5428;font-size:15px}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.names button{min-height:44px;border-radius:10px;border:3px solid var(--wood);background:#fffdf5;color:var(--brown);font-weight:900;font-size:16px;cursor:pointer;padding:4px 8px}
+.names button.sel{background:var(--wood);color:#fff}
+.qbtns{display:flex;gap:8px;flex-wrap:wrap}
+.qnext{display:grid;gap:5px;margin-top:8px}
+.qrow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border-radius:10px;padding:4px 8px;font-weight:900;font-size:15px}
+.qrow .tile{width:34px;height:38px;flex:none;padding:3px}.qrow .tile .ic{width:22px;height:22px}.qrow .tile b{display:none}
+.qrow .st{margin-left:auto;font-size:13px;color:var(--muted)}.qrow .st.ok{color:#8be28f}
+.lb{display:grid;gap:5px;align-content:start}
+.lbr{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:center;background:rgba(255,255,255,.07);border-radius:10px;padding:4px 10px;position:relative;overflow:hidden}
+.lbr .bar{position:absolute;left:0;top:0;bottom:0;background:rgba(246,201,74,.18);z-index:0;transition:width .6s}
+.lbr>*:not(.bar){position:relative;z-index:1}
+.lbr .rk{font:400 20px 'Lilita One',sans-serif;color:var(--gold);text-align:center}
+.lbr .nm{font-weight:900;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbr .nm small{display:block;font-weight:700;font-size:12px;color:var(--muted)}
+.lbr .tot{font:400 24px 'Lilita One',sans-serif;color:var(--gold)}
+.lbr.off .nm{opacity:.55}
+.pips{display:inline-flex;gap:3px;vertical-align:middle;margin-left:5px}.pips i{width:16px;height:16px;display:inline-block}
+.feed{display:grid;gap:3px;font-size:14px;align-content:start}
+.feed div{padding:3px 8px;border-radius:7px;background:rgba(255,255,255,.05)}
+.feed .attack{background:rgba(216,67,67,.2)}.feed .silly{background:rgba(233,30,99,.22)}.feed .wheel{background:rgba(255,122,26,.2)}.feed .call{background:rgba(246,201,74,.14)}.feed .global{background:rgba(126,87,194,.3)}
+/* lobby */
+.lobby{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;padding:16px;align-items:stretch}
+.joinbig{text-align:center;padding:18px;display:flex;flex-direction:column;justify-content:center}
+.joinbig .url{font-size:clamp(20px,2.4vw,30px);font-weight:900;color:#6b2b0e;word-break:break-all}
+.joinbig .bigcode{font:400 clamp(70px,11vw,150px)/1 'Lilita One',sans-serif;letter-spacing:10px;color:#6b2b0e;margin:6px 0}
+.crew{display:flex;flex-wrap:wrap;gap:7px;align-content:start}
+.chip{display:inline-flex;align-items:center;gap:7px;background:#fff6dc;color:var(--brown);border-radius:999px;padding:5px 5px 5px 12px;font-weight:900;font-size:17px}
+.chip.ready{background:#c8f0c0}
+.chip button{width:30px;height:30px;border-radius:50%;border:0;background:#d84343;color:#fff;font-weight:900;cursor:pointer}
+.chip .dot{width:10px;height:10px;border-radius:50%;background:#bbb}.chip .dot.on{background:#2e9d3a}
+.modes{display:flex;flex-wrap:wrap;gap:6px}
+.modes span{background:rgba(255,255,255,.12);border-radius:999px;padding:4px 10px;font-weight:800;font-size:13px}
+.setrow{display:grid;gap:8px;margin:12px 0}.setrow>b{font-size:17px}
+.reveal{display:grid;justify-items:center;gap:12px;text-align:center}
+.reveal .tile{width:120px;height:130px}.reveal .tile .ic{width:72px;height:72px}.reveal .tile b{font-size:18px}
+.reveal .big{font:400 clamp(30px,5vw,56px)/1.05 'Lilita One',sans-serif;color:#6b2b0e}
+.reveal .who{font:400 clamp(28px,4vw,44px)/1 'Pirata One',serif;color:#7a5428}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:14px;margin:14px 0}
+.podium div{display:grid;justify-items:center;gap:6px;width:min(30%,200px)}
+.podium .nm{font:400 clamp(18px,2.6vw,30px)/1.1 'Lilita One',sans-serif;text-align:center;word-break:break-word}
+.podium .blk{width:100%;border-radius:12px 12px 0 0;display:grid;place-items:center;font:400 50px 'Lilita One',sans-serif;color:#fff}
+.podium .p1 .blk{height:min(190px,22vh);background:#e0a100}.podium .p2 .blk{height:min(140px,16vh);background:#90a4ae}.podium .p3 .blk{height:min(100px,12vh);background:#a1662f}
+.podium .sc{font-weight:900}
+#spinOv .panel,#revOv .panel{width:min(100%,880px)}
+#spinOv .wheelwrap{width:min(100%,56vh)}
+#spinWho{text-align:center;font:400 clamp(28px,4vw,46px)/1.1 'Pirata One',serif;color:#6b2b0e}
+/* pupil: everything fits on one screen */
+#vPupil{height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.pbar{flex:none;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--deep);border-bottom:3px solid var(--wood)}
+.pbar .nm{flex:1;min-width:0;font:400 26px/1 'Pirata One',serif;color:var(--gold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbar .conn span{display:none}
+.pbar .codebadge{font-size:18px;padding:4px 8px}
+.pbar .btn{min-height:40px;padding:6px 10px;font-size:14px;white-space:nowrap}
+.pbody{flex:1;min-height:0;width:100%;max-width:720px;margin:0 auto;padding:8px;display:flex;flex-direction:column;gap:8px}
+.stats{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}
+.stat{background:var(--parch);color:var(--brown);border-radius:12px;padding:3px 4px;text-align:center;border:3px solid var(--wood)}
+.stat b{display:block;font:400 clamp(20px,6vw,28px)/1.05 'Lilita One',sans-serif;color:#6b2b0e}
+.stat span{font-size:11px;font-weight:900;line-height:1.1;display:block}
+.last{flex:none;display:flex;gap:10px;align-items:center;background:var(--parch);color:var(--brown);border-radius:14px;border:4px solid var(--wood);padding:5px 8px}
+.last .tile{flex:none;width:46px;height:50px;padding:3px}.last .tile .ic{width:28px;height:28px}.last .tile.gold .ic{width:38px;height:38px}.last .tile b{font-size:10px}
+.last .big{font:400 clamp(17px,4.6vw,24px)/1.1 'Lilita One',sans-serif;color:#6b2b0e}
+.last .sm{font-size:12px;font-weight:900;color:#7a5428}
+.gridbox{flex:1;min-height:0;container-type:size;display:grid;place-items:start center}
+.mygrid{width:min(100cqw,100cqh);height:min(100cqw,100cqh);display:grid;grid-template-columns:18px repeat(7,minmax(0,1fr));grid-template-rows:18px repeat(7,minmax(0,1fr));gap:3px;background:var(--parch);border:4px solid var(--wood);border-radius:12px;padding:4px}
+.mygrid .hd{display:grid;place-items:center;font:400 15px 'Pirata One',serif;color:#7a5428}
+.mc{position:relative;border-radius:7px;border:2px solid #d4b97c;background:#fff8e3;display:grid;place-items:center;padding:1px;cursor:pointer;color:var(--brown);min-height:0}
+.mc .ic{width:84%;height:84%}
+.mc.sp{background:#fff;border-color:#111}
+.mc.empty::before{content:attr(data-l);font:400 11px 'Lilita One',sans-serif;color:#c4a978}
+.mc.called::after{content:"";position:absolute;inset:0;border-radius:5px;background:rgba(43,29,14,.55)}
+.mc.called.lastc::after{background:transparent;box-shadow:inset 0 0 0 4px var(--orange)}
+.mc.removed::after{content:"";position:absolute;inset:8%;background:linear-gradient(45deg,transparent 42%,var(--red) 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,var(--red) 42% 58%,transparent 58%)}
+.mc.nextq{box-shadow:0 0 0 3px #7e57c2}
+.mc.map::before{content:"X";position:absolute;right:1px;top:-2px;font:400 13px 'Lilita One';color:#c62828;z-index:2}
+.mygrid.choosing .mc.ok{outline:3px solid var(--orange);animation:okglow 1.2s infinite}@keyframes okglow{50%{outline-color:#fff}}
+.mygrid.choosing .mc:not(.ok){opacity:.45;cursor:not-allowed}
+.mc.sel{outline:4px solid #000!important;z-index:3}
+.palette{flex:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px}
+.pal{position:relative;border:0;padding:0;background:none;cursor:pointer;border-radius:10px}
+.pal .tile{width:100%;height:44px;padding:3px;grid-template-rows:1fr}.pal .tile .ic{width:30px;height:30px}.pal .tile b{display:none}.pal .tile.gold .ic{width:34px;height:34px}
+.pal .n{position:absolute;top:-5px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#fff;color:#000;font:900 12px/20px Nunito;padding:0 5px;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.pal.on{outline:3px solid #fff;outline-offset:2px}.pal.zero{opacity:.28}
+.prow2{flex:none;display:flex;gap:6px}.prow2 .btn{flex:1;min-height:46px;font-size:17px;padding:6px 8px}
+.ptitle{flex:none;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.ptitle h2{font-size:24px;color:var(--gold);white-space:nowrap}
+.ptitle .hint{font-size:13px}
+.act{flex:none;max-height:58dvh;overflow:auto;background:var(--orange);color:#fff;border:4px solid #fff;border-radius:16px;padding:10px;display:grid;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.act.calm{background:#2b6f7d}
+.act h2{font-size:28px;line-height:1.05}
+.act .tl{font-weight:900;font-size:16px}
+.targets{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.targets button{min-height:46px;border-radius:10px;border:3px solid #fff;background:rgba(255,255,255,.18);color:#fff;font-weight:900;font-size:16px;cursor:pointer;text-align:left;padding:4px 8px}
+.targets button small{display:block;font-size:12px;opacity:.9}
+.targets button.sel{background:#fff;color:var(--orange)}
+.pwheel{width:min(100%,38dvh);margin:0 auto}
+.wait{text-align:center;padding:16px;display:grid;gap:8px;justify-items:center}
+.wait .ship{width:min(60%,260px)}
+.scope{display:grid;gap:6px}
+.scope div{display:flex;justify-content:space-between;background:#fff6dc;border-radius:10px;padding:8px 12px;font-weight:900;font-size:20px}
+.scope b{font:400 26px 'Lilita One';color:#6b2b0e}
+@media (max-width:1000px){#vHost{height:auto;min-height:100dvh;overflow:visible}.hmain,.hmain.secret{grid-template-columns:1fr}.boardbox{height:min(92vw,80vh)}.lobby{grid-template-columns:1fr}}
+@media (max-width:800px){.hero{grid-template-columns:1fr;min-height:0}}
+</style>
+</head>
+<body>
+
+<section class="view" id="vLanding" hidden>
+  <div class="hero">
+    <div class="art"><!--SHIP--><h1>Pirate Game</h1><p>Join your class's game with the code on the board.</p></div>
+    <form class="card joinform" id="joinForm" autocomplete="off">
+      <h2>Join the crew</h2>
+      <label class="field">Game code<input id="jCode" maxlength="8" required></label>
+      <label class="field">Your first name<input id="jName" maxlength="16" required></label>
+      <div class="err" id="jErr"></div>
+      <button class="btn callbtn" type="submit">Join game</button>
+      <button class="btn ghost" type="button" id="jRejoin" hidden></button>
+      <div class="tlink">Teacher? <a href="#" id="toHost">Host a game</a></div>
+    </form>
+  </div>
+</section>
+
+<section class="view" id="vHostStart" hidden>
+  <div class="hero">
+    <div class="art"><!--SHIP--><h1>Pirate Game</h1><p>Host a live game. Pupils join on their own devices, and your board runs the game.</p></div>
+    <div class="card joinform">
+      <h2>Captain's board</h2>
+      <button class="btn callbtn" id="hNew" type="button">Start a new game</button>
+      <button class="btn ghost" id="hResume" type="button" hidden></button>
+      <div class="err" id="hErr"></div>
+      <div class="tlink"><a href="#" id="toJoin">I'm a pupil</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="vHost" hidden>
+  <header class="topbar">
+    <!--SHIP-->
+    <div><h1>Pirate Game</h1><span class="conn" id="hConn"><i></i><span>Connecting…</span></span></div>
+    <span class="codebadge" id="hCodeBadge"></span>
+    <div class="modes" id="hModes"></div>
+    <div class="tools">
+      <button class="btn small ghost" id="hRules" type="button">Rules</button>
+      <button class="btn small ghost" id="hSet" type="button">Settings</button>
+      <button class="btn small ghost" id="hSnd" type="button">Sound on</button>
+      <button class="btn small red" id="hEnd" type="button">End game</button>
+    </div>
+  </header>
+
+  <div class="lobby" id="hLobby">
+    <div class="card joinbig">
+      <h2>Join the crew!</h2>
+      <div>Go to</div>
+      <div class="url" id="hUrl"></div>
+      <div>and enter the code</div>
+      <div class="bigcode" id="hBigCode"></div>
+      <p style="font-weight:800;margin:0">Then fill your grid and lock it in.</p>
+    </div>
+    <div class="col">
+      <div class="dark" style="flex:1">
+        <h3 id="hCrewTitle">Crew (0)</h3>
+        <div class="crew scrolly" id="hCrew"><span class="hint">Waiting for pirates to join…</span></div>
+        <p class="hint" style="margin:8px 0 0">Green means their grid is locked in. Anyone not locked in when you start gets a random grid. Tap × to remove a name.</p>
+      </div>
+      <button class="btn ghost" id="hSet2" type="button">Game settings and extra squares</button>
+      <button class="btn callbtn" id="hStart" type="button" disabled>Start the game</button>
+    </div>
+  </div>
+
+  <div class="hmain" id="hPlay" hidden>
+    <div class="boardbox"><div class="board" id="hBoard"></div></div>
+    <div class="col">
+      <div class="now" aria-live="polite">
+        <div class="lbl">Square called</div>
+        <div class="coord" id="hNow">?</div>
+        <div class="by" id="hBy">Press “Call a square” to begin</div>
+        <div class="got" id="hGot"></div>
+      </div>
+      <div class="ctrls">
+        <button class="btn callbtn wide" id="hCall" type="button">Call a square</button>
+        <button class="btn small teal" id="hPick" type="button">Pick</button>
+        <button class="btn small red" id="hRemove" type="button">Remove</button>
+        <button class="btn small ghost" id="hAuto" type="button">Auto: off</button>
+        <button class="btn small ghost" id="hUndo" type="button">Undo</button>
+      </div>
+      <div class="dark queue" id="hQueueBox" hidden><h3>Next up</h3><div class="scrolly" id="hQueue"></div></div>
+    </div>
+    <div class="col">
+      <div class="dark" id="hLbBox" style="flex:1.2"><h3>Leaderboard</h3><div class="lb scrolly" id="hLb"></div></div>
+      <div class="dark" style="flex:1"><h3>Ship's log</h3><div class="feed scrolly" id="hFeed"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="vPupil" hidden>
+  <div class="pbar"><span class="nm" id="pName"></span><span class="conn" id="pConn"><i></i><span>Connecting…</span></span><span class="codebadge" id="pCode"></span><button class="btn ghost" id="pSnd" type="button">Sound on</button></div>
+  <div class="pbody" id="pBody"></div>
+</section>
+
+<div class="overlay" id="rulesModal" hidden><div class="panel" style="width:min(100%,1000px)"><button class="x" type="button" data-close="rulesModal" aria-label="Close">×</button><h2>How to play</h2><div id="rulesBody"></div></div></div>
+
+<div class="overlay" id="setModal" hidden><div class="panel"><button class="x" type="button" data-close="setModal" aria-label="Close">×</button><h2>Game settings</h2>
+  <div class="setrow"><b>Who makes the choices?</b><span class="hint" style="color:#7a5428">For Rob, Kill, Present, Wipe out, Swap, the Wheel, Choose next and the extras that need a choice.</span>
+    <div class="seg" id="sMode"><button type="button" data-v="timer">Pupils, with a time limit</button><button type="button" data-v="teacher">Pupils, I reveal each one</button><button type="button" data-v="captain">Me: complete control</button></div>
+    <span class="hint" style="color:#7a5428" id="sModeHint"></span>
+    <label class="field" id="sSecsWrap">Time limit for each turn<select id="sSecs"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></label></div>
+  <div class="setrow"><b>Secret mode</b><div class="checks"><label><input type="checkbox" id="sSecret"> Keep everyone’s gold secret</label></div><span class="hint" style="color:#7a5428">No leaderboard, and nobody is told who landed on what, except for the ticked squares. Pupils only see their own gold. Everyone’s gold is revealed at the end.</span></div>
+  <div class="setrow"><b>Extra squares</b><span class="hint" style="color:#7a5428" id="sExtraHint"></span><div class="checks" id="sExtras"></div></div>
+  <div class="setrow"><b>The game ends</b><div class="seg" id="sEnd"><button type="button" data-v="all">When every square is gone</button><button type="button" data-v="calls">After a number of calls</button><button type="button" data-v="teacher">Only when I press End</button></div>
+    <label class="field" id="sMaxWrap">Number of calls<input type="number" id="sMax" min="5" max="49" value="30"></label></div>
+  <div class="setrow"><b>Auto-call gap</b><select id="sAuto" style="min-height:48px;border-radius:12px;border:3px solid var(--wood);font-weight:800;padding:0 8px"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></div>
+  <div class="setrow"><b>On the Wheel</b><span class="hint" style="color:#7a5428">Gold from 1 to 10 is always on, with the middle numbers more likely.</span><div class="checks" id="sWheel"></div></div>
+</div></div>
+
+<div class="overlay" id="spinOv" hidden><div class="panel"><div id="spinWho"></div><div class="wheelwrap" id="hWheel"></div><div class="result" id="hSpinRes"></div></div></div>
+<div class="overlay" id="revOv" hidden><div class="panel"><div class="reveal" id="revBody"></div></div></div>
+<div class="overlay" id="endOv" hidden><div class="panel" style="width:min(100%,900px);text-align:center"><button class="x" type="button" data-close="endOv" aria-label="Close">×</button><h2>The winners!</h2><div class="podium" id="podium"></div><div id="endRest" class="hint" style="color:#5a3a1a"></div><div style="margin-top:14px" id="endBtns"></div></div></div>
+<div class="overlay" id="confirmOv" hidden><div class="panel" style="width:min(100%,460px);text-align:center"><h2 id="cfTitle"></h2><p id="cfText"></p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn red" id="cfYes" type="button">Yes</button><button class="btn ghost" type="button" data-close="confirmOv">Cancel</button></div></div></div>
+<div class="overlay" id="scopeOv" hidden><div class="panel" style="width:min(100%,460px)"><button class="x" type="button" data-close="scopeOv" aria-label="Close">×</button><h2>Through the Telescope</h2><div class="scope" id="scopeBody"></div><p class="hint" style="color:#7a5428">Total gold, banked and on hand. Keep it secret!</p></div></div>
+
+<script>
+/*COMMON_JS*/
+{
