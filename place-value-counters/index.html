@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Place value counters | Mr Campbell Maths</title>
+<meta name="description" content="Free place value counters from thousands to hundredths: drag them out, exchange ten for one or one for ten, multiply and divide by 10, and line them up in columns. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .readout { gap: .3rem .7rem; }
+  .readout .cnt { display: inline-flex; align-items: center; gap: .25em; font-size: .72em; white-space: nowrap; }
+  .readout .cnt svg { width: 1.5em; height: 1.5em; }
+  .readout .cnt.many { color: #a34a00; }
+  .tray .tray-pc { min-width: 3.3rem; padding: .3rem .35rem; }
+  .ops2 .tb { font-family: var(--display); font-size: 1.1rem; min-width: 3.3rem; justify-content: center; }
+  .setout { display: grid; gap: .7rem; } .setout .inp { width: 9rem; font-family: var(--display); font-size: 1.3rem; text-align: center; }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage manip">
+  <div class="paper prompt no-print" id="prompt" hidden></div>
+  <div class="paper desk">
+    <div class="work grid" id="work" aria-label="Place value counters"></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print" id="tray">
+    <div class="grp" id="pcs"></div>
+    <div class="grp">
+      <button class="tb aqua" type="button" id="bBreak"></button>
+      <button class="tb aqua" type="button" id="bGroup"></button>
+    </div>
+    <div class="grp ops2">
+      <button class="tb" type="button" id="bDiv" aria-label="Divide by 10">&divide;10</button>
+      <button class="tb go" type="button" id="bMul" aria-label="Multiply by 10">&times;10</button>
+    </div>
+    <div class="grp">
+      <button class="tb" type="button" id="bTidy"></button>
+      <button class="tb" type="button" id="bSet"></button>
+      <button class="tb" type="button" id="bBin"></button>
+    </div>
+    <div class="grp">
+      <button class="tb" type="button" id="bCover" aria-pressed="false"></button>
+      <button class="tb" type="button" id="bQ" aria-pressed="false"></button>
+      <button class="tb" type="button" id="bUndo"></button>
+      <button class="tb red" type="button" id="bClear"></button>
+    </div>
+  </div>
+</main>
+<script src="../shared/questions.js?v=3"></script>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM, D = 1.5, G = .15;
+  /* biggest first; v is the value in hundredths so that every sum is done in whole numbers */
+  const KIND = [['m', '1,000', 100000, '#c9a8ff', 'thousand'], ['h', '100', 10000, '#ff9a8a', 'hundred'], ['t', '10', 1000, '#8fc0ff', 'ten'], ['o', '1', 100, '#ffc93c', 'one'], ['d', '0.1', 10, '#7fe3d0', 'tenth'], ['c', '0.01', 1, '#ffd0e6', 'hundredth']];
+  const ORDER = KIND.map(k => k[0]), BY = Object.fromEntries(KIND.map(k => [k[0], { label: k[1], v: k[2], fill: k[3], name: k[4] }]));
+  const disc = t => `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="${BY[t].fill}" stroke="#0a0e27" stroke-width="7"/><text x="50" y="${50 + [0, 16, 14, 11, 9.5, 8.5][BY[t].label.length]}" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="${[0, 46, 40, 32, 27, 24][BY[t].label.length]}" fill="#0a0e27">${BY[t].label}</text></svg>`;
+  $('#pcs').innerHTML = ORDER.map(t => `<div class="tray-pc" data-t="${t}" role="button" tabindex="0" aria-label="Add a ${BY[t].label} counter">${disc(t).replace('<svg ', '<svg width="36" height="36" ')}</div>`).join('');
+  let covered = false, lined = '';                       // lined: the layout straight after Line up, so exchanges can keep the columns neat
+  const P = MCM.Pieces({
+    work: $('#work'), tray: $('#tray'), unitsMin: 9, snap: 'grid', grid: .25, gap: .15,
+    types: Object.fromEntries(ORDER.map(t => [t, { name: BY[t].label + ' counter', w: D, h: D, svg: () => disc(t) }])),
+    onChange: readout
+  });
+  const fmt = hundredths => { const s = (hundredths / 100).toFixed(2).replace(/\.?0+$/, ''), [i, d] = s.split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (d ? '.' + d : ''); };
+  const total = () => P.list.reduce((s, p) => s + BY[p.t].v, 0), count = t => P.list.filter(p => p.t === t).length;
+  function readout() {
+    const el = $('#readout'); MCM.hash.set({ p: P.save() }); el.classList.toggle('covered', covered && P.list.length > 0);
+    if (!P.list.length) { el.innerHTML = '<small>Tap a counter below to add it, or drag it onto the paper.</small>'; return; }
+    el.innerHTML = ORDER.filter(count).map(t => `<span class="cnt${count(t) > 9 ? ' many' : ''}" title="${count(t) > 9 ? 'Ten or more: these could be exchanged' : ''}">${disc(t)}\u00d7 ${count(t)}</span>`).join('') + `<span class="sum"><b>${fmt(total())}</b></span><span class="cover-msg">Number hidden. What is it?</span>`;
+  }
+  const rows = () => Math.max(3, Math.floor((P.H / P.U - .5) / (D + G)));
+  /* columns in place value order, two counters wide like a ten frame (wider when a column is very full) */
+  function tidy(step = true) {
+    if (!P.list.length) return; if (step) P.step(); let x = .5; const R = rows();
+    ORDER.filter(count).forEach(t => { const ps = P.list.filter(p => p.t === t).sort((a, b) => a.y - b.y || a.x - b.x), per = Math.max(2, Math.ceil(ps.length / R)); ps.forEach((p, i) => P.moveTo(p, x + (i % per) * (D + G), .5 + Math.floor(i / per) * (D + G))); x += per * (D + G) + .6; });
+    lined = P.save(); P.changed();
+  }
+  const isLined = () => !!lined && P.save() === lined;
+  const chosen = () => P.list.filter(p => P.sel.has(p.id));
+  /* one counter becomes ten of the next size down */
+  function breakUp() {
+    let ps = chosen().filter(p => p.t !== 'c'); if (!ps.length) return toast(chosen().length ? '0.01 is the smallest counter here.' : 'Tap a counter to choose it, then press this to swap it for ten smaller ones.');
+    if (P.list.length + ps.length * 9 > 160) return toast('That would be too many counters to see. Exchange fewer at a time.');
+    const neat = isLined(); P.step(); P.sel.clear(); ps.forEach(p => { const t = ORDER[ORDER.indexOf(p.t) + 1], x0 = Math.max(0, Math.min(p.x - (D + G) * 2, P.W / P.U - 5 * (D + G))), y0 = Math.max(0, Math.min(p.y, P.H / P.U - 2 * (D + G))); P.remove([p], false, true); for (let i = 0; i < 10; i++) { const q = P.put(t, p.x, p.y); P.moveTo(q, x0 + (i % 5) * (D + G), y0 + Math.floor(i / 5) * (D + G)); } });
+    if (neat) tidy(false); else P.changed(); toast(ps.length === 1 ? `1 ${BY[ps[0].t].name} exchanged for 10 ${BY[ORDER[ORDER.indexOf(ps[0].t) + 1]].name}s` : `${ps.length} counters exchanged`);
+  }
+  /* ten of the same counter become one of the next size up */
+  function groupTen() {
+    const sel = chosen(); let t = null, ps = null;
+    if (sel.length) { t = ORDER.slice(1).find(k => sel.filter(p => p.t === k).length >= 10); if (!t) return toast('Choose ten of the same counter to exchange, or choose none and I will find ten.'); ps = sel.filter(p => p.t === t).slice(0, 10); }
+    else { t = ORDER.slice(1).reverse().find(k => count(k) >= 10); if (!t) return toast('You need ten of the same counter before you can exchange them.'); const all = P.list.filter(p => p.t === t), a = all[0]; ps = all.sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y)).slice(0, 10); }
+    const cx = ps.reduce((s, p) => s + p.x, 0) / 10, cy = ps.reduce((s, p) => s + p.y, 0) / 10, up = ORDER[ORDER.indexOf(t) - 1];
+    const neat = isLined(); P.step(); P.sel.clear(); ps.forEach(p => P.moveTo(p, cx, cy));
+    setTimeout(() => { P.remove(ps, false, true); const q = P.put(up, cx, cy); q.el.classList.add('new'); if (neat) tidy(false); else P.changed(); toast(`10 ${BY[t].name}s exchanged for 1 ${BY[up].name}`); }, 400);
+  }
+  function scale(d) {
+    if (!P.list.length) return toast('Put some counters out first.'); const edge = d > 0 ? 'm' : 'c';
+    if (P.list.some(p => p.t === edge)) return toast(d > 0 ? 'A 1,000 counter cannot get any bigger here. Take the thousands away first.' : 'A 0.01 counter cannot get any smaller here. Take the hundredths away first.');
+    /* every counter becomes the next size up or down, staying where it is */
+    const neat = isLined(); P.step(); P.load(P.save().split('.').map(s => (parseInt(s[0], 36) - d).toString(36) + s.slice(1)).join('.'), true); if (neat) tidy(false);
+  }
+  function setOut(text) {
+    const n = Math.round(parseFloat(String(text).replace(/,/g, '')) * 100); if (!(n >= 0 && n <= 999999)) return toast('Type a number up to 9,999.99.'), false;
+    const digits = String(n).padStart(6, '0').split('').map(Number); P.step(); P.load('', true); digits.forEach((d, i) => { for (let k = 0; k < d; k++) P.put(ORDER[i], .5, .5); }); tidy(false); return true;
+  }
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bBreak', 'grid', 'Swap 1 for 10', breakUp); btn('bGroup', 'pairs', 'Swap 10 for 1', groupTen);
+  $('#bMul').addEventListener('click', () => scale(1)); $('#bDiv').addEventListener('click', () => scale(-1));
+  btn('bTidy', 'tidy', 'Line up', () => tidy());
+  btn('bBin', 'bin', 'Bin', () => { if (!P.binChosen()) toast('Tap the counters you want to bin first, or drag them down here.'); });
+  btn('bUndo', 'undo', 'Undo', () => { if (!P.undo()) toast('Nothing to undo.'); });
+  btn('bClear', 'x', 'Clear', () => P.clear());
+  btn('bCover', 'eyeoff', 'Hide number', () => { covered = !covered; $('#bCover').setAttribute('aria-pressed', covered); readout(); });
+  const prompt = MCM.prompt($('#prompt'), { key: 'pvcounters', topics: ['add', 'sub', 'mult', 'div', 'pow10'], onToggle: on => $('#bQ').setAttribute('aria-pressed', on) });
+  btn('bQ', 'q', 'Question', () => prompt.toggle());
+  btn('bSet', 'plus', 'Make a number', () => {
+    const close = MCM.sheet('Make a number', `<form class="setout" id="so"><div class="row"><input class="inp" id="sn" inputmode="decimal" autocomplete="off" value="${fmt(total()) === '0' ? '2,435' : fmt(total())}" aria-label="Number to make"><button class="tb go" type="submit">Set it out</button></div><p>Any number up to 9,999.99. This replaces what is on the paper, and Undo brings it back.</p></form>`);
+    $('#so').addEventListener('submit', e => { e.preventDefault(); if (setOut($('#sn').value)) close(); }); $('#sn').select();
+  });
+  $$('.tray-pc').forEach(t => t.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); P.add(t.dataset.t); } }));
+  MCM.bar({
+    title: 'Place value counters', print: true, link: () => MCM.hash.make({ p: P.save() }), linkWhat: 'these counters',
+    help: `<p>Counters worth 1,000, 100, 10, 1, 0.1 and 0.01. The strip underneath counts each kind and shows the number they make.</p>
+      <h3>Moving counters</h3><ul><li><b>Tap</b> a counter in the tray to add it, or <b>drag</b> it onto the paper. Drag one back to the tray to bin it.</li><li><b>Tap</b> counters to choose them, or drag a box around several.</li></ul>
+      <h3>Exchanging</h3><ul><li><b>Swap 1 for 10</b> changes each chosen counter into ten of the next size down, ready for subtraction or division.</li><li><b>Swap 10 for 1</b> changes ten of the same counter into one of the next size up. Choose the ten yourself, or choose none and it finds ten. A count of ten or more is flagged in the strip.</li></ul>
+      <h3>Other buttons</h3><ul><li><b>${'\u00d7'}10</b> and <b>${'\u00f7'}10</b> turn every counter into the next size up or down, so the class can see each digit move.</li><li><b>Line up</b> puts the counters in columns in place value order.</li><li><b>Make a number</b> sets out any number you type.</li><li><b>Hide number</b> covers the total so pupils can say it first, and <b>Question</b> gives a calculation to model.</li></ul>
+      <p>The link button copies a link that opens these exact counters. Print gives them in black and white with their labels.</p>`
+  });
+  window.__test = { P, total, fmt, count, setOut, breakUp, groupTen, scale, tidy };
+  const start = MCM.hash.get().p; if (start) P.load(start); else readout();
+}
+</script>
+</body>
+</html>

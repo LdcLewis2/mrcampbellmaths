@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -302,6 +302,23 @@ async def main():
         pdf = await pg.pdf(prefer_css_page_size=True); check(pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 2, 'it prints on exactly two pages')
         await pg.select_option('#shape', 'hex'); await pg.wait_for_timeout(200); check(await count('.frame') == 3, 'the hexagon takes two sheets of pieces and a solution')
 
+        print('Place value counters and Hundred square')
+        await pg.goto(BASE + 'place-value-counters/'); await pg.wait_for_timeout(400)
+        bad = await pg.evaluate("(()=>{const t=window.__test, bad=[]; for (let k=0;k<200;k++){ const n=Math.floor(Math.random()*999999), s=(n/100).toFixed(2); t.setOut(s); if (t.total()!==n) bad.push(s); if (t.P.list.length!==String(n).split('').reduce((a,b)=>a+ +b,0)) bad.push('count '+s);} return bad.slice(0,5)})()")
+        check(not bad, 'any number up to 9,999.99 sets out as the right counters' + ('' if not bad else ': ' + str(bad)))
+        res = await pg.evaluate("(()=>{const t=window.__test; t.setOut('352'); const h=t.P.list.find(p=>p.t==='h'); t.P.sel.add(h.id); t.breakUp(); return [t.count('h'), t.count('t'), t.fmt(t.total())]})()"); check(res == [2, 15, '352'], 'swapping one hundred gives ten more tens and the same number')
+        await pg.evaluate("window.__test.groupTen()"); await pg.wait_for_timeout(700); res = await pg.evaluate("(()=>{const t=window.__test; return [t.count('h'), t.count('t'), t.fmt(t.total())]})()"); check(res == [3, 5, '352'], 'swapping ten tens gives the hundred back')
+        res = await pg.evaluate("(()=>{const t=window.__test; t.scale(-1); const a=t.fmt(t.total()); t.scale(1); t.scale(1); return [a, t.fmt(t.total())]})()"); check(res == ['35.2', '3,520'], 'dividing and multiplying by 10 moves every counter: 352, 35.2, 3,520')
+        await pg.click('#bClear'); await pg.click('.tray-pc[data-t=d]'); await pg.click('.tray-pc[data-t=m]'); check('1,000.1' in await text('#readout'), 'tapping the tray adds counters and the strip shows the number')
+        await pg.goto(BASE + 'hundred-square/'); await pg.wait_for_timeout(400)
+        await pg.fill('#n', '3'); await pg.click('#bFill'); await pg.click('#tools [data-t=b]'); await pg.fill('#n', '4'); await pg.click('#bFill')
+        res = await pg.evaluate("(()=>{const c=window.__test.st.cells; return [c.filter(m=>m&1).length, c.filter(m=>m&2).length, c.filter(m=>(m&3)===3).length]})()"); check(res == [33, 25, 8], 'multiples of 3 and of 4 colour 33 and 25 squares, with 8 common multiples in both')
+        await pg.click('#bClear'); await pg.click('#tools [data-t=cov]'); await pg.select_option('#kind', 'prime'); await pg.click('#bFill'); check(await count('#sq .cov') == 25, 'covering the primes hides 25 numbers')
+        await pg.click('#bClear'); await pg.click('#tools [data-t=go]'); await pg.click('#sq [data-i="33"]')
+        for j in ['10', '10', '1', '1', '1']: await pg.click(f'#jump [data-j="{j}"]')
+        check('34 + 20 + 3 = 57' in (await text('#readout')).replace('\n', ' '), 'the counter writes 34 + 20 + 3 = 57')
+        await pg.goto(BASE + 'hundred-square/#s=0'); await pg.reload(); await pg.wait_for_timeout(300); check((await text('#sq [data-i="0"]')).strip() == '0' and (await text('#sq [data-i="99"]')).strip() == '99', 'the square can run from 0 to 99')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -314,7 +331,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 31, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 33, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))
