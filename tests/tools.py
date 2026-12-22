@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/', 'factor-tree/', 'chart-maker/', 'venn/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/', 'factor-tree/', 'chart-maker/', 'venn/', 'column-methods/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -485,6 +485,24 @@ async def main():
         await pg.click(f'#waiting .chip[data-i="{cur[0]}"]'); await vclick(wrong); await pg.wait_for_timeout(100); check(await count('#waiting .chip') == 6 and 'does not belong' in await text('.toast'), 'a wrong guess is refused'); await vclick(cur[2]); check(await count('#waiting .chip') == 5, 'and the right place is accepted')
         bad = await pg.evaluate("(()=>{const t=window.__test; let bad=0; for(let a=0;a<t.PROPS.length;a++) for(let b=0;b<t.PROPS.length;b++){ if(a===b) continue; t.st.a=a; t.st.b=b; t.deal(); if(new Set(t.st.nums.map(n=>n.v)).size!==12) bad++; } return bad})()"); check(bad == 0, 'every pair of rules deals twelve different numbers')
 
+        print('Column methods')
+        await pg.goto(BASE + 'column-methods/#o=add&a=368&b=257'); await pg.wait_for_timeout(400)
+        res = await pg.evaluate("""(()=>{ const t=window.__test, bad=[]; let n=0; const R=(lo,hi)=>lo+Math.floor(Math.random()*(hi-lo+1));
+          const read=(M,row)=>{ const fr=M.f[M.f.length-1]; let s=''; for(let c=0;c<M.W;c++){ const cell=fr.cells[row+'.'+c]; if(cell&&!cell.op&&!cell.rem) s+=cell.t; } return s; };
+          for (let k=0;k<1600;k++){ const op=['add','sub','mul','div'][k%4]; let a=R(1,99999), b=op==='add'?R(1,99999):op==='sub'?R(1,a):R(2,9); if(k%40<8){ a=[1000,3002,10000,9999,5005,700,90909,10][k%8]; if(op==='sub') b=R(1,a); }
+            const M=t.frames(op,a,b); n++; const want=op==='add'?a+b:op==='sub'?a-b:op==='mul'?a*b:Math.floor(a/b);
+            if(String(want)!==read(M, op==='add'||op==='mul'?2:op==='sub'?3:0)) bad.push(op+' '+a+','+b);
+            if(op==='div'){ const rem=M.f[M.f.length-1].cells['0.'+(String(a).length+1)]; if((a%b)?(!rem||rem.t!=='r '+(a%b)):!!rem) bad.push('rem '+a+','+b); }
+            if(op==='sub'){ const fr=M.f[M.f.length-1], A=String(a).split('').map(Number), B=String(b).padStart(A.length,'0').split('').map(Number); A.forEach((d,i)=>{ const top=fr.cells['0.'+(i+1)], eff=top?+top.t:d, ans=fr.cells['3.'+(i+1)]; if(eff-B[i]<0||eff-B[i]>9||(ans&&+ans.t!==eff-B[i])||(!!top!==!!fr.cells['1.'+(i+1)].strike)) bad.push('exchange '+a+'-'+b); }); }
+            if(!M.f.every(fr=>fr.say.length>5&&!/undefined|NaN/.test(fr.say))) bad.push('say '+op); }
+          return [n, bad.slice(0,5)]; })()""")
+        check(res[0] == 1600 and not res[1], f'{res[0]} written calculations finish with the right answer, remainders and exchanges' + ('' if not res[1] else ': ' + str(res[1])))
+        await pg.click('#bNext'); check('8 + 7 = 15' in await text('#readout') and 'carry 1 into the tens' in await text('#readout') and await count('.work2 .ans') == 1, 'the first step adds the ones and carries a ten')
+        await pg.click('#bAll'); check('625' in await text('#readout') and await count('.work2 .ans') == 3 and await count('.work2 .sm:not(:empty)') == 2, 'Show it all finishes 368 + 257 = 625 with two carries')
+        await pg.goto(BASE + 'column-methods/#o=sub&a=3002&b=1456&s=1'); await pg.reload(); await pg.wait_for_timeout(300); t = await text('#readout'); check('no tens to exchange' in t and '1 thousand for 10 hundreds' in t and await count('.work2 .strike') == 4, 'subtraction exchanges across zeros and crosses out four digits')
+        await pg.fill('#fa', '45'); await pg.fill('#fb', '70'); await pg.click('#bSet'); await pg.wait_for_timeout(100); check('bigger number first' in await text('.toast'), 'a subtraction that would go negative is refused with a reason')
+        await pg.goto(BASE + 'column-methods/#o=div&a=9175&b=4'); await pg.reload(); await pg.click('#bAll'); check('2,293 remainder 3' in await text('#readout') and (await text('.work2 .rem')).strip() == 'r 3' and await count('.work2 .pre') == 3, 'short division carries three remainders and ends with remainder 3')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -497,7 +515,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 44, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 45, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))

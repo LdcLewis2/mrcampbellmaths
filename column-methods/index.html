@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Column methods, step by step | Mr Campbell Maths</title>
+<meta name="description" content="Column addition, column subtraction with exchanging, short multiplication and short division, shown one step at a time with every carry and exchange explained. Type your own numbers. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.cm { grid-template-rows: minmax(0, 1fr) auto; }
+  .wrap { min-height: 0; min-width: 0; display: grid; place-items: center; padding: .5rem; overflow: hidden; }
+  .work2 { display: grid; grid-template-columns: repeat(var(--w), var(--c, 4rem)); color: var(--line); font-family: var(--display); background-image: linear-gradient(#0a0e2712 1px, transparent 1px), linear-gradient(90deg, #0a0e2712 1px, transparent 1px); background-size: var(--c, 4rem) calc(var(--c, 4rem) * .5); }
+  .work2 > div { height: var(--c, 4rem); display: grid; place-items: center; font-size: calc(var(--c, 4rem) * .72); line-height: 1; position: relative; }
+  .work2 > div.sm { height: calc(var(--c, 4rem) * .5); font-size: calc(var(--c, 4rem) * .36); color: #b3261e; }
+  .work2 > div.hd { height: calc(var(--c, 4rem) * .5); font-family: var(--body); font-weight: 700; font-size: calc(var(--c, 4rem) * .26); color: #4a5285; }
+  .work2 > div.line { border-top: calc(var(--c, 4rem) * .06) solid var(--line); }
+  .work2 > div.bus { border-top: calc(var(--c, 4rem) * .06) solid var(--line); } .work2 > div.busl { border-left: calc(var(--c, 4rem) * .06) solid var(--line); border-top-left-radius: calc(var(--c, 4rem) * .2); }
+  .work2 > div.strike::after { content: ''; position: absolute; left: 18%; right: 18%; top: 50%; border-top: calc(var(--c, 4rem) * .06) solid #b3261e; transform: rotate(-52deg); }
+  .work2 > div .pre { position: absolute; left: 2%; top: 6%; font-size: .42em; color: #b3261e; }
+  .work2 > div.new { animation: pop .3s; } .work2 > div.ans { color: #0b6b3a; } .work2 > div.rem { font-size: calc(var(--c, 4rem) * .5); color: #0b6b3a; white-space: nowrap; justify-items: start; }
+  .readout { min-height: 4.2rem; font-family: var(--body); font-weight: 600; font-size: clamp(1.05rem, 3vh, 1.8rem); line-height: 1.3; color: var(--line); }
+  .readout b { font-family: var(--display); font-weight: 400; font-size: 1.15em; }
+  .tray .inp.n { width: 5.6rem; text-align: center; font-family: var(--display); font-size: 1.15rem; }
+  .ops .seg button { font-size: 1.3rem; min-width: 2.8rem; padding: .1em .5em; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .wrap { height: 19rem; } .tray .inp.n { width: 4.6rem; } }
+  @media print { .wrap { height: auto; padding: 0 0 6mm; display: block; } .work2 { --c: 16mm !important; } .work2 > div.sm, .work2 > div .pre { color: #000; } .work2 > div.ans, .work2 > div.rem { color: #000; } .work2 > div.strike::after { border-color: #000; } .readout { justify-content: flex-start; text-align: left; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage cm">
+  <div class="paper desk">
+    <div class="wrap" id="wrap"><div class="work2" id="work" aria-label="Written calculation"></div></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print">
+    <form class="grp ops" id="form"><div class="seg" id="op"><button type="button" data-o="add" aria-label="Add">+</button><button type="button" data-o="sub" aria-label="Subtract">&minus;</button><button type="button" data-o="mul" aria-label="Multiply">&times;</button><button type="button" data-o="div" aria-label="Divide">&divide;</button></div><input class="inp n" id="fa" inputmode="numeric" autocomplete="off" aria-label="First number"><input class="inp n" id="fb" inputmode="numeric" autocomplete="off" aria-label="Second number"><button class="tb" type="submit" id="bSet"></button></form>
+    <div class="grp"><button class="tb" type="button" id="bBack"></button><button class="btn btn-go" type="button" id="bNext">Next step</button><button class="tb" type="button" id="bAll"></button></div>
+    <div class="grp"><select class="sel" id="level" aria-label="Size of numbers"><option value="2">2-digit numbers</option><option value="3">3-digit numbers</option><option value="4">4-digit numbers</option></select><button class="tb aqua" type="button" id="bNew"></button></div>
+    <div class="grp"><button class="tb" type="button" id="bHead" aria-pressed="true"></button><button class="tb" type="button" id="bSay" aria-pressed="true"></button></div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM, SIGN = { add: '+', sub: '\u2212', mul: '\u00d7', div: '\u00f7' };
+  const PL = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands', 'hundred thousands'], ONE = ['one', 'ten', 'hundred', 'thousand', 'ten thousand', 'hundred thousand'], HD = ['O', 'T', 'H', 'Th', 'TTh', 'HTh'], cap = s => s[0].toUpperCase() + s.slice(1), fmt = n => n.toLocaleString('en-GB');
+  const st = Object.assign({ op: 'add', a: 368, b: 257, level: 3, head: true, say: true }, MCM.store.get('column', {}), { step: 0 });
+  const h0 = MCM.hash.get(); if (SIGN[h0.o] && +h0.a > 0 && +h0.b > 0) { st.op = h0.o; st.a = Math.round(+h0.a); st.b = Math.round(+h0.b); st.step = Math.max(0, Math.round(+h0.s) || 0); }
+  /* each method is worked out once into a list of frames: what is written so far, and what to say about the newest step */
+  function frames(op, a, b) {
+    const f = [], cells = {}, put = (r, c, t, o) => { cells[r + '.' + c] = Object.assign({ t: String(t) }, o || {}); }, snap = (say, fresh) => f.push({ cells: JSON.parse(JSON.stringify(cells)), say, fresh: fresh || [] });
+    const A = String(a).split('').map(Number), n = A.length; let W, rows, place;
+    if (op === 'add' || op === 'mul') {
+      const B = String(b).split('').map(Number), len = op === 'add' ? Math.max(n, B.length) : n; W = len + 1; rows = ['n', 'n', 'ans', 'sm']; place = c => W - 1 - c;
+      A.forEach((d, i) => put(0, W - n + i, d)); put(1, 0, SIGN[op], { op: 1 }); B.forEach((d, i) => put(1, W - B.length + i, d));
+      snap(op === 'add' ? 'Line the digits up in their columns. Start with the ones.' : `Multiply each digit by ${b}, starting with the ones.`);
+      let carry = 0;
+      for (let k = 0; k < len; k++) { const c = W - 1 - k, da = A[n - 1 - k] || 0, db = op === 'add' ? (B[B.length - 1 - k] || 0) : b, v = op === 'add' ? da + db + carry : da * db + carry, nc = Math.floor(v / 10), fresh = [`2.${c}`];
+        const base = op === 'add' ? da + db : da * db; let say = `<b>${cap(PL[k])}:</b> ${da} ${SIGN[op]} ${db} = ${base}${carry ? `, and ${carry} carried makes ${v}` : ''}.`;
+        put(2, c, v % 10, { ans: 1 }); if (nc) { say += ` Write ${v % 10} and carry ${nc} into the ${PL[k + 1]}.`; put(3, c - 1, nc); fresh.push(`3.${c - 1}`); } carry = nc; snap(say, fresh); }
+      if (carry) { put(2, 0, carry, { ans: 1 }); snap(`<b>${cap(PL[len])}:</b> only the ${carry} carried, so write ${carry}.`, ['2.0']); }
+      snap(`${fmt(a)} ${SIGN[op]} ${fmt(b)} = <b>${fmt(op === 'add' ? a + b : a * b)}</b>`);
+    } else if (op === 'sub') {
+      const Bs = String(b).padStart(n, ' '), top = A.slice(), res = String(a - b); W = n + 1; rows = ['sm', 'n', 'n', 'ans']; place = c => W - 1 - c;
+      A.forEach((d, i) => put(1, i + 1, d)); put(2, 0, SIGN.sub, { op: 1 }); Bs.split('').forEach((ch, i) => { if (ch !== ' ') put(2, i + 1, ch); });
+      snap('Line the digits up in their columns. Start with the ones.');
+      for (let k = 0; k < n; k++) { const i = n - 1 - k, db = +Bs[i] || 0;
+        if (top[i] < db) { let j = i - 1; while (top[j] === 0) j--; const was = top[i], parts = [], fresh = [];
+          for (let m = j; m < i; m++) { top[m] -= 1; top[m + 1] += 10; parts.push(`1 ${ONE[n - 1 - m]} for 10 ${PL[n - 2 - m]}`); [m, m + 1].forEach(q => { cells[`1.${q + 1}`].strike = 1; put(0, q + 1, top[q]); fresh.push(`0.${q + 1}`); }); }
+          snap(`<b>${cap(PL[k])}:</b> ${was} \u2212 ${db} cannot be done${j < i - 1 ? `, and there are no ${PL[k + 1]} to exchange` : ''}. Exchange ${parts.join(', then ')}.`, fresh); }
+        const d = top[i] - db, lead = k >= res.length; if (!lead) put(3, i + 1, d, { ans: 1 });
+        snap(`<b>${cap(PL[k])}:</b> ${top[i]} \u2212 ${db} = ${d}.${lead ? ' Nothing is left in this column, so there is nothing to write.' : ''}`, lead ? [] : [`3.${i + 1}`]); }
+      snap(`${fmt(a)} \u2212 ${fmt(b)} = <b>${fmt(a - b)}</b>`);
+    } else {
+      W = n + 2; rows = ['ans', 'bus']; place = () => -1; put(1, 0, b, { op: 1 }); A.forEach((d, i) => put(1, i + 1, d));
+      snap(`How many ${b}s go into each part of ${fmt(a)}? Start with the first digit on the left.`);
+      let carry = 0, started = false;
+      for (let i = 0; i < n; i++) { const cur = carry * 10 + A[i], q = Math.floor(cur / b), r = cur % b, fresh = [];
+        let say = `${b} into ${cur} goes <b>${q}</b>${q === 1 ? ' time' : ' times'}${q ? `, because ${q} \u00d7 ${b} = ${q * b}` : ''}${r ? `, with ${r} left over` : ''}.`;
+        if (q || started || i === n - 1) { put(0, i + 1, q, { ans: 1 }); fresh.push(`0.${i + 1}`); started = true; } else say += ' Nothing to write yet.';
+        if (r && i < n - 1) { cells[`1.${i + 2}`].pre = r; fresh.push(`1.${i + 2}`); say += ` Carry the ${r} to make ${r}${A[i + 1]}.`; } carry = r; snap(say, fresh); }
+      if (carry) { put(0, n + 1, 'r ' + carry, { rem: 1 }); snap(`${carry} is left at the end, so the remainder is ${carry}.`, [`0.${n + 1}`]); }
+      snap(`${fmt(a)} \u00f7 ${b} = <b>${fmt(Math.floor(a / b))}${a % b ? ' remainder ' + (a % b) : ''}</b>`);
+    }
+    return { f, W, rows, place };
+  }
+  let M = null;
+  function draw() {
+    M = frames(st.op, st.a, st.b); st.step = MCM.clamp(st.step, 0, M.f.length - 1); const fr = M.f[st.step], W = M.W; let html = '';
+    if (st.head && st.op !== 'div') for (let c = 0; c < W; c++) html += `<div class="hd">${c ? HD[M.place(c)] : ''}</div>`;
+    M.rows.forEach((kind, r) => { for (let c = 0; c < W; c++) { const cell = fr.cells[r + '.' + c], cls = [kind === 'sm' ? 'sm' : '', kind === 'ans' && st.op !== 'div' ? 'line' : '', kind === 'bus' && c >= 1 && c <= W - 2 ? 'bus' : '', kind === 'bus' && c === 1 ? 'busl' : '', cell && cell.strike ? 'strike' : '', cell && cell.ans ? 'ans' : '', cell && cell.rem ? 'rem' : '', fr.fresh.includes(r + '.' + c) ? 'new' : ''].filter(Boolean).join(' ');
+      html += `<div class="${cls}">${cell ? (cell.pre ? `<span class="pre">${cell.pre}</span>` : '') + cell.t : ''}</div>`; } });
+    const w = $('#work'); w.style.setProperty('--w', W); w.innerHTML = html; fit();
+    $('#readout').innerHTML = st.say || st.step === M.f.length - 1 ? `<span>${fr.say}</span>` : `<small>Step ${st.step} of ${M.f.length - 1}. What happens next?</small>`;
+    $$('#op button').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === st.op)); if (document.activeElement !== $('#fa')) $('#fa').value = st.a; if (document.activeElement !== $('#fb')) $('#fb').value = st.b; $('#level').value = st.level;
+    $('#bBack').disabled = st.step === 0; $('#bNext').disabled = st.step === M.f.length - 1; $('#bHead').setAttribute('aria-pressed', st.head); $('#bHead').disabled = st.op === 'div'; $('#bSay').setAttribute('aria-pressed', st.say);
+    MCM.store.set('column', { op: st.op, a: st.a, b: st.b, level: st.level, head: st.head, say: st.say }); MCM.hash.set({ o: st.op, a: st.a, b: st.b, s: st.step || '' });
+  }
+  function fit() { const w = $('#wrap'), rowsH = M.rows.reduce((s, k) => s + (k === 'sm' ? .5 : 1), 0) + (st.head && st.op !== 'div' ? .5 : 0), c = Math.floor(Math.min((w.clientWidth - 20) / M.W, (w.clientHeight - 20) / rowsH, 150)); $('#work').style.setProperty('--c', Math.max(26, c) + 'px'); }
+  if (window.ResizeObserver) new ResizeObserver(() => { if (M) fit(); }).observe($('#wrap'));
+  /* what each method can take: the first number up to five digits, and a single digit to multiply or divide by */
+  function valid(op, a, b) { if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < 1 || a > 99999) return 'Use whole numbers up to 99,999.'; if (op === 'add' && b > 99999) return 'Use whole numbers up to 99,999.'; if (op === 'sub' && b > a) return 'Put the bigger number first, so the answer is not negative.'; if ((op === 'mul' || op === 'div') && (b < 2 || b > 9)) return `Short ${op === 'mul' ? 'multiplication' : 'division'} here uses a single digit from 2 to 9 as the second number.`; return ''; }
+  const set = (op, a, b) => { const bad = valid(op, a, b); if (bad) { toast(bad); return false; } st.op = op; st.a = a; st.b = b; st.step = 0; draw(); return true; };
+  const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+  function fresh(op) { const lo = 10 ** (st.level - 1), hi = 10 ** st.level - 1; let a, b; do { a = rnd(lo + 1, hi); b = op === 'add' ? rnd(lo, hi) : op === 'sub' ? rnd(Math.max(11, Math.floor(lo / 2)), a - 1) : rnd(3, 9); } while (a === st.a || a % 10 === 0 || (op === 'sub' && a - b < 2)); return [a, b]; }
+  $('#op').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.o === st.op) return; const op = b.dataset.o; if (valid(op, st.a, st.b)) { const [a, c] = fresh(op); set(op, a, c); } else set(op, st.a, st.b); });
+  $('#form').addEventListener('submit', e => { e.preventDefault(); const g = id => parseInt(String($('#' + id).value).replace(/[^\d]/g, ''), 10); if (set(st.op, g('fa'), g('fb'))) document.activeElement.blur(); });
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bSet', 'play', 'Set', () => {}); $('#bSet').type = 'submit';
+  btn('bBack', 'undo', 'Back', () => { st.step--; draw(); }); $('#bNext').addEventListener('click', () => { st.step++; draw(); });
+  btn('bAll', 'eye', 'Show it all', () => { st.step = st.step === M.f.length - 1 ? 0 : M.f.length - 1; draw(); });
+  btn('bNew', 'refresh', 'New question', () => { st.level = +$('#level').value; const [a, b] = fresh(st.op); set(st.op, a, b); }); $('#level').addEventListener('change', () => $('#bNew').click());
+  btn('bHead', 'grid', 'Column headings', () => { st.head = !st.head; draw(); }); btn('bSay', 'q', 'Explain each step', () => { st.say = !st.say; draw(); });
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select, button') || document.querySelector('.sheet-bg')) return; if ((e.key === ' ' || e.key === 'ArrowRight') && st.step < M.f.length - 1) { e.preventDefault(); st.step++; draw(); } if (e.key === 'ArrowLeft' && st.step > 0) { e.preventDefault(); st.step--; draw(); } });
+  MCM.bar({
+    title: 'Column methods', print: true, link: () => location.href, linkWhat: 'this calculation at this step',
+    help: `<p>The four written methods, one step at a time: column addition, column subtraction, short multiplication and short division.</p>
+      <h3>Stepping through</h3><ul><li>Choose <b>+</b>, <b>${SIGN.sub}</b>, <b>${SIGN.mul}</b> or <b>${SIGN.div}</b>, type your numbers and press <b>Set</b>, or press <b>New question</b>.</li><li><b>Next step</b> (or the space bar) does one column at a time and explains it underneath. <b>Back</b> goes back a step.</li><li>Carried digits are written small under the answer. In subtraction, an exchange crosses out the digit and writes the new amount above it, including exchanging across a zero. In division, each remainder is carried small in front of the next digit.</li><li><b>Show it all</b> jumps to the finished calculation. Press it again to go back to the start.</li></ul>
+      <h3>Asking questions</h3><ul><li>Switch off <b>Explain each step</b> and ask the class what happens next before you press.</li><li><b>Column headings</b> shows or hides the O, T, H, Th labels.</li></ul>
+      <p>Multiplying and dividing here are by a single digit. Schools set out carried digits in slightly different places, so check this matches your calculation policy before pupils copy it. Print gives the calculation as far as you have stepped, and the link button copies a link to this exact step.</p>`
+  });
+  window.__test = { st, frames, valid, draw, fresh };
+  draw();
+}
+</script>
+</body>
+</html>
