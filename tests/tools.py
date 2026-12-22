@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -222,6 +222,22 @@ async def main():
         await pg.goto(BASE + 'codebreaker/#k=mult.1,div.1&c=BCDFG&m=IT%20HAD%20TOO%20MANY%20PROBLEMS&q=Why'); await pg.wait_for_timeout(400)
         pdf = await pg.pdf(prefer_css_page_size=True); check(pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 2, 'a 20-letter codebreaker prints on two pages (sheet, answers)')
 
+        print('Example pairs and Spot the Mistake')
+        await pg.goto(BASE + 'example-pairs/#t=eq2&c=BCDFG'); await pg.wait_for_timeout(300)
+        check(await count('#ex .ln') == 1, 'the example starts with only the question showing')
+        await pg.click('#bStep'); await pg.click('#bStep'); check(await count('#ex .ln') == 3 and await pg.is_disabled('#bStep'), 'Next line reveals one line at a time, then stops')
+        a = await text('#yt'); check(a.strip() != (await text('#ex')).strip() and await count('#yt .ln') == 1, 'your turn is a different question with only the question showing')
+        await pg.click('#bAns'); check('x =' in (await text('#yt')).replace('\n', ' '), 'Answer shows the final line')
+        await pg.click('#bMore'); check(a != await text('#yt'), 'Another gives a new matching question')
+        pdf = await pg.pdf(prefer_css_page_size=True); check(pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 2, 'prints a sheet and an answer page')
+        await pg.goto(BASE + 'spot-the-mistake/#t=y7&c=BCDFG'); await pg.wait_for_timeout(300)
+        bad = await pg.evaluate("window.__test.cards[0].m.bad"); wrong = 1 if bad != 1 else 2
+        if wrong < await pg.locator('.mc >> nth=0').locator('button.wl').count():
+            await pg.locator('.mc >> nth=0').locator('button.wl').nth(wrong).click(); check(await count('.mc.open') == 0, 'tapping a line that is not the mistake reveals nothing')
+        await pg.wait_for_timeout(600); await pg.locator('.mc >> nth=0').locator('button.wl').nth(bad).click(); await pg.wait_for_timeout(100)
+        check(await count('.mc.open') == 1 and await count('.mc.open .wl.bad') == 1 and await count('.mc.open .col.right') == 1, 'tapping the right line names the mistake and shows the correct working beside it')
+        await pg.click('#bAll'); check(await count('.mc.open') == 4, 'Reveal all opens all four')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -234,7 +250,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 22, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 24, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))

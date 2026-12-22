@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spot the Mistake | Mr Campbell Maths</title>
+<meta name="description" content="Free spot-the-mistake questions for maths lessons: worked solutions with one common misconception planted in each. Pupils find the line, fix it and explain. Thirteen topics, printable. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=2">
+<style>
+  .stage.sm { grid-template-rows: auto minmax(0, 1fr); }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .top .sel { flex: 0 1 18rem; font-family: var(--display); font-size: 1.05rem; }
+  .top .code { font-family: var(--display); font-size: 1.15rem; letter-spacing: .12em; width: 6.2rem; text-align: center; text-transform: uppercase; }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .6rem; min-height: 0; }
+  .mc { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+  .mc > header { display: flex; align-items: center; gap: .5rem; padding: .35rem .6rem; border-bottom: .12rem solid #0a0e2722; min-width: 0; }
+  .mc .num { display: grid; place-items: center; width: 2rem; height: 2rem; flex: none; border-radius: 50%; background: var(--line); color: var(--paper); font-family: var(--display); font-weight: 400; font-size: 1.1rem; }
+  .mc .who { font-weight: 700; font-size: .9rem; color: #2b3270; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mc .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; padding: .4rem .6rem; min-height: 0; overflow: auto; align-content: start; }
+  .mc.open .body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .col h3 { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #4a5285; margin-bottom: .15rem; }
+  .wl { display: block; width: 100%; text-align: left; border: 0; border-bottom: .1rem solid #9db4d655; background: none; color: var(--line); font-family: var(--display); font-size: clamp(1.05rem, 3vh, 1.8rem); line-height: 1.35; padding: .12rem .4rem; border-radius: .4rem; }
+  button.wl:hover { background: #fff3c4; }
+  .wl.bad { background: #ffd9da; box-shadow: inset 0 0 0 .14rem #c62828; }
+  .wl.no { animation: wobble .2s 2; background: #eee; }
+  .wl.good { color: #0b6b3a; }
+  .wl i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08em; }
+  .mc footer { padding: .4rem .6rem; background: #fff; border-top: .12rem solid #0a0e2722; min-height: 3.2rem; display: flex; align-items: center; gap: .6rem; }
+  .mc footer .say { flex: 1; font-size: clamp(.82rem, 1.9vh, 1rem); font-weight: 600; line-height: 1.3; }
+  .mc footer .say b { color: #c62828; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .cards { grid-template-columns: 1fr; grid-auto-rows: auto; } .top .t { display: none; } }
+  .pans { display: none; }
+  @media print {
+    .mc footer .print-only { display: inline !important; }
+    .cards { grid-template-columns: 1fr 1fr; gap: 4mm; grid-auto-rows: auto; } .mc { break-inside: avoid; border-width: .3mm; } .mc footer { min-height: 26mm; align-items: flex-start; } .mc footer .tb { display: none; } .mc footer .say { font-size: 9pt; }
+    .mc.open .body { grid-template-columns: 1fr; } .mc .col.right, .wl.bad { background: none; box-shadow: none; } .mc .col.right { display: none; } .wl { font-size: 13pt; }
+    .pans { display: block; break-before: page; } .pans h2 { font-family: var(--display); font-weight: 400; font-size: 14pt; margin-bottom: 3mm; } .pans p { font-size: 10.5pt; margin: 2mm 0; line-height: 1.4; }
+  }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage sm">
+  <div class="paper top no-print">
+    <select class="sel" id="topic" aria-label="Topic"></select>
+    <input class="inp code" id="code" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Code for this set">
+    <button class="tb go" type="button" id="bNew"></button>
+    <button class="tb aqua" type="button" id="bAll"></button>
+  </div>
+  <div><div class="cards" id="cards" style="height:100%"></div><div class="pans" id="pans"></div></div>
+</main>
+<script src="../shared/questions.js?v=2"></script>
+<script src="../shared/worked.js?v=1"></script>
+<script src="../shared/tool.js?v=2"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM, NAMES = ['Amara', 'Ben', 'Chloe', 'Dev', 'Ella', 'Finn', 'Grace', 'Hari', 'Isla', 'Jack', 'Kofi', 'Leah', 'Nina', 'Omar', 'Priya', 'Sam', 'Zara'];
+  const st = Object.assign({ t: 'y6' }, MCM.store.get('mistake', {})); st.code = MCM.code.random();
+  const h0 = MCM.hash.get(); if (h0.t) st.t = h0.t; if (h0.c && MCM.code.clean(h0.c).length === 5) st.code = MCM.code.clean(h0.c);
+  const GROUPS = [['y5', 'A mixture up to Year 5', 5], ['y6', 'A mixture up to Year 6', 6], ['y7', 'A mixture up to Year 7', 7], ['y8', 'A mixture up to Year 8', 8]];
+  if (!WK.byId(st.t) && !GROUPS.some(g => g[0] === st.t)) st.t = 'y6';
+  let cards = [];
+  function build() {
+    const r = QB.rng(QB.seedFromText(st.code + '|m|' + st.t)), g = GROUPS.find(x => x[0] === st.t), pool = g ? r.shuffle(WK.topics.filter(t => t.yr <= g[2]).map(t => t.id)) : [st.t], names = r.shuffle(NAMES), seen = new Set();
+    cards = Array.from({ length: 4 }, (_, i) => { let q, tries = 0; do q = WK.make(pool[i % pool.length], r); while (seen.has(q.q) && ++tries < 20); seen.add(q.q); return { q, m: r.pick(q.mistakes), who: names[i], open: false, miss: -1 }; });
+  }
+  function draw() {
+    $('#topic').value = st.t; $('#code').value = st.code;
+    $('#cards').innerHTML = cards.map((c, i) => {
+      const lines = c.m.steps.map((s, j) => c.open ? `<span class="wl${j === c.m.bad ? ' bad' : ''}">${s.l}</span>` : `<button type="button" class="wl${c.miss === j ? ' no' : ''}" data-j="${j}"${j === 0 ? ' disabled style="opacity:1"' : ''}>${s.l}</button>`).join('');
+      return `<article class="paper mc${c.open ? ' open' : ''}" data-i="${i}"><header><b class="num">${i + 1}</b><span class="who">${esc(c.who)}\u2019s working${c.q.ins ? ': ' + esc(c.q.ins.toLowerCase()) : ''}</span></header>
+        <div class="body"><div class="col"><h3>${esc(c.who)} wrote</h3>${lines}</div>${c.open ? `<div class="col right"><h3>It should be</h3>${c.q.steps.map((s, j) => `<span class="wl good">${s.l}</span>`).join('')}</div>` : ''}</div>
+        <footer><span class="say">${c.open ? `<b>${esc(c.m.name)}.</b> ${c.m.fix}` : 'Which line first goes wrong? <span class="no-print">Tap it.</span><span class="print-only" style="display:none">Circle it, then write what it should say.</span>'}</span>${c.open ? '' : `<button type="button" class="tb no-print" data-a="open">${icon('eye')}<span class="t">Reveal</span></button>`}</footer></article>`;
+    }).join('');
+    $('#bAll').innerHTML = cards.every(c => c.open) ? icon('eyeoff') + '<span class="t">Hide all</span>' : icon('eye') + '<span class="t">Reveal all</span>';
+    $('#pans').innerHTML = `<h2>Spot the mistake: answers <small style="font-family:var(--body);font-size:9pt">(code ${st.code})</small></h2>${cards.map((c, i) => `<p><b>${i + 1}. ${esc(c.m.name)}</b> (line ${c.m.bad + 1}). ${c.m.fix} Correct answer: <span class="q">${c.q.steps[c.q.steps.length - 1].l}</span></p>`).join('')}`;
+    MCM.store.set('mistake', { t: st.t }); MCM.hash.set({ t: st.t, c: st.code });
+  }
+  $('#cards').addEventListener('click', e => {
+    const card = e.target.closest('.mc'); if (!card) return; const c = cards[+card.dataset.i], l = e.target.closest('button.wl'), a = e.target.closest('[data-a]');
+    if (a) { c.open = true; return draw(); }
+    if (l) { const j = +l.dataset.j; if (j === c.m.bad) { c.open = true; draw(); toast('Yes, that is the line.'); } else { c.miss = j; draw(); toast(j < c.m.bad ? 'That line is fine. Look further down.' : 'It went wrong before that line.'); setTimeout(() => { c.miss = -1; }, 500); } }
+  });
+  $('#topic').innerHTML = `<optgroup label="Mixed">${GROUPS.map(g => `<option value="${g[0]}">${g[1]}</option>`).join('')}</optgroup><optgroup label="One topic">${WK.topics.map(t => `<option value="${t.id}">${esc(t.name)} (Year ${t.yr})</option>`).join('')}</optgroup>`;
+  $('#topic').addEventListener('change', e => { st.t = e.target.value; build(); draw(); });
+  $('#bNew').innerHTML = icon('refresh') + '<span class="t">New set</span>'; $('#bNew').addEventListener('click', () => { st.code = MCM.code.random(); build(); draw(); });
+  $('#bAll').addEventListener('click', () => { const on = !cards.every(c => c.open); cards.forEach(c => c.open = on); draw(); });
+  $('#code').addEventListener('change', e => { const c = MCM.code.clean(e.target.value); if (c.length === 5) { st.code = c; build(); draw(); } else { e.target.value = st.code; toast('A code is five letters.'); } });
+  MCM.bar({
+    title: 'Spot the Mistake', print: true, link: () => MCM.hash.make({ t: st.t, c: st.code }), linkWhat: 'this exact set',
+    help: `<p>Four pieces of working, each with one common mistake planted in it. Finding and explaining an error makes pupils think about why a method works, not only how to do it.</p>
+      <h3>Running it</h3><ul><li>Give everyone a minute to study one piece of working. Ask: <b>which line first goes wrong, what did the pupil do, and what should the line say?</b></li><li><b>Tap the line</b> the class chooses. If they are right, the mistake is named and the correct working appears beside it. If not, you are told whether to look higher or lower.</li><li><b>Reveal</b> shows the answer without guessing.</li><li>Choose a mixture for a year group, or one topic to target a mistake you have seen in books.</li></ul>
+      <h3>The mistakes</h3><p>They are the well-known ones: adding numerators and denominators, working left to right, multiplying only the first term in a bracket, forgetting to halve, and so on. The names are invented.</p>
+      <p><b>Print</b> gives the four on one page with space to write the correction, and the answers on a second page. The code brings the same set back.</p>`
+  });
+  window.__test = { get cards() { return cards; } };
+  build(); draw();
+}
+</script>
+</body>
+</html>

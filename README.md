@@ -13,6 +13,7 @@ GitHub Pages serves the files in this repository exactly as they are.
 | `pirate/` | The Pirate Game: live game (`index.html`), paper-game caller (`caller.html`) and the A4 class sheet (PDF) |
 | `counters/`, `algebra-tiles/`, `fraction-wall/`, `ratio-table/`, `bar-model/`, `place-value-chart/` | Manipulatives: double-sided counters, algebra tiles, a fraction wall, a ratio table with a double number line, a bar model builder and a Gattegno place value chart |
 | `do-now/`, `three-levels/`, `practice-sheet/`, `practice/`, `codebreaker/` | Question makers: the Do Now board, Bronze/Silver/Gold, the one-page practice sheet, self-marking practice for pupils' own devices, and the codebreaker maker |
+| `example-pairs/`, `spot-the-mistake/` | Worked example pairs ("I do, you do") and worked solutions with a planted misconception, both built on `shared/worked.js` |
 | `target-number/`, `digit-dice/`, `factor-chain/`, `four-in-a-row/`, `guess-my-rule/`, `higher-or-lower/`, `bank-it/` | Whole-class and pairs games that need no server |
 | `shared/` | Code the tools share: the question bank (`questions.js`), the top bar, pieces engine and skill picker (`tool.js`) and their look (`tool.css`) |
 | `docs/research.md` | The research the game design is based on |
@@ -51,6 +52,7 @@ Tests for these:
 
 ```
 node --test tests/questions.test.mjs    # the question bank: every skill, with answers re-worked by a second method
+node --test tests/worked.test.mjs       # the worked solutions and their planted mistakes
 python3 tests/serve.py 8765 &           # then, with Playwright installed:
 python3 tests/tools.py                  # every tool in a real browser, at board, laptop and phone sizes
 ```

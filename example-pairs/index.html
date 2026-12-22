@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example and your turn | Mr Campbell Maths</title>
+<meta name="description" content="Free worked example pairs for maths lessons: a solution revealed one line at a time beside a matching question for pupils to try, with reasons, fading and a printable sheet. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=2">
+<style>
+  .stage.ep { grid-template-rows: auto minmax(0, 1fr); }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .top .sel { flex: 0 1 15rem; font-family: var(--display); font-size: 1.05rem; }
+  .top .code { font-family: var(--display); font-size: 1.15rem; letter-spacing: .12em; width: 6.2rem; text-align: center; text-transform: uppercase; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; min-height: 0; }
+  .pane { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+  .pane > header { display: flex; align-items: baseline; gap: .6rem; padding: .45rem .8rem; border-bottom: .14rem solid var(--line); }
+  .pane.ex > header { background: var(--yellow); } .pane.yt > header { background: var(--aqua); }
+  .pane > header b { font-family: var(--display); font-weight: 400; font-size: 1.35rem; } .pane > header span { font-size: .85rem; font-weight: 700; }
+  .work2 { padding: .7rem .9rem; overflow: auto; display: grid; align-content: start; gap: .5rem; }
+  .ins { font-weight: 700; color: #4a5285; font-size: 1rem; }
+  .ln { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); gap: .3rem 1rem; align-items: center; padding: .2rem 0; border-bottom: .1rem dashed #0a0e2722; }
+  .ln .l { font-family: var(--display); font-size: clamp(1.25rem, 3.6vh, 2.2rem); line-height: 1.3; }
+  .ln .why { font-size: clamp(.85rem, 2vh, 1.05rem); font-weight: 600; color: #2b3270; line-height: 1.3; }
+  .ln.new { animation: pop .3s; }
+  .ln.final .l { color: #0b6b3a; }
+  .ln.blank .l { color: transparent; border-bottom: .14rem solid #0a0e2766; min-height: 1.4em; }
+  .no-why .why { visibility: hidden; }
+  .l i, .q i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08em; }
+  .pane footer { display: flex; gap: .5rem; flex-wrap: wrap; padding: .5rem .8rem; background: #fff; border-top: .12rem solid #0a0e2722; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .pair { grid-template-columns: 1fr; } .top .t { display: none; } .ln { grid-template-columns: 1fr; } }
+  .psheet { display: none; }
+  @media print {
+    .pair, .top { display: none !important; } .psheet { display: block; color: #000; }
+    .psheet h2 { font-family: var(--display); font-weight: 400; font-size: 16pt; margin-bottom: 3mm; }
+    .psheet .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+    .psheet .bx { border: .4mm solid #000; border-radius: 2mm; padding: 3mm; break-inside: avoid; }
+    .psheet .bx h3 { font-family: var(--display); font-weight: 400; font-size: 12pt; margin-bottom: 2mm; }
+    .psheet .ln { grid-template-columns: 1fr 1fr; border-bottom: .2mm dashed #aaa; } .psheet .ln .l { font-size: 13pt; } .psheet .ln .why { font-size: 8.5pt; color: #222; }
+    .psheet .sp { height: 46mm; } .psheet .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 5mm; }
+    .psheet .ans { break-before: page; } .psheet .ans p { font-size: 12pt; margin: 2mm 0; }
+  }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage ep">
+  <div class="paper top no-print">
+    <select class="sel" id="topic" aria-label="Topic"></select>
+    <span class="lab">Your turn</span><div class="seg" id="fade"><button type="button" data-f="q">Question only</button><button type="button" data-f="first">First line given</button><button type="button" data-f="lines">Lines to fill</button></div>
+    <label class="chk"><input type="checkbox" id="why"> Reasons</label>
+    <input class="inp code" id="code" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Code for this pair">
+    <button class="tb go" type="button" id="bNew"></button>
+  </div>
+  <div class="pair">
+    <section class="paper pane ex"><header><b>Example</b><span>Watch first. Pens down.</span></header><div class="work2" id="ex"></div><footer class="no-print"><button class="btn btn-go" type="button" id="bStep">Next line</button><button class="tb" type="button" id="bAllEx"></button></footer></section>
+    <section class="paper pane yt"><header><b>Your turn</b><span id="ytn"></span></header><div class="work2" id="yt"></div><footer class="no-print"><button class="tb aqua" type="button" id="bAns"></button><button class="tb" type="button" id="bWork"></button><button class="tb" type="button" id="bMore"></button></footer></section>
+  </div>
+  <div class="psheet" id="psheet"></div>
+</main>
+<script src="../shared/questions.js?v=2"></script>
+<script src="../shared/worked.js?v=1"></script>
+<script src="../shared/tool.js?v=2"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM;
+  const st = Object.assign({ t: 'fof', fade: 'q', why: true }, MCM.store.get('pairs', {})); if (!WK.byId(st.t)) st.t = 'fof'; st.code = MCM.code.random();
+  const h0 = MCM.hash.get(); if (h0.t && WK.byId(h0.t)) st.t = h0.t; if (h0.c && MCM.code.clean(h0.c).length === 5) st.code = MCM.code.clean(h0.c);
+  let ex, turns, shown, ytAns, ytWork, ti;
+  function build() { const r = QB.rng(QB.seedFromText(st.code + '|' + st.t)); ex = WK.make(st.t, r); turns = []; let prev = ex; for (let i = 0; i < 5; i++) { let q, tries = 0; do q = WK.twin(st.t, prev, r); while (turns.concat([ex]).some(x => x.q === q.q) && ++tries < 20); turns.push(q); } shown = 1; ti = 0; ytAns = ytWork = false; }
+  const line = (s, i, n, cls) => `<div class="ln${i === n - 1 ? ' final' : ''}${cls || ''}"><span class="l">${s.l}</span><span class="why">${s.why || ''}</span></div>`;
+  function draw() {
+    const t = turns[ti], n = ex.steps.length;
+    $('#topic').value = st.t; $('#code').value = st.code; $('#why').checked = st.why; $$('#fade button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === st.fade));
+    document.body.classList.toggle('no-why', !st.why);
+    $('#ex').innerHTML = (ex.ins ? `<div class="ins">${ex.ins}</div>` : '') + ex.steps.slice(0, shown).map((s, i) => line(s, i, n, i === shown - 1 && i > 0 ? ' new' : '')).join('');
+    $('#bStep').disabled = shown >= n; $('#bStep').textContent = shown >= n ? 'Example finished' : 'Next line';
+    $('#bAllEx').innerHTML = icon('eye') + '<span class="t">Show it all</span>';
+    $('#ytn').textContent = ti ? `Another one (${ti + 1} of ${turns.length})` : 'Same steps, different numbers.';
+    const tn = t.steps.length; let body = (t.ins ? `<div class="ins">${t.ins}</div>` : '');
+    if (ytWork) body += t.steps.map((s, i) => line(s, i, tn)).join('');
+    else { body += line(t.steps[0], 0, 99); if (st.fade === 'first') body += line(t.steps[1], 1, 99); if (st.fade !== 'q') body += t.steps.slice(st.fade === 'first' ? 2 : 1).map((s, i, arr) => ytAns && i === arr.length - 1 ? line(s, tn - 1, tn) : '<div class="ln blank"><span class="l">.</span><span class="why"></span></div>').join(''); else if (ytAns) body += line(t.steps[tn - 1], tn - 1, tn); }
+    $('#yt').innerHTML = body;
+    $('#bAns').innerHTML = icon(ytAns ? 'eyeoff' : 'eye') + `<span class="t">${ytAns ? 'Hide answer' : 'Answer'}</span>`; $('#bWork').innerHTML = icon('tidy') + `<span class="t">${ytWork ? 'Hide working' : 'Working'}</span>`; $('#bMore').innerHTML = icon('plus') + '<span class="t">Another</span>';
+    MCM.store.set('pairs', { t: st.t, fade: st.fade, why: st.why }); MCM.hash.set({ t: st.t, c: st.code }); sheet();
+  }
+  function sheet() {
+    const full = q => (q.ins ? `<div class="ins">${q.ins}</div>` : '') + q.steps.map((s, i) => line(s, i, q.steps.length)).join('');
+    $('#psheet').innerHTML = `<h2>${esc(ex.name)}</h2><div class="two"><div class="bx"><h3>Example</h3>${full(ex)}</div><div class="bx"><h3>Your turn</h3>${turns[0].ins ? `<div class="ins">${turns[0].ins}</div>` : ''}${line(turns[0].steps[0], 0, 99)}<div class="sp"></div></div></div>
+      <div class="grid4">${turns.slice(1).map((q, i) => `<div class="bx"><h3>${i + 2}</h3>${q.ins ? `<div class="ins">${q.ins}</div>` : ''}${line(q.steps[0], 0, 99)}<div class="sp"></div></div>`).join('')}</div>
+      <div class="ans"><h2>${esc(ex.name)}: answers <small style="font-family:var(--body);font-size:9pt">(code ${st.code})</small></h2>${turns.map((q, i) => `<p><b>${i === 0 ? 'Your turn' : i + 1}.</b> <span class="q">${q.steps[q.steps.length - 1].l}</span></p>`).join('')}</div>`;
+  }
+  $('#topic').innerHTML = WK.topics.map(t => `<option value="${t.id}">${esc(t.name)} (Year ${t.yr})</option>`).join('');
+  $('#topic').addEventListener('change', e => { st.t = e.target.value; build(); draw(); });
+  $('#fade').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.fade = b.dataset.f; draw(); } });
+  $('#why').addEventListener('change', e => { st.why = e.target.checked; draw(); });
+  $('#bStep').addEventListener('click', () => { if (shown < ex.steps.length) { shown++; draw(); } });
+  $('#bAllEx').addEventListener('click', () => { shown = ex.steps.length; draw(); });
+  $('#bAns').addEventListener('click', () => { ytAns = !ytAns; draw(); });
+  $('#bWork').addEventListener('click', () => { ytWork = !ytWork; draw(); });
+  $('#bMore').addEventListener('click', () => { ti = (ti + 1) % turns.length; ytAns = ytWork = false; draw(); });
+  $('#bNew').innerHTML = icon('refresh') + '<span class="t">New pair</span>'; $('#bNew').addEventListener('click', () => { st.code = MCM.code.random(); build(); draw(); });
+  $('#code').addEventListener('change', e => { const c = MCM.code.clean(e.target.value); if (c.length === 5) { st.code = c; build(); draw(); } else { e.target.value = st.code; toast('A code is five letters.'); } });
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select, button') || document.querySelector('.sheet-bg')) return; if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); $('#bStep').click(); } });
+  MCM.bar({
+    title: 'Example and your turn', print: true, link: () => MCM.hash.make({ t: st.t, c: st.code }), linkWhat: 'this exact pair',
+    help: `<p>A worked example on the left and a matching question on the right, with the same steps but different numbers. Often called "I do, you do".</p>
+      <h3>A routine that works</h3><ul><li><b>Example</b>: pupils watch with pens down. Press <b>Next line</b> (or the space bar) to reveal one line at a time. Some teachers do this in silence first, then go back and ask why each line follows.</li><li><b>Your turn</b>: everyone tries the matching question on a whiteboard. <b>Answer</b> shows the final line; <b>Working</b> shows every line.</li><li><b>Another</b> gives up to five matching questions if the class needs more.</li></ul>
+      <h3>Taking the support away</h3><ul><li><b>Reasons</b> shows or hides the explanation beside each line.</li><li><b>First line given</b> starts the working for pupils. <b>Lines to fill</b> shows how many lines the working should have. <b>Question only</b> leaves it all to them.</li></ul>
+      <p><b>Print</b> gives the worked example, the matching question and four more with space to work, and the answers on a second page. The code brings the same pair back.</p>`
+  });
+  build(); draw();
+}
+</script>
+</body>
+</html>
