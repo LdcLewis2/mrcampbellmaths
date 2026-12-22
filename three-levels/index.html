@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bronze, Silver, Gold | Mr Campbell Maths</title>
+<meta name="description" content="Three levels of practice questions side by side on any maths topic, with answers one tap away and a one-page print. Free, no login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=1">
+<style>
+  .stage.tl { grid-template-rows: auto minmax(0, 1fr); }
+  .top { display: flex; align-items: center; gap: .5rem .7rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .top .sel { flex: 1 1 14rem; font-family: var(--display); font-size: 1.1rem; }
+  .top .code { font-family: var(--display); font-size: 1.2rem; letter-spacing: .12em; width: 6.2rem; text-align: center; text-transform: uppercase; }
+  .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; min-height: 0; }
+  .col { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; overflow: hidden; }
+  .col header { display: flex; align-items: center; gap: .5rem; padding: .45rem .6rem; border-bottom: .14rem solid var(--line); background: var(--m); min-width: 0; }
+  .col header b { font-family: var(--display); font-weight: 400; font-size: 1.35rem; }
+  .col header span { font-size: .8rem; font-weight: 600; flex: 1; min-width: 0; line-height: 1.2; }
+  .col header button { width: 2.3rem; height: 2.3rem; display: grid; place-items: center; border: .1rem solid var(--line); border-radius: .6rem; background: #fff; color: var(--line); padding: 0; flex: none; }
+  .col header button svg { width: 1.15rem; height: 1.15rem; }
+  .rows { display: grid; grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+  .r { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .5rem; padding: .2rem .6rem; border-bottom: .1rem solid #0a0e2722; min-height: 0; cursor: pointer; text-align: left; background: none; border-left: 0; border-right: 0; border-top: 0; color: var(--line); width: 100%; overflow: hidden; }
+  .r:last-child { border-bottom: 0; }
+  .r > b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: #4a5285; min-width: 1.4rem; }
+  .r .cell { min-height: 0; max-height: 100%; overflow: hidden; align-self: stretch; display: grid; align-content: center; font-family: var(--display); line-height: 1.2; }
+  .r .cell.wordy { font-family: var(--body); font-weight: 600; line-height: 1.3; }
+  .r .ins { font-family: var(--body); font-size: .5em; font-weight: 600; color: #4a5285; display: block; }
+  .r .ans { color: #0b6b3a; display: block; font-size: .8em; margin-top: .1em; }
+  .r .ans::before { content: "\2192\00a0"; opacity: .5; }
+  .r.open { background: #eafaf1; }
+  .extra { padding: .4rem .7rem; font-size: .9rem; font-weight: 600; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .cols { grid-template-columns: 1fr; } .rows { grid-auto-rows: auto; } .r .cell { font-size: 1.4rem !important; padding: .5rem 0; } .top .t { display: none; } }
+  .pans { display: none; }
+  @media print {
+    .cols { grid-template-columns: repeat(3, 1fr); gap: 3mm; }
+    .col { break-inside: avoid; border-width: .3mm; border-radius: 2mm; }
+    .col header { background: #eee !important; } .col header button { display: none; }
+    .rows { grid-auto-rows: auto; } .r { padding: 3mm 2mm 12mm; } .r .cell { font-size: 12pt !important; max-height: none; overflow: visible; } .r .ans { display: none; } .r.open { background: none; }
+    .ptitle { font-family: var(--display); font-size: 16pt; margin: 0 0 3mm; display: block; }
+    .pans { display: block; break-before: page; }
+    .pans h2 { font-family: var(--display); font-weight: 400; font-size: 14pt; margin-bottom: 3mm; }
+    .pans .pcols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; font-size: 11pt; }
+    .pans .pcols div div { padding: 1mm 0; border-bottom: .2mm solid #ccc; }
+  }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage tl">
+  <div class="paper top no-print">
+    <select class="sel" id="topic" aria-label="Topic"></select>
+    <div class="seg" id="sN" aria-label="Questions in each column"></div>
+    <input class="inp code" id="code" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Code for these questions">
+    <button class="tb" type="button" id="bNew"></button>
+    <button class="tb aqua" type="button" id="bAll"></button>
+  </div>
+  <div>
+    <h2 class="ptitle print-only" id="pt"></h2>
+    <div class="cols" id="cols" style="height:100%"></div>
+    <div class="pans" id="pans"></div>
+  </div>
+</main>
+<script src="../shared/questions.js?v=1"></script>
+<script src="../shared/tool.js?v=1"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM, MED = ['#e3a66a', '#cfd3dc', '#ffd75e'];
+  const st = Object.assign({ t: 'fof', n: 5 }, MCM.store.get('levels', {})); st.code = MCM.code.random(); st.v = [0, 0, 0];
+  const h0 = MCM.hash.get(); if (h0.t && QB.byId(h0.t)) st.t = h0.t; if (h0.n) st.n = MCM.clamp(+h0.n || 5, 3, 8); if (h0.c && MCM.code.clean(h0.c).length === 5) st.code = MCM.code.clean(h0.c); if (h0.v) st.v = h0.v.split('.').map(Number).concat([0, 0, 0]).slice(0, 3);
+  if (!QB.byId(st.t)) st.t = 'fof';
+  const open = new Set();
+  const link = () => ({ t: st.t, n: st.n, c: st.code, v: st.v.some(Boolean) ? st.v.join('.') : '' });
+  const qs = L => QB.set(st.t, L, st.n, QB.rng(QB.seedFromText(`${st.code}|${st.t}|${L}|${st.v[L - 1]}`)));
+  $('#topic').innerHTML = QB.strands.map(s => `<optgroup label="${esc(s)}">${QB.topics.filter(t => t.strand === s).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</optgroup>`).join('');
+  $('#sN').innerHTML = [4, 5, 6, 8].map(v => `<button type="button" data-v="${v}">${v}</button>`).join('');
+  function draw() {
+    const t = QB.byId(st.t), all = [1, 2, 3].map(qs);
+    $('#topic').value = st.t; $('#code').value = st.code; $('#pt').textContent = t.name; $$('#sN button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === st.n));
+    $('#cols').innerHTML = all.map((list, c) => `<section class="paper col" style="--m:${MED[c]}"><header><b>${QB.LEVEL_NAMES[c]}</b><span>${t.levels[c]}</span><button type="button" data-new="${c}" class="no-print" aria-label="New ${QB.LEVEL_NAMES[c]} questions" title="New ${QB.LEVEL_NAMES[c]} questions">${icon('refresh')}</button></header><div class="rows">`
+      + list.map((q, i) => { const id = c + '.' + i, wordy = (QB.strip(q.q).match(/[A-Za-z]{3,}/g) || []).length >= 2; return `<button type="button" class="r${open.has(id) ? ' open' : ''}" data-id="${id}" aria-expanded="${open.has(id)}"><b>${i + 1}</b><span class="cell q${wordy ? ' wordy' : ''}"><span>${q.ins && i === 0 ? `<span class="ins">${q.ins}</span>` : ''}${q.q}${open.has(id) ? `<span class="ans">${q.a}</span>` : ''}</span></span></button>`; }).join('')
+      + `</div></section>`).join('');
+    $('#pans').innerHTML = `<h2>${esc(t.name)}: answers <small style="font-family:var(--body);font-size:9pt">(code ${st.code})</small></h2><div class="pcols">${all.map((list, c) => `<div><b>${QB.LEVEL_NAMES[c]}</b>${list.map((q, i) => `<div class="q">${i + 1}. ${q.a}</div>`).join('')}</div>`).join('')}</div>`;
+    $('#bAll').innerHTML = open.size >= st.n * 3 ? icon('eyeoff') + '<span class="t">Hide answers</span>' : icon('eye') + '<span class="t">All answers</span>';
+    fit(); MCM.store.set('levels', { t: st.t, n: st.n }); MCM.hash.set(link());
+  }
+  function fit() { if (matchMedia('(max-width: 46rem)').matches) return; $$('.r .cell').forEach(c => MCM.fitText(c, Math.min(c.clientHeight * .5, c.classList.contains('wordy') ? 34 : 60), 12)); }
+  if (window.ResizeObserver) new ResizeObserver(() => fit()).observe($('#cols')); document.fonts && document.fonts.ready.then(fit);
+  $('#cols').addEventListener('click', e => {
+    const n = e.target.closest('[data-new]'), r = e.target.closest('.r');
+    if (n) { const c = +n.dataset.new; st.v[c]++; [...open].forEach(id => { if (id.startsWith(c + '.')) open.delete(id); }); return draw(); }
+    if (r) { const id = r.dataset.id; if (open.has(id)) open.delete(id); else open.add(id); draw(); }
+  });
+  $('#topic').addEventListener('change', e => { st.t = e.target.value; st.v = [0, 0, 0]; open.clear(); draw(); });
+  $('#sN').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.n = +b.dataset.v; open.clear(); draw(); } });
+  $('#bNew').innerHTML = icon('refresh') + '<span class="t">New questions</span>'; $('#bNew').addEventListener('click', () => { st.code = MCM.code.random(); st.v = [0, 0, 0]; open.clear(); draw(); });
+  $('#bAll').addEventListener('click', () => { if (open.size >= st.n * 3) open.clear(); else for (let c = 0; c < 3; c++) for (let i = 0; i < st.n; i++) open.add(c + '.' + i); draw(); });
+  $('#code').addEventListener('change', e => { const c = MCM.code.clean(e.target.value); if (c.length === 5) { st.code = c; st.v = [0, 0, 0]; open.clear(); draw(); } else { e.target.value = st.code; toast('A code is five letters.'); } });
+  MCM.bar({
+    title: 'Bronze, Silver, Gold', print: true, link: () => MCM.hash.make(link()), linkWhat: 'these exact questions',
+    help: `<p>One topic at three levels, side by side, so pupils can start where they are confident and move across when they are ready.</p>
+      <ul><li>Choose the <b>topic</b> and how many questions go in each column.</li><li><b>Tap a question</b> to show or hide its answer. <b>All answers</b> shows the lot.</li><li>The round arrow at the top of a column gives new questions for that level only.</li><li><b>Print</b> gives the questions on one page with space to write, and the answers on a second page.</li><li>A good extra for anyone who finishes Gold: write a harder question of your own, then solve it.</li></ul>
+      <p>The five-letter code stands for these questions. Type it again later, or use the link button, to get the same ones back. Nothing is saved or sent anywhere.</p>`
+  });
+  draw();
+}
+</script>
+</body>
+</html>

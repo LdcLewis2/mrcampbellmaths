@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice sheet maker | Mr Campbell Maths</title>
+<meta name="description" content="Make a one-page maths practice sheet in seconds: choose skills by year group, squared working space, answers on page 2, swap any question. Free, no login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=1">
+<style>
+  .maker { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); align-items: start; }
+  .ctl { padding: .9rem; display: grid; gap: .85rem; position: sticky; top: .7rem; }
+  .ctl h2 { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
+  .ctl .f { display: grid; gap: .3rem; }
+  .ctl .inp, .ctl .sel { width: 100%; }
+  .skl { display: grid; gap: .3rem; }
+  .skl .it { display: flex; align-items: center; gap: .5rem; background: #fff; border: .1rem solid #0a0e2733; border-radius: .6rem; padding: .3rem .3rem .3rem .6rem; font-size: .88rem; line-height: 1.25; }
+  .skl .it span:nth-child(2) { flex: 1; }
+  .skl .it button { border: 0; background: none; color: #c62828; width: 2.2rem; height: 2.2rem; display: grid; place-items: center; flex: none; padding: 0; }
+  .skl .it button svg { width: 1.1rem; height: 1.1rem; }
+  .ctl .seg { justify-self: start; }
+  .ctl .seg button { min-height: 2.3rem; padding: .2em .65em; font-size: .95rem; }
+  .ctl .code { font-family: var(--display); font-size: 1.15rem; letter-spacing: .12em; width: 6.2rem; text-align: center; text-transform: uppercase; }
+  .pv { display: grid; gap: 1rem; justify-items: center; min-width: 0; }
+  .pv-note { color: var(--muted); font-size: .9rem; text-align: center; }
+  .frame { position: relative; box-shadow: 0 .5rem 1.4rem #0008; background: #fff; }
+  /* the A4 page itself: real sizes in millimetres, shrunk on screen to fit */
+  .a4 { width: 210mm; height: 297mm; padding: 11mm 12mm 9mm; background: #fff; color: #000; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 3mm; font-family: var(--body); transform-origin: top left; position: absolute; left: 0; top: 0; overflow: hidden; }
+  .a4 .hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 6mm; border-bottom: .5mm solid #000; padding-bottom: 2mm; }
+  .a4 .hd h2 { font-family: var(--display); font-weight: 400; font-size: 17pt; line-height: 1.1; outline: none; min-width: 20mm; }
+  .a4 .hd .nd { font-size: 10pt; white-space: nowrap; }
+  .a4 .hd .nd i { display: inline-block; border-bottom: .3mm solid #000; width: 42mm; margin: 0 3mm 0 1mm; font-style: normal; }
+  .a4 .hd .nd i.s { width: 24mm; margin-right: 0; }
+  .a4 .qs { display: grid; gap: 2.5mm; min-height: 0; }
+  .a4 .qb { border: .35mm solid #000; border-radius: 1.5mm; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; min-width: 0; overflow: hidden; position: relative; cursor: pointer; }
+  .a4 .qb .top { display: flex; gap: 2mm; align-items: baseline; padding: 1.4mm 2mm 1.2mm; font-size: var(--qf, 12pt); line-height: 1.3; }
+  .a4 .qb .top b { font-family: var(--display); font-weight: 400; flex: none; }
+  .a4 .qb .top .ins { color: #333; font-size: .78em; font-weight: 400; }
+  .a4 .qb .top .q { font-weight: 600; }
+  .a4 .qb svg.sq { width: 100%; height: 100%; display: block; border-top: .2mm solid #999; }
+  .a4 .qb.tight { grid-template-rows: auto; border: 0; border-bottom: .2mm solid #bbb; border-radius: 0; }
+  .a4 .qs.tight { align-content: start; grid-auto-rows: min-content; gap: 1mm 6mm; }
+  .a4 .ins-all { font-size: 11.5pt; font-weight: 600; }
+  .a4 .ft { display: flex; justify-content: space-between; font-size: 7.5pt; color: #444; }
+  .a4 .q i { font-family: Georgia, 'Times New Roman', serif; font-size: 1.08em; }
+  .a4 .qb:hover::after { content: "Tap to swap"; position: absolute; right: 1.5mm; top: 1.2mm; font-size: 7pt; background: #ffc93c; border-radius: 1mm; padding: .4mm 1.4mm; font-weight: 700; }
+  .a4.ansp .al { display: grid; gap: 1.5mm 8mm; align-content: start; font-size: 12pt; }
+  .a4.ansp .al div { display: flex; gap: 2.5mm; align-items: baseline; border-bottom: .2mm solid #ccc; padding: 1mm 0; min-width: 0; }
+  .a4.ansp .al b { font-family: var(--display); font-weight: 400; min-width: 7mm; }
+  @media (max-width: 54rem) { .maker { grid-template-columns: 1fr; } .ctl { position: static; } }
+  @media print {
+    @page { size: A4; margin: 0; }
+    .ctl, .pv-note { display: none !important; }
+    .stage, .pv { display: block; padding: 0; }
+    .frame { box-shadow: none; width: auto !important; height: auto !important; }
+    .a4 { transform: none !important; position: relative; break-after: page; }
+    .a4:last-child { break-after: auto; }
+    .a4 .qb:hover::after { display: none; }
+  }
+</style>
+</head>
+<body class="tool">
+<header id="bar"></header>
+<main class="stage maker">
+  <section class="paper ctl no-print" aria-label="Sheet settings">
+    <div class="f"><label class="lab" for="title">Title</label><input class="inp" id="title" maxlength="60"></div>
+    <div class="f"><span class="lab">Skills on this sheet</span><div class="skl" id="skl"></div><button class="tb" type="button" id="bAdd"></button></div>
+    <div class="f"><span class="lab">Questions</span><div class="seg" id="sN"></div></div>
+    <div class="f"><span class="lab">Columns</span><div class="seg" id="sC"></div></div>
+    <div class="f"><label class="lab" for="space">Working space</label><select class="sel" id="space"><option value="sq">Squared paper</option><option value="lines">Lines</option><option value="blank">Blank boxes</option><option value="tight">None (a simple list)</option></select></div>
+    <div class="f"><label class="chk"><input type="checkbox" id="mix"> Mix the skills together</label><label class="chk"><input type="checkbox" id="nd"> Name and date line</label><label class="chk"><input type="checkbox" id="ans"> Answers on page 2</label></div>
+    <div class="row"><button class="tb go" type="button" id="bPrint"></button><button class="tb" type="button" id="bNew"></button></div>
+    <div class="row"><span class="lab">Code</span><input class="inp code" id="code" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Code for these questions"></div>
+  </section>
+  <section class="pv" id="pv" aria-label="Preview"></section>
+</main>
+<script src="../shared/questions.js?v=1"></script>
+<script src="../shared/tool.js?v=1"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM;
+  const st = Object.assign({ title: 'Maths practice', skills: ['mult.1'], n: 10, cols: 2, space: 'sq', mix: true, nd: true, ans: true }, MCM.store.get('sheet', {}));
+  st.code = MCM.code.random(); st.swap = {};
+  const h0 = MCM.hash.get();
+  if (h0.k) { const ks = h0.k.split(',').filter(id => QB.skill(id)); if (ks.length) st.skills = ks.slice(0, 12); }
+  if (h0.c && MCM.code.clean(h0.c).length === 5) st.code = MCM.code.clean(h0.c);
+  if (h0.n) st.n = MCM.clamp(+h0.n || 10, 4, 30); if (h0.o) st.cols = MCM.clamp(+h0.o || 2, 1, 3);
+  if (h0.w && ['sq', 'lines', 'blank', 'tight'].includes(h0.w)) st.space = h0.w;
+  if (h0.t) st.title = h0.t.slice(0, 60); if (h0.m != null) st.mix = h0.m === '1';
+  if (h0.x) h0.x.split(',').forEach(p => { const [i, v] = p.split('~'); st.swap[+i] = +v || 0; });
+  st.skills = st.skills.filter(id => QB.skill(id)); if (!st.skills.length) st.skills = ['mult.1'];
+  const link = () => ({ k: st.skills.join(','), c: st.code, n: st.n, o: st.cols, w: st.space, m: st.mix ? 1 : 0, t: st.title, x: Object.entries(st.swap).filter(([, v]) => v).map(([i, v]) => i + '~' + v).join(',') });
+  const save = () => { MCM.store.set('sheet', { title: st.title, skills: st.skills, n: st.n, cols: st.cols, space: st.space, mix: st.mix, nd: st.nd, ans: st.ans }); MCM.hash.set(link()); };
+
+  /* which skill each question uses: shared out evenly, then either mixed up or kept in blocks */
+  function plan() {
+    const k = st.skills.length, order = [];
+    if (st.mix) for (let i = 0; i < st.n; i++) order.push(st.skills[i % k]);
+    else { const per = Math.floor(st.n / k), extra = st.n % k; st.skills.forEach((s, j) => { for (let i = 0; i < per + (j < extra ? 1 : 0); i++) order.push(s); }); }
+    return order;
+  }
+  function questions() {
+    const seen = new Set();
+    return plan().map((id, i) => { const k = QB.skill(id); let q, salt = 0; do { q = QB.one(k.t, k.L, QB.rng(QB.seedFromText(`${st.code}|${i}|${id}|${st.swap[i] || 0}|${salt}`))); salt++; } while (seen.has(q.q) && salt < 25); seen.add(q.q); return q; });
+  }
+  const paperSvg = kind => kind === 'sq' ? `<svg class="sq" aria-hidden="true"><defs><pattern id="sqp" width="5mm" height="5mm" patternUnits="userSpaceOnUse"><path d="M 18.9 0 L 0 0 0 18.9" fill="none" stroke="#9db4d6" stroke-width=".6"/></pattern></defs><rect width="100%" height="100%" fill="url(#sqp)"/></svg>`
+    : kind === 'lines' ? `<svg class="sq" aria-hidden="true"><defs><pattern id="lnp" width="10mm" height="8mm" patternUnits="userSpaceOnUse"><path d="M 0 30 L 38 30" fill="none" stroke="#9db4d6" stroke-width=".7"/></pattern></defs><rect width="100%" height="100%" fill="url(#lnp)"/></svg>` : '<div></div>';
+
+  function draw() {
+    const qs = questions(), rows = Math.ceil(st.n / st.cols), tight = st.space === 'tight';
+    const sameIns = qs.every(q => q.ins && q.ins === qs[0].ins) ? qs[0].ins : '';
+    const qf = tight ? 12 : rows > 8 ? 10.5 : rows > 6 ? 11.5 : 12.5;
+    const head = (t, extra) => `<div class="hd"><h2${extra ? '' : ' contenteditable="true" spellcheck="false" id="h2"'}>${esc(t)}${extra || ''}</h2>${st.nd && !extra ? '<div class="nd">Name<i></i>Date<i class="s"></i></div>' : ''}</div>`;
+    const foot = `<div class="ft"><span>mrcampbellmaths.com</span><span>Code ${st.code}</span></div>`;
+    let html = `<div class="frame"><div class="a4" style="--qf:${qf}pt;grid-template-rows:auto ${sameIns ? 'auto ' : ''}minmax(0,1fr) auto">${head(st.title)}${sameIns ? `<div class="ins-all">${sameIns}.</div>` : ''}<div class="qs${tight ? ' tight' : ''}" style="grid-template-columns:repeat(${st.cols},minmax(0,1fr));${tight ? '' : `grid-template-rows:repeat(${rows},minmax(0,1fr))`}">`
+      + qs.map((q, i) => `<div class="qb${tight ? ' tight' : ''}" data-i="${i}" title="Tap to swap this question"><div class="top"><b>${i + 1}</b><span class="q">${q.ins && !sameIns ? `<span class="ins">${q.ins}:</span> ` : ''}${q.q}</span></div>${tight ? '' : paperSvg(st.space)}</div>`).join('')
+      + `</div>${foot}</div></div>`;
+    if (st.ans) { const ac = st.n > 20 ? 3 : 2; html += `<div class="frame"><div class="a4 ansp">${head(st.title, ' \u2013 answers')}<div class="al" style="grid-template-columns:repeat(${ac},minmax(0,1fr))">${qs.map((q, i) => `<div><b>${i + 1}</b><span class="q">${q.a}</span></div>`).join('')}</div>${foot}</div></div>`; }
+    $('#pv').innerHTML = `<p class="pv-note no-print">Tap any question to swap it. Tap the title to change it. ${st.ans ? 'Page 2 is the answers.' : ''}</p>` + html;
+    scale(); controls(); save();
+  }
+  /* shrink the page on screen so it fits the space; printing uses the real size */
+  function scale() {
+    const avail = $('#pv').clientWidth; $$('.frame').forEach(f => { const a = f.firstElementChild, w = a.offsetWidth, h = a.offsetHeight, k = Math.min(1, avail / w); a.style.transform = `scale(${k})`; f.style.width = w * k + 'px'; f.style.height = h * k + 'px'; });
+  }
+  window.addEventListener('resize', scale);
+  function controls() {
+    $('#title').value = st.title; $('#space').value = st.space; $('#mix').checked = st.mix; $('#nd').checked = st.nd; $('#ans').checked = st.ans; $('#code').value = st.code;
+    $('#skl').innerHTML = st.skills.map((id, i) => `<div class="it">${MCM.medal(QB.skill(id).L)}<span>${esc(MCM.skillName(id))}</span>${st.skills.length > 1 ? `<button type="button" data-rm="${i}" aria-label="Remove this skill">${icon('x')}</button>` : ''}</div>`).join('');
+    $$('#sN button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === st.n)); $$('#sC button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === st.cols));
+  }
+  $('#sN').innerHTML = [6, 8, 10, 12, 16, 20].map(v => `<button type="button" data-v="${v}">${v}</button>`).join('');
+  $('#sC').innerHTML = [1, 2, 3].map(v => `<button type="button" data-v="${v}">${v}</button>`).join('');
+  $('#sN').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.n = +b.dataset.v; st.swap = {}; draw(); } });
+  $('#sC').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.cols = +b.dataset.v; draw(); } });
+  $('#title').addEventListener('input', e => { st.title = e.target.value; $$('.a4 .hd h2').forEach((h, i) => { h.textContent = st.title + (i ? ' \u2013 answers' : ''); }); save(); });
+  $('#pv').addEventListener('input', e => { if (e.target.id === 'h2') { st.title = e.target.textContent.slice(0, 60); $('#title').value = st.title; save(); } });
+  $('#pv').addEventListener('keydown', e => { if (e.target.id === 'h2' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+  $('#space').addEventListener('change', e => { st.space = e.target.value; draw(); });
+  for (const [id, key] of [['mix', 'mix'], ['nd', 'nd'], ['ans', 'ans']]) $('#' + id).addEventListener('change', e => { st[key] = e.target.checked; if (key === 'mix') st.swap = {}; draw(); });
+  $('#skl').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { st.skills.splice(+b.dataset.rm, 1); st.swap = {}; draw(); } });
+  $('#bAdd').innerHTML = icon('plus') + '<span>Add a skill</span>';
+  $('#bAdd').addEventListener('click', () => { if (st.skills.length >= 12) return toast('Twelve skills is the most one sheet can hold.'); MCM.pickSkill({ title: 'Add a skill to the sheet', onPick: id => { if (!st.skills.includes(id)) st.skills.push(id); st.swap = {}; draw(); } }); });
+  $('#pv').addEventListener('click', e => { const b = e.target.closest('.qb'); if (!b) return; const i = +b.dataset.i; st.swap[i] = (st.swap[i] || 0) + 1; draw(); });
+  $('#bPrint').innerHTML = icon('print') + '<span>Print</span>'; $('#bPrint').addEventListener('click', () => window.print());
+  $('#bNew').innerHTML = icon('refresh') + '<span>New questions</span>'; $('#bNew').addEventListener('click', () => { st.code = MCM.code.random(); st.swap = {}; draw(); });
+  $('#code').addEventListener('change', e => { const c = MCM.code.clean(e.target.value); if (c.length === 5) { st.code = c; st.swap = {}; draw(); } else { e.target.value = st.code; toast('A code is five letters.'); } });
+
+  MCM.bar({
+    title: 'Practice sheet maker', print: true, link: () => MCM.hash.make(link()), linkWhat: 'this exact sheet',
+    help: `<p>Makes a practice sheet that fills exactly one side of A4, with the answers on a second page.</p>
+      <h3>Making a sheet</h3><ul><li><b>Add a skill</b> opens the list. Pick a year group to see only what has been taught by then. Bronze, silver and gold are three levels of the same topic.</li><li>With several skills, <b>Mix the skills together</b> shuffles them through the sheet, which research suggests helps pupils remember more than doing one skill at a time. Untick it for blocks.</li><li>Choose how many questions and columns, and the kind of <b>working space</b>: squared paper, lines, blank boxes or none.</li><li><b>Tap any question</b> on the preview to swap it for another. Tap the title to rename the sheet.</li></ul>
+      <h3>Printing</h3><p>Press Print. In the print window choose A4, and if there is a scale setting leave it at 100%. If the squares look faint, turn on "background graphics".</p>
+      <h3>The code</h3><p>The code in the corner of the sheet stands for these questions. Type it here later, or use the link button, to get the same sheet and its answers back. Your settings are remembered in this browser only.</p>`
+  });
+  draw();
+}
+</script>
+</body>
+</html>

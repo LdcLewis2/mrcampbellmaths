@@ -1,0 +1,142 @@
+/* Shared look for the classroom tools, manipulatives and question makers.
+   Loaded after gameshow/css/base.css, which supplies the colours, the two fonts and the buttons.
+   The working area is always plain cream "paper" with dark ink, so it reads from the back of a room
+   and prints cleanly in black and white. Controls sit at the bottom, within reach on a big touch panel. */
+
+html { font-size: clamp(15px, .55vw + .55vh + 7px, 22px); background: #0b1030; }
+body.tool { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; background: linear-gradient(#131b47, #0f1535 55%, #0b1030); background-attachment: fixed; }
+body.tool.fit { height: 100vh; height: 100dvh; overflow: hidden; }          /* pages that must never scroll */
+[hidden] { display: none !important; }
+
+/* ---------- top bar ---------- */
+.bar { display: flex; align-items: center; gap: .7rem; padding: .45rem .8rem; background: #0a0e27; border-bottom: .16rem solid var(--line); min-width: 0; }
+.bar .home { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: none; border-radius: .7rem; background: var(--yellow); color: var(--line); border: .14rem solid var(--line); text-decoration: none; }
+.bar .home svg { width: 1.5rem; height: 1.5rem; }
+.bar h1 { font-family: var(--display); font-weight: 400; font-size: clamp(1.15rem, 2.6vw, 1.7rem); color: var(--yellow); line-height: 1.05; margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bar-btns { display: flex; gap: .45rem; flex: none; }
+.ib { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: .14rem solid #ffffff44; border-radius: .7rem; background: #ffffff14; color: var(--paper); flex: none; }
+.ib:hover { background: #ffffff2a; }
+.ib svg { width: 1.35rem; height: 1.35rem; }
+.ib[aria-pressed=true] { background: var(--aqua); color: var(--line); border-color: var(--line); }
+
+/* ---------- paper: the plain working surface ---------- */
+.paper { background: var(--paper); color: var(--line); border: .18rem solid var(--line); border-radius: 1rem; box-shadow: 0 .35rem 0 var(--line); }
+.stage { display: grid; min-height: 0; min-width: 0; padding: .7rem; gap: .6rem; }
+.stage > *, .stage > * > * { min-width: 0; }
+.top .sel { min-width: 0; }
+
+/* ---------- controls ---------- */
+.row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.lab { font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.paper .lab { color: #4a5285; }
+.tb { display: inline-flex; align-items: center; justify-content: center; gap: .4em; min-height: 2.75rem; min-width: 2.75rem; padding: .35em .85em; border: .14rem solid var(--line); border-radius: .8rem; background: var(--paper); color: var(--line); font-family: var(--display); font-size: 1.05rem; line-height: 1.05; box-shadow: 0 .22rem 0 var(--line); transition: transform .08s, box-shadow .08s; white-space: nowrap; text-decoration: none; }
+.tb:active:not(:disabled) { transform: translateY(.16rem); box-shadow: 0 .06rem 0 var(--line); }
+.tb:disabled { opacity: .4; }
+.tb svg { width: 1.3em; height: 1.3em; flex: none; }
+.tb.go { background: var(--yellow); }
+.tb.aqua { background: var(--aqua); }
+.tb.red { background: var(--coral); color: #fff; }
+.tb.quiet { background: transparent; color: var(--paper); border-color: #ffffff55; box-shadow: none; }
+.paper .tb.quiet { color: var(--line); border-color: #0a0e2755; }
+.tb[aria-pressed=true] { background: var(--line); color: var(--paper); box-shadow: 0 .22rem 0 #000; }
+.seg { display: inline-flex; border: .14rem solid var(--line); border-radius: .8rem; overflow: hidden; box-shadow: 0 .22rem 0 var(--line); background: var(--paper); }
+.seg button { border: 0; background: transparent; color: var(--line); font-family: var(--display); font-size: 1rem; min-height: 2.6rem; padding: .3em .8em; border-right: .1rem solid #0a0e2733; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed=true] { background: var(--line); color: var(--paper); }
+.sel, .inp { min-height: 2.75rem; border: .14rem solid var(--line); border-radius: .8rem; background: #fff; color: var(--line); padding: .3em .7em; font-size: 1rem; max-width: 100%; }
+.inp.num { width: 5rem; text-align: center; font-family: var(--display); font-size: 1.15rem; }
+.chk { display: inline-flex; align-items: center; gap: .45rem; font-size: .95rem; min-height: 2.4rem; cursor: pointer; }
+.chk input { width: 1.4rem; height: 1.4rem; accent-color: var(--line); }
+
+/* ---------- maths in questions ---------- */
+.qbox { display: inline-block; width: 1.25em; height: 1.25em; border: .09em solid currentColor; border-radius: .15em; vertical-align: -.28em; background: #fff; }
+.q i, .ans i, .readout i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08em; }
+.frac { font-size: .82em; }
+
+/* ---------- pop-up panel (help, settings) ---------- */
+.sheet-bg { position: fixed; inset: 0; z-index: 60; background: #050818cc; display: grid; place-items: center; padding: 1rem; }
+.sheet { width: min(100%, 40rem); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1.2rem 1.3rem 1.3rem; position: relative; }
+.sheet h2 { font-family: var(--display); font-weight: 400; font-size: 1.6rem; margin-bottom: .6rem; padding-right: 3rem; }
+.sheet h3 { font-family: var(--display); font-weight: 400; font-size: 1.15rem; margin: .9rem 0 .25rem; }
+.sheet p, .sheet li { font-size: 1rem; line-height: 1.5; }
+.sheet ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+.sheet .x { position: absolute; top: .8rem; right: .8rem; }
+.toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); z-index: 70; background: var(--line); color: var(--paper); border: .14rem solid var(--paper); border-radius: 999px; padding: .55rem 1.1rem; font-weight: 600; box-shadow: 0 .4rem 1rem #0008; animation: pop .25s both; max-width: calc(100vw - 2rem); text-align: center; }
+
+/* ---------- pieces you can move about (counters, tiles) ---------- */
+.work { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; min-height: 0; background-color: var(--paper); }
+.work.grid { background-image: radial-gradient(circle at 1px 1px, #0a0e2726 1.5px, transparent 0); background-size: var(--u, 40px) var(--u, 40px); }
+.pc { position: absolute; left: 0; top: 0; touch-action: none; cursor: grab; will-change: transform; }
+.pc svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pc.drag { cursor: grabbing; z-index: 30; filter: drop-shadow(0 .5rem .4rem #0005); }
+.pc.sel::after { content: ""; position: absolute; inset: -.3rem; border: .2rem dashed var(--blue); border-radius: .5rem; pointer-events: none; }
+.pc.gone { transition: transform .35s, opacity .35s; opacity: 0; }
+.pc.new > svg { animation: pop .25s both; }
+.lasso { position: absolute; border: .14rem dashed var(--blue); background: #3d8bff1f; pointer-events: none; z-index: 40; border-radius: .3rem; }
+.tray { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; justify-content: center; padding: .55rem .7rem; }
+.tray .sp { flex: 1 1 0; }
+.tray-pc { display: grid; justify-items: center; gap: .15rem; border: .14rem dashed #0a0e2766; border-radius: .8rem; background: #fff; padding: .35rem .6rem; min-width: 4rem; min-height: 3.6rem; touch-action: none; cursor: grab; color: var(--line); font-size: .78rem; font-weight: 700; }
+.tray-pc svg { display: block; overflow: visible; pointer-events: none; }
+.tray-pc:active { background: #fff3c4; }
+.tray.over { outline: .25rem solid var(--coral); outline-offset: -.25rem; }
+.readout { display: flex; align-items: center; justify-content: center; gap: .8rem; flex-wrap: wrap; padding: .4rem .9rem; font-family: var(--display); font-size: clamp(1.3rem, 3.2vw, 2.4rem); line-height: 1.15; min-height: 3.2rem; text-align: center; }
+.readout small { font-family: var(--body); font-size: .45em; font-weight: 600; color: #4a5285; }
+.readout.covered > :not(.cover-msg) { visibility: hidden; }
+.readout .cover-msg { display: none; position: absolute; font-family: var(--body); font-size: .5em; font-weight: 700; color: #4a5285; }
+.readout.covered .cover-msg { display: block; }
+.readout { position: relative; }
+.readout .sum { margin-left: .2em; padding-left: .7em; border-left: .1em solid #0a0e2733; }
+
+/* ---------- printing: black ink on white, no controls ---------- */
+.print-only { display: none; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html { font-size: 11pt; background: #fff; }
+  body.tool, body.tool.fit { display: block; background: #fff !important; color: #000; min-height: 0; height: auto !important; overflow: visible !important; }
+  .bar, .no-print, .toast, .sheet-bg { display: none !important; }
+  .print-only { display: block; }
+  .paper { box-shadow: none; border-color: #000; background: #fff; }
+  .stage { padding: 0; display: block; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* ---------- manipulative pages: question strip, paper with read-out, tray ---------- */
+.stage.manip { grid-template-rows: auto minmax(0, 1fr) auto; }
+.stage.manip > [hidden] + .desk { grid-row: 1 / 3; }
+.desk { display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; min-height: 0; }
+.desk .readout { border-top: .14rem solid #0a0e2733; background: #fff; }
+.work.dragging { overflow: visible; z-index: 5; }
+.desk:has(.work.dragging) { overflow: visible; }
+.prompt { display: flex; align-items: center; gap: .6rem .9rem; padding: .45rem .8rem; flex-wrap: wrap; }
+.prompt .q { font-family: var(--display); font-size: clamp(1.5rem, 3.6vw, 2.6rem); line-height: 1.2; }
+.prompt .ans { font-family: var(--display); font-size: 1.3em; }
+.prompt .sp { flex: 1 1 0; }
+.prompt .sel { max-width: 12rem; font-size: .9rem; }
+.tray .tb .t { font-size: .92rem; }
+.tray .grp { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; justify-content: center; }
+@media (max-width: 46rem) { .tray .tb .t { display: none; } .tray { gap: .4rem; padding: .4rem; } .tray-pc { min-width: 3.2rem; min-height: 3rem; padding: .25rem .4rem; } .tray-pc span { display: none; } }
+
+/* ---------- countdown timer ---------- */
+.tm { display: flex; align-items: center; gap: .6rem; min-width: 8rem; }
+.tm-bar { flex: 1; height: .8rem; border-radius: 99em; background: #0a0e2722; overflow: hidden; }
+.tm-bar i { display: block; height: 100%; background: var(--green); transform-origin: left; border-radius: 99em; }
+.tm-n { font-family: var(--display); font-weight: 400; font-size: 1.5rem; min-width: 3.2ch; text-align: right; }
+.tm.urgent .tm-bar i { background: var(--coral); } .tm.urgent .tm-n { color: #c62828; }
+.tm.done .tm-n { color: #c62828; animation: pulse .5s 6 alternate; }
+
+@media print { .work { overflow: visible; background-image: none !important; } .desk { display: block; border: 0; overflow: visible; } .desk .readout { border: 0; justify-content: flex-start; } .pc.sel::after { display: none; } .prompt { display: none !important; } }
+
+/* ---------- choosing a skill ---------- */
+.medal { display: inline-block; width: 1em; height: 1em; border-radius: 50%; border: .12em solid var(--line); flex: none; vertical-align: -.12em; }
+.pk { display: grid; gap: .7rem; }
+.pk-years, .pk-strands { display: flex; gap: .3rem; flex-wrap: wrap; }
+.pk-years button, .pk-strands button { border: .12rem solid var(--line); border-radius: 999px; background: #fff; color: var(--line); padding: .3rem .7rem; font-size: .9rem; font-weight: 600; min-height: 2.2rem; }
+.pk-years button[aria-pressed=true], .pk-strands button[aria-pressed=true] { background: var(--line); color: var(--paper); }
+.pk .inp { flex: 1 1 10rem; min-height: 2.4rem; }
+.pk-list { display: grid; gap: .3rem; max-height: 50vh; overflow: auto; padding: .1rem .1rem .4rem; }
+.pk-list h3 { margin: .6rem 0 .1rem; font-size: 1.05rem; }
+.pk-item { display: flex; align-items: center; gap: .6rem; text-align: left; border: .12rem solid #0a0e2733; border-radius: .7rem; background: #fff; color: var(--line); padding: .5rem .7rem; font-size: 1rem; min-height: 2.75rem; }
+.pk-item:hover, .pk-item:focus-visible { border-color: var(--line); background: #fff3c4; }
+.pk-item span:nth-child(2) { flex: 1; }
+.pk-item small { color: #4a5285; font-size: .78rem; white-space: nowrap; }
+.sheet.wide { width: min(100%, 52rem); }

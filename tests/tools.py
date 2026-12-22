@@ -1,0 +1,159 @@
+"""Checks the classroom tools in a real browser: pieces drag, flip and cancel; codes bring the same
+questions back; sheets print on the right number of pages; nothing scrolls on a board; nothing
+overflows on a phone; no errors in the console.
+
+    python3 tests/serve.py 8765 &
+    python3 tests/tools.py            (needs Playwright and Chrome)
+"""
+import asyncio, sys, re
+from playwright.async_api import async_playwright
+
+BASE = 'http://127.0.0.1:8765/'
+PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
+EXTRA = []          # filled in below as more tools are added
+fails = []
+def check(ok, msg):
+    print(('  ok   ' if ok else '  FAIL ') + msg)
+    if not ok: fails.append(msg)
+
+async def centre(pg, sel, nth=0):
+    b = await pg.locator(sel).nth(nth).bounding_box()
+    return b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
+
+async def drag(pg, x1, y1, x2, y2):
+    await pg.mouse.move(x1, y1); await pg.mouse.down(); await pg.mouse.move((x1 + x2) / 2, (y1 + y2) / 2, steps=4); await pg.mouse.move(x2, y2, steps=4); await pg.mouse.up(); await pg.wait_for_timeout(120)
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        ctx = await b.new_context(viewport={'width': 1366, 'height': 768})
+        pg = await ctx.new_page(); errs = []
+        pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None)
+        pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
+        text = lambda sel: pg.inner_text(sel)
+        count = lambda sel: pg.locator(sel).count()
+
+        print('Counters')
+        await pg.goto(BASE + 'counters/'); await pg.wait_for_timeout(300)
+        w = await pg.locator('#work').bounding_box()
+        for _ in range(3): await pg.click('.tray-pc[data-t=pos]')
+        for _ in range(2): await pg.click('.tray-pc[data-t=neg]')
+        check(await count('.pc') == 5, 'tapping the tray adds counters')
+        x, y = await centre(pg, '.tray-pc[data-t=neg]'); await drag(pg, x, y, w['x'] + 600, w['y'] + 200)
+        check(await count('.pc') == 6, 'dragging from the tray adds a counter where it is dropped')
+        check('3 + (\u22123) = 0' in (await text('#readout')).replace('\n', ' '), 'read-out shows 3 + (−3) = 0')
+        x, y = await centre(pg, '.pc[data-t=pos]'); await pg.mouse.dblclick(x, y); await pg.wait_for_timeout(150)
+        check(await count('.pc[data-t=pos]') == 2 and await count('.pc[data-t=neg]') == 4, 'double-tap flips a counter')
+        await pg.click('#bUndo'); check(await count('.pc[data-t=pos]') == 3, 'undo puts it back')
+        x, y = await centre(pg, '.pc[data-t=pos]'); t = await pg.locator('#tray').bounding_box(); await drag(pg, x, y, t['x'] + 30, t['y'] + t['height'] / 2)
+        check(await count('.pc') == 5, 'dragging a counter to the tray bins it')
+        await pg.click('#bPairs'); await pg.wait_for_timeout(1000)
+        check(await count('.pc') == 1 and await count('.pc[data-t=neg]') == 1, 'remove zero pairs leaves one negative')
+        await pg.click('#bUndo'); await pg.wait_for_timeout(100); check(await count('.pc') == 5, 'undo restores the zero pairs')
+        await drag(pg, w['x'] + 5, w['y'] + 5, w['x'] + w['width'] - 5, w['y'] + w['height'] - 5)
+        check(await count('.pc.sel') == 5, 'dragging a box selects every counter inside it')
+        await pg.click('#bFlip'); check(await count('.pc[data-t=pos]') == 3 and await count('.pc[data-t=neg]') == 2, 'flip turns the selected counters over')
+        url = pg.url; await pg.goto('about:blank'); await pg.goto(url); await pg.wait_for_timeout(300)
+        check(await count('.pc') == 5, 'the link brings the same counters back')
+        await pg.click('#bQ'); await pg.wait_for_timeout(100); check(await pg.locator('#prompt .q').count() >= 1, 'question strip opens')
+
+        print('Algebra tiles')
+        await pg.goto(BASE + 'algebra-tiles/'); await pg.wait_for_timeout(300)
+        await pg.click('#bBuild'); await pg.fill('#ba', '2'); await pg.fill('#bb', '-3'); await pg.fill('#bc', '5'); await pg.click('#bgo'); await pg.wait_for_timeout(200)
+        check((await text('#readout')).replace('\n', '').replace(' ', '') == '2x2\u22123x+5', 'build 2x² − 3x + 5 shows that expression')
+        await pg.click('.tray-pc[data-t=x]'); await pg.click('.tray-pc[data-t=none]'); await pg.wait_for_timeout(100)
+        check('=' in await text('#readout'), 'adding x and −1 shows the unsimplified form too')
+        await pg.click('#bPairs'); await pg.wait_for_timeout(1000)
+        check((await text('#readout')).replace('\n', '').replace(' ', '') == '2x2\u22122x+4', 'zero pairs cancel to 2x² − 2x + 4')
+        x, y = await centre(pg, '.pc[data-t=x2]'); await pg.mouse.click(x, y); await pg.wait_for_timeout(450); await pg.click('#bBin')
+        check(await count('.pc[data-t=x2]') == 1, 'tap then Bin removes one tile')
+        bb = await pg.locator('.pc[data-t=nx]').first.bounding_box(); x, y = bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2
+        await pg.mouse.click(x, y); await pg.wait_for_timeout(450); await pg.click('#bRot'); await pg.wait_for_timeout(100)
+        b2 = await pg.locator('.pc.sel').first.bounding_box()
+        check(b2['height'] > b2['width'] and bb['width'] > bb['height'], 'Turn rotates an x tile')
+        await pg.click('#bFrame'); check(await count('.frame-v') == 1 and 'f=1' in pg.url, 'area frame draws and is kept in the link')
+
+        print('Fraction wall')
+        await pg.goto(BASE + 'fraction-wall/'); await pg.wait_for_timeout(300)
+        await pg.click('.wp[data-d="3"][data-i="0"]'); await pg.click('.wp[data-d="3"][data-i="1"]'); await pg.click('.wp[data-d="4"][data-i="0"]'); await pg.click('.wp[data-d="4"][data-i="1"]'); await pg.click('.wp[data-d="4"][data-i="2"]')
+        r = (await text('#readout')).replace('\n', '')
+        check('<' in r and '2' in r and '4' in r, 'shading 2/3 and 3/4 says 2/3 < 3/4')
+        await pg.click('#bClear'); await pg.click('.wp[data-d="4"][data-i="0"]'); await pg.click('.wp[data-d="4"][data-i="1"]')
+        r = (await text('#readout')).replace('\n', ''); check('0.5' in r and '50%' in r, 'shading 2/4 shows 1/2, 0.5 and 50%')
+        await pg.click('#bGuide'); await pg.wait_for_timeout(100); r = (await text('#readout')).replace('\n', '')
+        check(r.count('=') >= 4, 'comparison line at one half lists the equivalent fractions')
+        bar = await pg.locator('.wbar').first.bounding_box(); g = await pg.locator('#guide').bounding_box()
+        await drag(pg, g['x'] + g['width'] / 2, g['y'] + 60, bar['x'] + bar['width'] * 0.335, g['y'] + 60)
+        r = (await text('#readout')).replace('\n', ''); check('1' in r and '3' in r and r.count('=') >= 2, 'sliding near one third snaps and lists 1/3 = 2/6 = 4/12')
+        await pg.click('#labs [data-l=p]'); check('50%' in await text('.wp[data-d="2"]'), 'labels switch to percentages')
+
+        print('Do Now board')
+        await pg.goto(BASE + 'do-now/#c=BCDFG'); await pg.wait_for_timeout(300)
+        q1 = await text('#cards'); await pg.goto('about:blank'); await pg.goto(BASE + 'do-now/#c=BCDFG'); await pg.wait_for_timeout(300)
+        check(q1 == await text('#cards'), 'the same code gives the same questions')
+        await pg.click('.dn[data-i="0"] [data-a=ans]'); check(await count('.dn[data-i="0"] .ans') == 1, 'Answer reveals one answer only') ; check(await count('.dn .ans') == 1, 'the other answers stay hidden')
+        a = await text('.dn[data-i="1"] .dq'); await pg.click('.dn[data-i="1"] [data-a=swap]'); check(a != await text('.dn[data-i="1"] .dq'), 'the swap button changes one question')
+        await pg.click('.dn[data-i="2"] [data-a=pick]'); await pg.click('.pk-years [data-y="6"]'); n6 = await count('.pk-item'); await pg.click('.pk-years [data-y="0"]'); n0 = await count('.pk-item')
+        check(0 < n6 < n0, f'year 6 view lists fewer skills ({n6}) than every year ({n0})')
+        await pg.fill('#pkq', 'equations'); await pg.wait_for_timeout(100); await pg.click('.pk-item >> nth=0'); await pg.wait_for_timeout(100)
+        check('Solving equations' in await text('.dn[data-i="2"] .skill'), 'choosing a skill changes that box')
+        await pg.click('#bGo'); await pg.wait_for_timeout(1200); check(re.match(r'4:5\d', (await text('.tm-n')).strip()) is not None, 'the timer counts down from five minutes')
+        await pg.click('#bAll'); check(await count('.dn .ans') == 4, 'All answers shows all four')
+
+        print('Bronze, Silver, Gold')
+        await pg.goto(BASE + 'three-levels/#t=expand&c=BCDFG'); await pg.wait_for_timeout(300)
+        q1 = await text('#cols'); await pg.goto('about:blank'); await pg.goto(BASE + 'three-levels/#t=expand&c=BCDFG'); await pg.wait_for_timeout(300)
+        check(q1 == await text('#cols') and await count('.r') == 15, 'the same code gives the same fifteen questions')
+        await pg.click('.r >> nth=0'); check(await count('.r .ans') == 1, 'tapping a question shows its answer')
+        pdf = await pg.pdf(prefer_css_page_size=True); check(pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 2, 'prints on two pages (questions, then answers)')
+
+        print('Practice sheet maker')
+        await pg.goto(BASE + 'practice-sheet/#k=mult.1,fadd.2&c=BCDFG&n=10'); await pg.wait_for_timeout(400)
+        check(await count('.qb') == 10, 'ten questions on the sheet')
+        a = await text('.qb[data-i="3"]'); await pg.click('.qb[data-i="3"]'); await pg.wait_for_timeout(100); check(a != await text('.qb[data-i="3"]'), 'tapping a question swaps it')
+        url = pg.url; kept = await text('.qb[data-i="3"]'); await pg.goto('about:blank'); await pg.goto(url); await pg.wait_for_timeout(400); check(kept == await text('.qb[data-i="3"]'), 'the link keeps the swapped question')
+        pdf = await pg.pdf(prefer_css_page_size=True); check(pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 2, 'prints on exactly two pages (sheet, answers)')
+        for n in (6, 20):
+            await pg.click(f'#sN [data-v="{n}"]'); await pg.wait_for_timeout(150)
+            over = await pg.evaluate("[...document.querySelectorAll('.a4:not(.ansp) .qb .top')].some(t => t.scrollHeight > t.parentElement.clientHeight + 1)")
+            pdf = await pg.pdf(prefer_css_page_size=True); check(not over and pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 2, f'{n} questions still fit one page')
+        await pg.select_option('#space', 'tight'); await pg.wait_for_timeout(100); check(await count('.qb svg') == 0, 'no working space when a simple list is chosen')
+
+        print('Target Number')
+        await pg.goto(BASE + 'target-number/#n=75.10.8.6.4.3&t=532'); await pg.wait_for_timeout(300)
+        steps = await pg.evaluate("window.__test.solve([75,10,8,6,4,3],532).steps")
+        for a, o, bb2, r in steps:
+            await pg.click(f'.tile-n:text-is("{a}") >> nth=0'); await pg.click(f'#ops [data-o="{o}"]')
+            loc = pg.locator(f'.tile-n:text-is("{bb2}")'); await loc.nth(1 if a == bb2 else 0).click(); await pg.wait_for_timeout(60)
+        check('Spot on' in await text('#msg'), 'playing the solver\'s steps hits the target')
+        res = await pg.evaluate("(()=>{ let bad=0; for (const L of [1,2,3]) { window.__test.st.level=L; for(let i=0;i<80;i++){ const g=window.__test.deal(); if(window.__test.solve(g.nums,g.target).diff!==0) bad++; } } return bad })()")
+        check(res == 0, 'every one of 240 dealt games can be solved exactly')
+
+        print('Digit Dice')
+        await pg.goto(BASE + 'digit-dice/'); await pg.wait_for_timeout(300)
+        await pg.select_option('#goal', 'big'); await pg.click('#sB [data-v="4"]')
+        if await pg.is_checked('#bin'): await pg.uncheck('#bin')
+        for i in range(4):
+            await pg.click('#bRoll'); await pg.wait_for_timeout(1000); await pg.click(f'.bx[data-i="{i}"]')
+        check(await count('#hist span') == 4, 'four rolls for four boxes')
+        await pg.click('#bRoll'); await pg.wait_for_timeout(150); digs = sorted((await text('#hist')).split(), reverse=True)
+        check(''.join(digs) == (await text('#boxes')).replace('\n', '').replace(' ', ''), 'best possible is the digits in descending order')
+
+        print('Every page: board, laptop and phone')
+        for path in ['', *PAGES, *EXTRA]:
+            for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
+                await pg.set_viewport_size({'width': wd, 'height': ht}); await pg.goto('about:blank'); await pg.goto(BASE + path); await pg.wait_for_timeout(350)
+                m = await pg.evaluate("({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, sh: document.documentElement.scrollHeight, ch: document.documentElement.clientHeight, fit: document.body.classList.contains('fit') })")
+                ok = m['sw'] <= m['cw'] + 1 and (not m['fit'] or name == 'phone' or m['sh'] <= m['ch'] + 1)
+                if not ok: check(False, f'{path or "home"} at {name} size: scroll {m}')
+        check(True, 'no sideways scrolling anywhere; nothing scrolls on board or laptop where it should not')
+        await pg.set_viewport_size({'width': 1366, 'height': 768})
+        await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
+        for h in hrefs:
+            r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
+        check(len(hrefs) >= 12, f'home page lists {len(hrefs)} things')
+        check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
+        await b.close()
+    print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))
+    sys.exit(1 if fails else 0)
+asyncio.run(main())

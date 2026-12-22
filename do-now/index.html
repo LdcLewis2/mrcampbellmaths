@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Do Now board | Mr Campbell Maths</title>
+<meta name="description" content="A free retrieval starter for maths lessons: four or six questions on skills you choose by year group, a timer, answers revealed one at a time and a code that brings the same questions back. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=1">
+<style>
+  .stage.dn-stage { grid-template-rows: auto minmax(0, 1fr); }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .top .tm { flex: 1 1 12rem; }
+  .top .code { font-family: var(--display); font-size: 1.25rem; letter-spacing: .12em; width: 6.4rem; text-align: center; text-transform: uppercase; }
+  .cards { display: grid; gap: .6rem; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+  .cards.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dn { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; min-width: 0; overflow: hidden; }
+  .dn header { display: flex; align-items: center; gap: .5rem; padding: .4rem .55rem; border-bottom: .12rem solid #0a0e2722; min-width: 0; }
+  .dn .num { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; flex: none; border-radius: 50%; background: var(--line); color: var(--paper); font-family: var(--display); font-weight: 400; font-size: 1.2rem; }
+  .dn .tag { border: .1rem solid var(--line); background: var(--yellow); color: var(--line); border-radius: 999px; font-size: .78rem; font-weight: 700; padding: .2rem .6rem; white-space: nowrap; min-height: 1.9rem; }
+  .dn .tag.none { background: transparent; border-style: dashed; color: #4a5285; }
+  .dn .skill { font-size: .82rem; color: #4a5285; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .hide-names .dn .skill { visibility: hidden; }
+  .dn .mini { display: inline-grid; place-items: center; width: 2.3rem; height: 2.3rem; flex: none; border: .1rem solid #0a0e2744; border-radius: .6rem; background: #fff; color: var(--line); padding: 0; }
+  .dn .mini svg { width: 1.15rem; height: 1.15rem; }
+  .dq { display: grid; place-items: center; text-align: center; padding: .3rem .9rem; min-height: 0; overflow: hidden; font-family: var(--display); line-height: 1.25; }
+  .dq .ins { display: block; font-family: var(--body); font-size: .42em; font-weight: 600; color: #4a5285; margin-bottom: .25em; }
+  .dq.wordy { font-family: var(--body); font-weight: 600; line-height: 1.35; }
+  .dn footer { display: flex; align-items: center; gap: .6rem; padding: .4rem .55rem; background: #fff; border-top: .12rem solid #0a0e2722; min-height: 3.6rem; }
+  .dn footer .ans { font-family: var(--display); font-size: clamp(1.3rem, 2.6vw, 2.2rem); line-height: 1.15; flex: 1; min-width: 0; color: #0b6b3a; }
+  .dn footer .sp { flex: 1; }
+  .sets-list { display: grid; gap: .4rem; margin: .5rem 0; }
+  .sets-list .row { justify-content: space-between; border: .1rem solid #0a0e2733; border-radius: .7rem; padding: .35rem .5rem; background: #fff; }
+  @media (max-width: 46rem) {
+    body.tool.fit { height: auto; overflow: auto; }
+    .cards, .cards.six { grid-template-columns: 1fr; grid-auto-rows: auto; }
+    .dq { min-height: 6rem; font-size: 1.7rem !important; padding: .8rem; }
+    .top .t { display: none; }
+  }
+  @media print {
+    .cards, .cards.six { grid-template-columns: 1fr 1fr; gap: 4mm; }
+    .dn { break-inside: avoid; min-height: 60mm; }
+    .dq { font-size: 16pt !important; }
+    .dn footer .tb, .dn .mini { display: none; }
+  }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage dn-stage">
+  <div class="paper top no-print">
+    <div id="timer"></div>
+    <div class="seg" id="mins" aria-label="Minutes"></div>
+    <button class="tb go" type="button" id="bGo"></button>
+    <input class="inp code" id="code" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Code for these questions" title="Type a code to bring back the same questions">
+    <button class="tb" type="button" id="bNew"></button>
+    <button class="tb aqua" type="button" id="bAll"></button>
+    <button class="tb" type="button" id="bMore"></button>
+  </div>
+  <div class="cards" id="cards"></div>
+</main>
+<script src="../shared/questions.js?v=1"></script>
+<script src="../shared/tool.js?v=1"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM;
+  const TAGS = { L: 'Last lesson', W: 'Last week', M: 'Last month', T: 'Last term', Y: 'Last year', '-': 'No label' }, TAG_ORDER = ['L', 'W', 'M', 'T', 'Y', '-'];
+  const DEFAULT = [['tables.2', 'L'], ['fof.2', 'W'], ['round.1', 'M'], ['neg.1', 'T'], ['add.3', 'T'], ['area.1', 'Y']];
+  const st = Object.assign({ boxes: DEFAULT.slice(0, 4).map(([k, tag]) => ({ k, tag, v: 0 })), code: MCM.code.random(), mins: 5, hide: false }, MCM.store.get('donow', {}));
+  st.code = MCM.code.random();                                   // a fresh set each visit, unless the link says otherwise
+  const h0 = MCM.hash.get();
+  if (h0.s) { const bx = h0.s.split(',').map(p => { const [k, tag, v] = p.split('~'); return QB.skill(k) ? { k, tag: TAGS[tag] ? tag : '-', v: +v || 0 } : null; }).filter(Boolean); if (bx.length >= 2) st.boxes = bx.slice(0, 6); }
+  if (h0.c && MCM.code.clean(h0.c).length === 5) st.code = MCM.code.clean(h0.c);
+  st.boxes.forEach(b => { if (!QB.skill(b.k)) b.k = 'tables.2'; b.v = b.v || 0; });
+  const run = st.boxes.map(() => ({ shown: false, more: 0 }));    // what is showing right now (not saved)
+  const link = () => ({ s: st.boxes.map(b => `${b.k}~${b.tag}~${b.v}`).join(','), c: st.code });
+  const save = () => { MCM.store.set('donow', { boxes: st.boxes.map(b => ({ k: b.k, tag: b.tag, v: 0 })), mins: st.mins, hide: st.hide }); MCM.hash.set(link()); };
+  const question = i => { const b = st.boxes[i], k = QB.skill(b.k); return QB.one(k.t, k.L, QB.rng(QB.seedFromText(`${st.code}|${i}|${b.k}|${b.v}|${run[i].more}`))); };
+
+  function draw() {
+    const el = $('#cards'); el.classList.toggle('six', st.boxes.length > 4); document.body.classList.toggle('hide-names', st.hide);
+    el.innerHTML = st.boxes.map((b, i) => {
+      const q = question(i), wordy = (QB.strip(q.q).match(/[A-Za-z]{3,}/g) || []).length >= 2;
+      return `<article class="paper dn" data-i="${i}"><header><b class="num">${i + 1}</b><button type="button" class="tag${b.tag === '-' ? ' none' : ''} no-print" data-a="tag" title="Change when this was taught">${TAGS[b.tag]}</button><span class="tag print-only" style="display:none">${TAGS[b.tag]}</span><span class="skill">${esc(MCM.skillName(b.k))}</span>
+        <button type="button" class="mini no-print" data-a="pick" aria-label="Change the skill" title="Change the skill">${icon('grid')}</button><button type="button" class="mini no-print" data-a="swap" aria-label="A different question" title="A different question">${icon('refresh')}</button></header>
+        <div class="dq q${wordy ? ' wordy' : ''}"><div>${q.ins ? `<span class="ins">${q.ins}</span>` : ''}${q.q}</div></div>
+        <footer>${run[i].shown ? `<span class="ans q">${q.a}</span><button type="button" class="tb no-print" data-a="more" title="Another question on the same skill">${icon('plus')}<span class="t">One more</span></button><button type="button" class="tb no-print" data-a="ans" aria-label="Hide the answer">${icon('eyeoff')}</button>` : `<button type="button" class="tb aqua no-print" data-a="ans">${icon('eye')}<span class="t">Answer</span></button><span class="sp"></span>`}</footer></article>`;
+    }).join('');
+    $('#code').value = st.code; $('#bAll').innerHTML = run.every(r => r.shown) ? icon('eyeoff') + '<span class="t">Hide answers</span>' : icon('eye') + '<span class="t">All answers</span>';
+    fit(); save();
+  }
+  function fit() { if (matchMedia('(max-width: 46rem)').matches) return; $$('.dq').forEach(d => { const max = Math.min(d.clientHeight * .42, d.classList.contains('wordy') ? 54 : 110); MCM.fitText(d, max, 14); }); }
+  if (window.ResizeObserver) new ResizeObserver(() => fit()).observe($('#cards'));
+  document.fonts && document.fonts.ready.then(fit);
+
+  $('#cards').addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b) return; const i = +b.closest('.dn').dataset.i, a = b.dataset.a;
+    if (a === 'ans') run[i].shown = !run[i].shown;
+    if (a === 'swap') { st.boxes[i].v++; run[i] = { shown: false, more: 0 }; }
+    if (a === 'more') { run[i].more++; run[i].shown = false; }
+    if (a === 'tag') st.boxes[i].tag = TAG_ORDER[(TAG_ORDER.indexOf(st.boxes[i].tag) + 1) % TAG_ORDER.length];
+    if (a === 'pick') return MCM.pickSkill({ title: `Question ${i + 1}: choose a skill`, onPick: id => { st.boxes[i].k = id; st.boxes[i].v = 0; run[i] = { shown: false, more: 0 }; draw(); } });
+    draw();
+  });
+  /* timer */
+  const timer = MCM.timer($('#timer'), { onEnd: () => { goBtn(); toast('Time is up. Pens down.'); } });
+  const goBtn = () => { $('#bGo').innerHTML = timer.running ? icon('pause') + '<span class="t">Pause</span>' : icon('play') + `<span class="t">${timer.paused ? 'Carry on' : 'Start timer'}</span>`; };
+  $('#mins').innerHTML = [3, 5, 8, 10].map(m => `<button type="button" data-m="${m}">${m}</button>`).join('');
+  const minBtns = () => $$('#mins button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === st.mins));
+  $('#mins').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.mins = +b.dataset.m; minBtns(); timer.stop(); goBtn(); save(); });
+  $('#bGo').addEventListener('click', () => { if (timer.running) timer.pause(); else if (timer.paused) timer.resume(); else timer.start(st.mins * 60); goBtn(); });
+  /* the code: the same code and skills always give the same questions */
+  $('#code').addEventListener('change', e => { const c = MCM.code.clean(e.target.value); if (c.length === 5) { st.code = c; st.boxes.forEach(b => b.v = 0); run.forEach(r => { r.shown = false; r.more = 0; }); draw(); toast('Questions for code ' + c); } else { e.target.value = st.code; toast('A code is five letters.'); } });
+  $('#bNew').innerHTML = icon('refresh') + '<span class="t">New set</span>';
+  $('#bNew').addEventListener('click', () => { st.code = MCM.code.random(); st.boxes.forEach(b => b.v = 0); run.forEach(r => { r.shown = false; r.more = 0; }); timer.stop(); goBtn(); draw(); });
+  $('#bAll').addEventListener('click', () => { const on = !run.every(r => r.shown); run.forEach(r => r.shown = on); draw(); });
+  /* more: number of boxes, hide names, saved sets */
+  $('#bMore').innerHTML = icon('save') + '<span class="t">Options</span>';
+  $('#bMore').addEventListener('click', openSets);
+  function openSets() {
+    const sets = MCM.store.get('donow.sets', {});
+    const close = MCM.sheet('Options and saved sets', `<h3>Layout</h3><div class="row"><div class="seg" id="nb"><button type="button" data-n="4">4 questions</button><button type="button" data-n="6">6 questions</button></div><label class="chk"><input type="checkbox" id="hn"${st.hide ? ' checked' : ''}> Hide the skill names from pupils</label></div>
+      <h3>Save this set of skills</h3><p>Keep a set for each class. It is saved in this browser only.</p><div class="row"><input class="inp" id="sn" placeholder="For example 7X1" maxlength="24" aria-label="Name for this set"><button class="tb go" type="button" id="ss">Save</button></div>
+      <h3>Your saved sets</h3><div class="sets-list" id="sl">${Object.keys(sets).length ? Object.keys(sets).sort().map(n => `<div class="row"><b>${esc(n)}</b><span><button class="tb" type="button" data-load="${esc(n)}">Open</button> <button class="tb" type="button" data-del="${esc(n)}" aria-label="Delete ${esc(n)}">${icon('bin')}</button></span></div>`).join('') : '<p>None yet.</p>'}</div>`);
+    $$('#nb button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === (st.boxes.length > 4 ? 6 : 4)));
+    $('#nb').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const n = +b.dataset.n; while (st.boxes.length < n) { const d = DEFAULT[st.boxes.length]; st.boxes.push({ k: d[0], tag: d[1], v: 0 }); run.push({ shown: false, more: 0 }); } st.boxes.length = n; run.length = n; close(); draw(); });
+    $('#hn').addEventListener('change', e => { st.hide = e.target.checked; draw(); });
+    $('#ss').addEventListener('click', () => { const n = $('#sn').value.trim(); if (!n) return toast('Give the set a name first.'); sets[n] = st.boxes.map(b => ({ k: b.k, tag: b.tag })); MCM.store.set('donow.sets', sets); close(); toast('Saved as ' + n); });
+    $('#sl').addEventListener('click', e => { const l = e.target.closest('[data-load]'), d = e.target.closest('[data-del]');
+      if (l) { st.boxes = sets[l.dataset.load].filter(b => QB.skill(b.k)).map(b => ({ k: b.k, tag: b.tag, v: 0 })); run.length = 0; st.boxes.forEach(() => run.push({ shown: false, more: 0 })); close(); draw(); toast('Opened ' + l.dataset.load); }
+      if (d) { delete sets[d.dataset.del]; MCM.store.set('donow.sets', sets); close(); openSets(); } });
+  }
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select, textarea') || document.querySelector('.sheet-bg')) return; const k = +e.key; if (k >= 1 && k <= st.boxes.length) { run[k - 1].shown = !run[k - 1].shown; draw(); } });
+
+  MCM.bar({
+    title: 'Do Now board', print: true, link: () => MCM.hash.make(link()), linkWhat: 'these exact questions',
+    help: `<p>A short retrieval starter: a few questions on things pupils have already been taught, a visible timer, and answers revealed one at a time.</p>
+      <h3>Setting it up</h3><ul><li>Tap the <b>grid button</b> on a question to choose its skill. Pick a year group to see only what has been taught by then.</li><li>Tap the <b>yellow label</b> to say when it was taught: last lesson, last week, last month, last term or last year.</li><li><b>Options</b> saves a set of skills for each class, switches between four and six questions, and can hide the skill names.</li></ul>
+      <h3>In the lesson</h3><ul><li>Choose the minutes and press <b>Start timer</b>. Around five minutes for four questions works well.</li><li>Press <b>Answer</b> on each question in turn, or the number keys 1 to 6 on a keyboard.</li><li>If the class was shaky, <b>One more</b> gives another question on the same skill.</li><li>The round arrow swaps a single question. <b>New set</b> changes all of them.</li></ul>
+      <h3>The code</h3><p>The five letters stand for this set of questions. Type the same code again, or use the link button, and the same questions come back, on any device. Nothing is saved or sent anywhere except your sets, which stay in this browser.</p>`
+  });
+  minBtns(); goBtn(); draw();
+}
+</script>
+</body>
+</html>

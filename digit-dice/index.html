@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digit Dice | Mr Campbell Maths</title>
+<meta name="description" content="A free whole-class place value game: roll the dice and every pupil decides which box the digit goes in. Largest number, nearest the target, biggest product and more. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=1">
+<style>
+  .stage.dd { grid-template-rows: auto minmax(0, 1fr); }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .top .sel { font-family: var(--display); font-size: 1.05rem; flex: 1 1 12rem; }
+  .play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: .6rem; min-height: 0; }
+  .roll { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; align-items: center; gap: .6rem; padding: .8rem; min-height: 0; text-align: center; }
+  .die { width: min(42vh, 80%, 16rem); aspect-ratio: 1; border: .35rem solid var(--line); border-radius: 18%; background: #fff; display: grid; place-items: center; font-family: var(--display); font-size: min(26vh, 10rem); line-height: 1; box-shadow: 0 .6rem 0 var(--line); color: var(--line); }
+  .die.rolling { animation: wobble .18s linear infinite; background: #fff3c4; }
+  .die.blank { color: #0a0e2733; }
+  .hist { display: flex; gap: .35rem; flex-wrap: wrap; justify-content: center; min-height: 2.4rem; }
+  .hist span { width: 2.3rem; height: 2.3rem; display: grid; place-items: center; border-radius: .5rem; background: var(--line); color: var(--paper); font-family: var(--display); font-size: 1.3rem; }
+  .hist span.now { background: var(--yellow); color: var(--line); outline: .14rem solid var(--line); }
+  .status { font-weight: 700; font-size: 1.05rem; }
+  .frame { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .5rem; padding: .8rem; min-height: 0; }
+  .goal { font-family: var(--display); font-size: clamp(1.3rem, 3.6vh, 2.2rem); line-height: 1.15; text-align: center; }
+  .goal small { display: block; font-family: var(--body); font-size: .5em; font-weight: 600; color: #4a5285; }
+  .boxes { display: flex; align-items: center; justify-content: center; gap: clamp(.3rem, 1vw, .8rem); flex-wrap: wrap; align-content: center; min-height: 0; }
+  .bx { width: clamp(3rem, min(9vw, 18vh), 8rem); aspect-ratio: 4 / 5; border: .25rem solid var(--line); border-radius: .8rem; background: #fff; font-family: var(--display); font-size: clamp(2rem, min(7vw, 14vh), 6rem); line-height: 1; color: var(--line); padding: 0; display: grid; place-items: center; }
+  .bx.can { border-style: dashed; background: #fff8d6; cursor: pointer; }
+  .bx.best { background: #d9f7e6; }
+  .bx.bin { border-radius: 50% 50% .8rem .8rem; background: #f0f0f4; position: relative; }
+  .bx.bin::after { content: "bin"; position: absolute; bottom: -1.4rem; left: 0; right: 0; font-family: var(--body); font-size: .8rem; font-weight: 700; color: #4a5285; text-align: center; }
+  .sym { font-family: var(--display); font-size: clamp(2rem, 9vh, 5rem); line-height: 1; padding: 0 .1em; }
+  .gap { width: clamp(.6rem, 2vw, 2rem); }
+  .result { text-align: center; font-family: var(--display); font-size: clamp(1.1rem, 3vh, 1.8rem); min-height: 2.4em; line-height: 1.2; }
+  .result b { font-weight: 400; background: var(--yellow); border: .1em solid var(--line); border-radius: .3em; padding: 0 .3em; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .play { grid-template-columns: 1fr; } .die { width: 9rem; font-size: 5.5rem; } .top .t { display: none; } }
+  .sheetp { display: none; }
+  @media print {
+    .play, .top { display: none !important; }
+    .sheetp { display: block; color: #000; }
+    .sheetp h2 { font-family: var(--display); font-weight: 400; font-size: 16pt; margin-bottom: 1mm; }
+    .sheetp p { font-size: 10pt; margin-bottom: 4mm; }
+    .sheetp .g { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm 10mm; }
+    .sheetp .one { display: flex; align-items: center; gap: 1.5mm; border-bottom: .2mm solid #bbb; padding-bottom: 5mm; break-inside: avoid; }
+    .sheetp .one b { font-family: var(--display); font-weight: 400; font-size: 12pt; width: 7mm; }
+    .sheetp .pb { width: 11mm; height: 14mm; border: .5mm solid #000; border-radius: 1.5mm; } .sheetp .pb.bin { border-style: dashed; }
+    .sheetp .ps { font-size: 16pt; font-family: var(--display); padding: 0 1mm; }
+  }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage dd">
+  <div class="paper top no-print">
+    <select class="sel" id="goal" aria-label="Goal"></select>
+    <span class="lab" id="nLab">Boxes</span><div class="seg" id="sB"></div>
+    <span class="lab">Dice</span><div class="seg" id="sD"><button type="button" data-d="6">1 to 6</button><button type="button" data-d="10">0 to 9</button></div>
+    <label class="chk"><input type="checkbox" id="bin"> One spare roll to bin</label>
+    <button class="tb" type="button" id="bNew"></button>
+  </div>
+  <div class="play">
+    <section class="paper roll">
+      <div class="hist" id="hist" aria-label="Digits rolled so far"></div>
+      <div class="die blank" id="die" aria-live="polite">?</div>
+      <div class="status" id="status"></div>
+      <button class="btn btn-go btn-big" type="button" id="bRoll">Roll</button>
+    </section>
+    <section class="paper frame">
+      <div class="goal" id="gl"></div>
+      <div class="boxes" id="boxes"></div>
+      <div class="result" id="result"></div>
+    </section>
+  </div>
+  <div class="sheetp" id="sheetp"></div>
+</main>
+<script src="../shared/tool.js?v=1"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM;
+  const num = ds => ds.reduce((a, d) => a * 10 + d, 0);
+  /* each goal: the frame ('#' is a box), how to work out the answer from the digits, and what counts as best */
+  const GOALS = {
+    big: { name: 'Make the largest number', flex: true, frame: n => Array(n).fill('#'), val: d => num(d), best: 'max' },
+    small: { name: 'Make the smallest number', flex: true, frame: n => Array(n).fill('#'), val: d => num(d), best: 'min' },
+    near: { name: 'Get nearest to the target', flex: true, frame: n => Array(n).fill('#'), val: d => num(d), best: 'near', target: n => [5, 50, 500, 5000, 50000, 500000][n - 1] },
+    odd: { name: 'Make the largest odd number', flex: true, frame: n => Array(n).fill('#'), val: d => (d[d.length - 1] % 2 ? num(d) : -1), best: 'max', none: 'no odd number is possible' },
+    sum: { name: 'Make the largest total', frame: () => ['#', '#', '+', '#', '#'], val: d => num(d.slice(0, 2)) + num(d.slice(2)), best: 'max' },
+    diff: { name: 'Make the smallest difference', frame: () => ['#', '#', '\u2212', '#', '#'], val: d => Math.abs(num(d.slice(0, 2)) - num(d.slice(2))), best: 'min', note: 'Take the smaller number from the bigger one.' },
+    prod: { name: 'Make the largest product', frame: () => ['#', '#', '\u00d7', '#'], val: d => num(d.slice(0, 2)) * d[2], best: 'max' },
+    prod2: { name: 'Make the largest product (two-digit numbers)', frame: () => ['#', '#', '\u00d7', '#', '#'], val: d => num(d.slice(0, 2)) * num(d.slice(2)), best: 'max' },
+    dec: { name: 'Decimals: get nearest to 5', frame: () => ['#', '.', '#', '#'], val: d => num(d) / 100, best: 'near', target: () => 5, dp: 2 },
+    decsum: { name: 'Decimals: make the smallest total', frame: () => ['#', '.', '#', '+', '#', '.', '#'], val: d => (num(d.slice(0, 2)) + num(d.slice(2))) / 10, best: 'min', dp: 1 }
+  };
+  const st = Object.assign({ goal: 'big', n: 4, dice: 6, bin: false }, MCM.store.get('digitdice', {})); if (!GOALS[st.goal]) st.goal = 'big';
+  let rolls = [], placed = [], binned = null, cur = null, rolling = false, shown = false;
+  const G = () => GOALS[st.goal], frame = () => G().frame(st.n), slots = () => frame().filter(t => t === '#').length, total = () => slots() + (st.bin ? 1 : 0);
+  const fmt = v => G().dp ? v.toFixed(G().dp) : v.toLocaleString('en-GB');
+  function reset() { rolls = []; placed = Array(slots()).fill(null); binned = null; cur = null; shown = false; draw(); }
+  /* try every way of placing the digits and keep the best */
+  function bestPossible() {
+    const g = G(), k = slots(), tgt = g.target ? g.target(st.n) : null; let best = null;
+    const score = v => g.best === 'max' ? v : g.best === 'min' ? -v : -Math.abs(v - tgt);
+    (function rec(used, arr) {
+      if (arr.length === k) { const v = g.val(arr); if (v < 0) return; if (!best || score(v) > score(best.v)) best = { v, d: arr.slice() }; return; }
+      const tried = new Set(); for (let i = 0; i < rolls.length; i++) { if (used & (1 << i) || tried.has(rolls[i])) continue; tried.add(rolls[i]); arr.push(rolls[i]); rec(used | (1 << i), arr); arr.pop(); }
+    })(0, []);
+    return best;
+  }
+  function draw() {
+    const g = G(), f = frame(), done = rolls.length >= total(), tgt = g.target ? g.target(st.n) : null, best = shown ? bestPossible() : null;
+    $('#goal').value = st.goal; $('#bin').checked = st.bin; $$('#sB button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === st.n)); $$('#sD button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.d === st.dice));
+    $('#sB').hidden = $('#nLab').hidden = !g.flex;
+    $('#gl').innerHTML = g.name + (tgt !== null ? `: <span style="color:#c62828">${fmt(tgt)}</span>` : '') + `<small>${g.note || 'Every digit must go in a box before the next roll. No moving it afterwards!'}</small>`;
+    let si = 0;
+    $('#boxes').innerHTML = f.map(t => { if (t !== '#') return t === '.' ? '<span class="sym">.</span>' : `<span class="gap"></span><span class="sym">${t}</span><span class="gap"></span>`; const i = si++, v = best ? best.d[i] : placed[i]; return `<button type="button" class="bx${best ? ' best' : ''}${!best && placed[i] === null && cur !== null ? ' can' : ''}" data-i="${i}" aria-label="Box ${i + 1}">${v === null || v === undefined ? '' : v}</button>`; }).join('')
+      + (st.bin ? `<span class="gap"></span><button type="button" class="bx bin${!best && binned === null && cur !== null ? ' can' : ''}" data-i="bin" aria-label="Bin">${best ? '' : binned === null ? '' : binned}</button>` : '');
+    $('#hist').innerHTML = rolls.map((d, i) => `<span class="${i === rolls.length - 1 && !shown ? 'now' : ''}">${d}</span>`).join('');
+    const die = $('#die'); if (!rolling) { die.textContent = rolls.length ? rolls[rolls.length - 1] : '?'; die.classList.toggle('blank', !rolls.length); }
+    $('#status').textContent = rolling ? 'Rolling\u2026' : done ? 'All the digits are out.' : rolls.length ? `Roll ${rolls.length} of ${total()}. Write it in a box.` : `${total()} rolls. Ready?`;
+    const rb = $('#bRoll'); rb.disabled = rolling; rb.textContent = done ? (shown ? 'Play again' : 'Show the best possible') : rolls.length ? 'Next roll' : 'Roll';
+    const mine = placed.every(v => v !== null) ? g.val(placed) : null;
+    $('#result').innerHTML = shown ? (best ? `The best possible was <b>${fmt(best.v)}</b>.` + (mine !== null && mine >= 0 ? (mine === best.v ? ' You matched it!' : ` The number on this board was ${fmt(mine)}.`) : '') : `With these digits, ${g.none || 'nothing works'}.`) : (mine !== null && mine >= 0 ? `This makes <b>${fmt(mine)}</b>` : cur !== null ? 'Tap a box to put the digit in, or just roll again if pupils are using whiteboards.' : '');
+    MCM.store.set('digitdice', st);
+    /* the printable recording sheet */
+    const one = k => `<div class="one"><b>${k}</b>${f.map(t => t === '#' ? '<span class="pb"></span>' : `<span class="ps">${t}</span>`).join('')}${st.bin ? '<span class="ps"></span><span class="pb bin"></span>' : ''}</div>`;
+    $('#sheetp').innerHTML = `<h2>Digit Dice: ${g.name.toLowerCase()}${tgt !== null ? ' (' + fmt(tgt) + ')' : ''}</h2><p>Name: ____________________ &nbsp; Write each digit in a box before the next roll. ${st.bin ? 'The dashed box is your bin. ' : ''}Tick the games where you got the best possible answer.</p><div class="g">${Array.from({ length: 12 }, (_, i) => one(i + 1)).join('')}</div>`;
+  }
+  function roll() {
+    if (rolling) return; if (rolls.length >= total()) { if (shown) return reset(); shown = true; cur = null; return draw(); }
+    rolling = true; const die = $('#die'); die.classList.add('rolling'); die.classList.remove('blank'); draw();
+    const face = () => st.dice === 6 ? 1 + Math.floor(Math.random() * 6) : Math.floor(Math.random() * 10); let k = 0;
+    const iv = setInterval(() => { die.textContent = face(); if (++k >= 11) { clearInterval(iv); const d = face(); rolls.push(d); cur = d; rolling = false; die.classList.remove('rolling'); draw(); } }, 70);
+  }
+  $('#bRoll').addEventListener('click', roll);
+  $('#boxes').addEventListener('click', e => {
+    const b = e.target.closest('.bx'); if (!b || shown) return; if (cur === null) return toast(rolls.length ? 'That digit has been placed. Roll again.' : 'Roll the dice first.');
+    if (b.dataset.i === 'bin') { if (binned !== null) return toast('The bin is full.'); binned = cur; } else { const i = +b.dataset.i; if (placed[i] !== null) return toast('That box is taken.'); placed[i] = cur; }
+    cur = null; draw();
+  });
+  $('#goal').innerHTML = Object.entries(GOALS).map(([k, g]) => `<option value="${k}">${g.name}</option>`).join('');
+  $('#goal').addEventListener('change', e => { st.goal = e.target.value; reset(); });
+  $('#sB').innerHTML = [3, 4, 5, 6].map(v => `<button type="button" data-v="${v}">${v}</button>`).join('');
+  $('#sB').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.n = +b.dataset.v; reset(); } });
+  $('#sD').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.dice = +b.dataset.d; reset(); } });
+  $('#bin').addEventListener('change', e => { st.bin = e.target.checked; reset(); });
+  $('#bNew').innerHTML = icon('refresh') + '<span class="t">New game</span>'; $('#bNew').addEventListener('click', reset);
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select, button') || document.querySelector('.sheet-bg')) return; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); roll(); } });
+  MCM.bar({
+    title: 'Digit Dice', print: true,
+    help: `<p>A whole-class place value game. Everyone draws the row of boxes on a mini-whiteboard (or use the printed sheet). You roll; every pupil must write the digit in one of their boxes before the next roll, and cannot move it afterwards.</p>
+      <h3>Running it</h3><ul><li>Choose the <b>goal</b>: largest number, smallest, nearest to a target, largest odd number, totals, differences, products or decimals.</li><li>Press <b>Roll</b> (or the space bar). Give thinking time, then roll again.</li><li>After the last roll, <b>Show the best possible</b> reveals the best answer anyone could have made. A point for everyone who matched it.</li><li><b>One spare roll to bin</b> adds an extra roll and a bin box, so pupils must decide which digit to throw away.</li><li>Use <b>0 to 9</b> for a ten-sided dice.</li></ul>
+      <h3>Good questions to ask</h3><ul><li>"You rolled a 4 first. Where did you put it, and why?"</li><li>"What are you hoping for now? How likely is it?"</li></ul>
+      <h3>Other ways to use it</h3><p>A pupil playing alone can tap a box to place each digit. <b>Print</b> gives a recording sheet for twelve games with the boxes for the goal you have chosen.</p>`
+  });
+  window.__test = { st, set: r => { rolls = r; shown = true; }, best: bestPossible, reset };
+  reset();
+}
+</script>
+</body>
+</html>

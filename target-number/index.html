@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Target Number | Mr Campbell Maths</title>
+<meta name="description" content="A free target-number game for maths lessons: combine the number tiles to hit the target, at three levels, with a solver that shows a way to do it. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=1">
+<style>
+  .stage.tn { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .top .tm { flex: 1 1 9rem; }
+  .play { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: .6rem; min-height: 0; }
+  .main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .5rem; padding: .7rem; min-height: 0; justify-items: center; }
+  .target { background: var(--line); color: var(--yellow); font-family: var(--display); font-size: clamp(3rem, 13vh, 8rem); line-height: 1; padding: .12em .5em; border-radius: .25em; border: .06em solid var(--yellow); letter-spacing: .04em; min-width: 3.2ch; text-align: center; }
+  .target small { display: block; font-family: var(--body); font-size: .16em; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; margin-bottom: .2em; }
+  .tiles { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; align-content: center; min-height: 0; }
+  .tile-n { min-width: clamp(3.4rem, 10vw, 7.5rem); height: clamp(3.4rem, 15vh, 7.5rem); padding: 0 .4em; border: .2rem solid var(--line); border-radius: 1rem; background: #fff; color: var(--line); font-family: var(--display); font-size: clamp(1.6rem, 7vh, 3.6rem); box-shadow: 0 .4rem 0 var(--line); }
+  .tile-n.made { background: #d9f7ef; }
+  .tile-n.on { background: var(--yellow); transform: translateY(-.3rem); box-shadow: 0 .7rem 0 var(--line); }
+  .tile-n.hit { background: var(--green); color: #fff; animation: pulse .5s 4 alternate; }
+  .ops { display: flex; gap: .6rem; justify-content: center; }
+  .ops button { width: clamp(3.2rem, 9vh, 5rem); height: clamp(3.2rem, 9vh, 5rem); border-radius: 50%; border: .18rem solid var(--line); background: var(--aqua); color: var(--line); font-family: var(--display); font-size: clamp(1.6rem, 5vh, 2.8rem); line-height: 1; box-shadow: 0 .3rem 0 var(--line); padding: 0; }
+  .ops button.on { background: var(--line); color: var(--paper); }
+  .ops button:disabled { opacity: .35; }
+  .side { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+  .side h2 { font-family: var(--display); font-weight: 400; font-size: 1.2rem; padding: .5rem .8rem; border-bottom: .12rem solid #0a0e2722; }
+  .lines { padding: .5rem .8rem; overflow: auto; font-family: var(--display); font-size: clamp(1.2rem, 3.4vh, 2rem); line-height: 1.5; }
+  .lines .sol { color: #0b6b3a; }
+  .lines p { font-family: var(--body); font-size: .9rem; font-weight: 600; color: #4a5285; line-height: 1.4; }
+  .msg { padding: .5rem .8rem; background: #fff; border-top: .12rem solid #0a0e2722; font-weight: 700; min-height: 2.6rem; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .play { grid-template-columns: 1fr; } .top .t { display: none; } .lines { min-height: 6rem; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage tn">
+  <div class="paper top no-print">
+    <span class="lab">Level</span><div class="seg" id="lev"><button type="button" data-l="1">Easier</button><button type="button" data-l="2">Middle</button><button type="button" data-l="3">Classic</button></div>
+    <span class="lab" id="bigLab">Big numbers</span><div class="seg" id="big"></div>
+    <div id="timer"></div>
+    <div class="seg" id="secs" aria-label="Timer"><button type="button" data-s="0">No timer</button><button type="button" data-s="30">30</button><button type="button" data-s="60">60</button><button type="button" data-s="90">90</button></div>
+    <button class="tb go" type="button" id="bNew"></button>
+  </div>
+  <div class="play">
+    <section class="paper main">
+      <div class="target" id="target" aria-live="polite"></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="ops" id="ops"><button type="button" data-o="+" aria-label="add">+</button><button type="button" data-o="-" aria-label="subtract">&minus;</button><button type="button" data-o="*" aria-label="multiply">&times;</button><button type="button" data-o="/" aria-label="divide">&divide;</button></div>
+    </section>
+    <section class="paper side">
+      <h2>Working</h2>
+      <div class="lines" id="lines"></div>
+      <div class="msg" id="msg"></div>
+    </section>
+  </div>
+  <div class="paper tray no-print">
+    <button class="tb" type="button" id="bUndo"></button>
+    <button class="tb" type="button" id="bAgain"></button>
+    <button class="tb aqua" type="button" id="bSolve"></button>
+  </div>
+</main>
+<script src="../shared/tool.js?v=1"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM, SYM = { '+': '+', '-': '\u2212', '*': '\u00d7', '/': '\u00f7' };
+  const st = Object.assign({ level: 2, big: 2, secs: 0 }, MCM.store.get('target', {}));
+  let game = null, tiles = [], hist = [], pickA = null, pickOp = null, solved = null;
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = arr => arr[rnd(0, arr.length - 1)];
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const apply = (a, o, b) => o === '+' ? a + b : o === '*' ? a * b : o === '-' ? (a > b ? a - b : null) : (b > 1 && a % b === 0 ? a / b : (b === 1 ? a : null));
+
+  /* a new game: choose the tiles, then build the target from them so there is always a way to do it */
+  function deal() {
+    let nums;
+    if (st.level === 1) nums = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, 4);
+    else if (st.level === 2) nums = [pick([25, 50, 75, 100]), ...shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 2, 5, 10]).slice(0, 4)];
+    else nums = [...shuffle([25, 50, 75, 100]).slice(0, st.big), ...shuffle([1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10]).slice(0, 6 - st.big)];
+    const [lo, hi, minSteps] = st.level === 1 ? [11, 60, 2] : st.level === 2 ? [50, 300, 2] : [101, 999, 3];
+    for (let tries = 0; tries < 4000; tries++) {
+      let pool = shuffle(nums), steps = 0, want = rnd(minSteps, nums.length - 1);
+      while (steps < want && pool.length > 1) { const a = pool.pop(), b = pool.pop(), big = Math.max(a, b), small = Math.min(a, b); const r = apply(big, pick(['+', '+', '*', '*', '-', '/']), small); if (r === null || r === 0 || r > 2000) { pool.push(a, b); pool = shuffle(pool); if (++steps > 12) break; continue; } pool.push(r); steps++; }
+      const t = pool[pool.length - 1];
+      if (t >= lo && t <= hi && !nums.includes(t) && steps >= minSteps) return { nums: nums.slice().sort((x, y) => y - x), target: t };
+    }
+    return { nums: nums.sort((x, y) => y - x), target: rnd(lo, hi) };
+  }
+  /* find the shortest way to make the target (or the closest number) */
+  function solve(nums, target) {
+    let best = { diff: Infinity, steps: [] };
+    for (let depth = 0; depth <= nums.length - 1 && best.diff !== 0; depth++) {
+      const seen = new Set();
+      (function rec(arr, steps) {
+        for (const v of arr) { const d = Math.abs(v - target); if (d < best.diff) best = { diff: d, steps: steps.slice() }; }
+        if (best.diff === 0 || steps.length >= depth) return;
+        const key = arr.slice().sort((a, b) => a - b).join(','); if (seen.has(key)) return; seen.add(key);
+        for (let i = 0; i < arr.length; i++) for (let j = i + 1; j < arr.length; j++) {
+          const a = Math.max(arr[i], arr[j]), b = Math.min(arr[i], arr[j]), rest = arr.filter((_, k) => k !== i && k !== j);
+          for (const o of ['+', '*', '-', '/']) { if ((o === '*' || o === '/') && b === 1) continue; const r = apply(a, o, b); if (r === null || r === 0 || r === a || r === b) continue; steps.push([a, o, b, r]); rec([...rest, r], steps); steps.pop(); if (best.diff === 0) return; }
+        }
+      })(nums, []);
+    }
+    /* keep only the steps that lead to the final number */
+    const need = new Map(); const out = []; let goal = best.steps.length ? null : null;
+    const final = best.steps.length ? best.steps.map(s => s[3]).reduce((p, c) => Math.abs(c - target) < Math.abs(p - target) ? c : p) : null;
+    if (final !== null) { const want = [final]; for (let i = best.steps.length - 1; i >= 0; i--) { const s = best.steps[i], k = want.indexOf(s[3]); if (k >= 0) { want.splice(k, 1); want.push(s[0], s[2]); out.unshift(s); } } }
+    return { diff: best.diff, steps: out };
+  }
+
+  function start(g) { game = g || deal(); tiles = game.nums.map((v, i) => ({ id: i, v, made: false })); hist = []; pickA = pickOp = null; solved = null; timer.stop(); if (st.secs) timer.start(st.secs); draw(); }
+  function draw() {
+    $('#target').innerHTML = `<small>Target</small>${game.target}`;
+    const hit = tiles.some(t => t.v === game.target);
+    $('#tiles').innerHTML = tiles.map(t => `<button type="button" class="tile-n${t.made ? ' made' : ''}${pickA === t.id ? ' on' : ''}${t.v === game.target ? ' hit' : ''}" data-id="${t.id}">${t.v}</button>`).join('');
+    $$('#ops button').forEach(b => { b.classList.toggle('on', pickOp === b.dataset.o); b.disabled = pickA === null || hit; });
+    $('#lines').innerHTML = (hist.length ? hist.map(h => `<div>${h.a} ${SYM[h.o]} ${h.b} = ${h.r}</div>`).join('') : '<p>Tap a number, then a sign, then another number. The two numbers join into a new tile.</p>')
+      + (solved ? `<p style="margin-top:.6rem">${solved.diff ? 'The closest I can find is ' + solved.diff + ' away:' : 'One way to do it:'}</p>` + (solved.steps.length ? solved.steps.map(s => `<div class="sol">${s[0]} ${SYM[s[1]]} ${s[2]} = ${s[3]}</div>`).join('') : '<div class="sol">One of the tiles is the nearest.</div>') : '');
+    const near = tiles.length ? Math.min(...tiles.map(t => Math.abs(t.v - game.target))) : null;
+    $('#msg').textContent = hit ? 'Spot on! You hit the target.' : hist.length ? `Closest tile so far is ${near} away.` : (st.secs ? 'The clock is running.' : 'Get as close to the target as you can.');
+    $$('#lev button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.l === st.level)); $$('#big button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.b === st.big)); $$('#secs button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === st.secs));
+    $('#big').hidden = $('#bigLab').hidden = st.level !== 3; $('#timer').hidden = !st.secs;
+    MCM.store.set('target', st); MCM.hash.set({ n: game.nums.join('.'), t: game.target });
+  }
+  $('#tiles').addEventListener('click', e => {
+    const b = e.target.closest('.tile-n'); if (!b) return; const id = +b.dataset.id;
+    if (pickA === null || pickOp === null) { pickA = id; pickOp = null; return draw(); }
+    if (id === pickA) { pickOp = null; return draw(); }
+    const A = tiles.find(t => t.id === pickA), B = tiles.find(t => t.id === id); let a = A.v, b2 = B.v;
+    if ((pickOp === '-' || pickOp === '/') && a < b2) { toast(pickOp === '-' ? 'Take the smaller number from the bigger one: tap the bigger number first.' : 'Tap the bigger number first to divide.'); return; }
+    const r = pickOp === '/' ? (b2 !== 0 && a % b2 === 0 ? a / b2 : null) : pickOp === '-' ? a - b2 : pickOp === '+' ? a + b2 : a * b2;
+    if (r === null) { toast(`${a} \u00f7 ${b2} is not a whole number.`); return; }
+    if (r === 0) { toast('That makes 0, which will not help.'); return; }
+    hist.push({ a, o: pickOp, b: b2, r, before: tiles.map(t => ({ ...t })) });
+    tiles = tiles.filter(t => t !== A && t !== B); const nid = Math.max(0, ...hist.map((_, i) => 100 + i)); tiles.push({ id: nid, v: r, made: true }); pickA = nid; pickOp = null;
+    if (r === game.target) { pickA = null; timer.pause(); }
+    draw();
+  });
+  $('#ops').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || pickA === null) return; pickOp = pickOp === b.dataset.o ? null : b.dataset.o; draw(); });
+  const timer = MCM.timer($('#timer'), { onEnd: () => toast('Time is up. How close did you get?') });
+  $('#lev').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.level = +b.dataset.l; start(); } });
+  $('#big').innerHTML = [0, 1, 2, 3, 4].map(v => `<button type="button" data-b="${v}">${v}</button>`).join('');
+  $('#big').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.big = +b.dataset.b; start(); } });
+  $('#secs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.secs = +b.dataset.s; timer.stop(); if (st.secs) timer.start(st.secs); draw(); } });
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.addEventListener('click', fn); };
+  btn('bNew', 'refresh', 'New game', () => start());
+  btn('bUndo', 'undo', 'Undo', () => { const h = hist.pop(); if (!h) return toast('Nothing to undo.'); tiles = h.before; pickA = pickOp = null; draw(); });
+  btn('bAgain', 'rotate', 'Start again', () => start(game));
+  btn('bSolve', 'eye', 'Show a way', () => { solved = solve(game.nums, game.target); timer.pause(); draw(); });
+  MCM.bar({
+    title: 'Target Number', link: () => MCM.hash.make({ n: game.nums.join('.'), t: game.target }), linkWhat: 'this exact game',
+    help: `<p>Use the number tiles and the four operations to make the target, or get as close as you can. You do not have to use every tile, and each tile can be used once.</p>
+      <h3>Playing</h3><ul><li>Tap a <b>number</b>, then a <b>sign</b>, then another <b>number</b>. The two tiles join into one new tile and the step is written under Working.</li><li><b>Undo</b> takes back the last step. <b>Start again</b> puts all the tiles back.</li><li><b>Show a way</b> finds the shortest route to the target. Every game dealt here has at least one.</li></ul>
+      <h3>For a class</h3><ul><li>Put it on the board and give everyone a minute on mini-whiteboards. Score on <b>closeness</b>: 10 points for spot on, 7 for within 5, 5 for within 10.</li><li>Ask a pupil to come up and tap in their method, or type it in as they explain.</li><li>The timer is off unless you choose 30, 60 or 90 seconds.</li><li><b>Easier</b> uses four small numbers, <b>Middle</b> adds one big number, and <b>Classic</b> is six tiles with a three-digit target.</li></ul>`
+  });
+  const h0 = MCM.hash.get(), n0 = (h0.n || '').split('.').map(Number).filter(v => v > 0 && v <= 100);
+  start(n0.length >= 3 && +h0.t > 0 ? { nums: n0.slice(0, 6), target: +h0.t } : null);
+  window.__test = { solve, deal, st };
+}
+</script>
+</body>
+</html>

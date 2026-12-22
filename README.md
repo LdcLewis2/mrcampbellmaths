@@ -11,6 +11,10 @@ GitHub Pages serves the files in this repository exactly as they are.
 | `gameshow/` | The Maths Game Show (setup page, host screen, pupil screen) |
 | `play/` | Short link for pupils: `mrcampbellmaths.com/play` |
 | `pirate/` | The Pirate Game: live game (`index.html`), paper-game caller (`caller.html`) and the A4 class sheet (PDF) |
+| `counters/`, `algebra-tiles/`, `fraction-wall/` | Manipulatives: double-sided counters, algebra tiles and a fraction wall |
+| `do-now/`, `three-levels/`, `practice-sheet/` | Question makers: the Do Now board, Bronze/Silver/Gold and the one-page practice sheet |
+| `target-number/`, `digit-dice/` | Two whole-class games that need no server |
+| `shared/` | Code the tools share: the question bank (`questions.js`), the top bar, pieces engine and skill picker (`tool.js`) and their look (`tool.css`) |
 | `docs/research.md` | The research the game design is based on |
 | `tests/` | Automated tests |
 | `.github/workflows/keepalive.yml` | A ping, four times a day, that stops the free live-play server going to sleep |
@@ -28,6 +32,28 @@ Each Pirate Game page is a single self-contained HTML file built from the source
 **What the live Pirate Game stores:** unlike the Game Show, it saves the game in the `pirate_games` table so the teacher's board can be refreshed or reopened mid-game.
 That saved game holds the pupils' first names, their grids and their gold. It can only be read with the teacher's private key (kept in the teacher's browser),
 and games are deleted automatically 30 days after they were last used.
+
+## The manipulatives, question makers and small games
+
+These pages need no server and store nothing about pupils. Each is one `index.html` in its own folder, using the shared files in `shared/`.
+
+- **The question bank** (`shared/questions.js`) makes every generated question on the site. It has 34 topics, each at three levels
+  (Bronze, Silver, Gold), which makes 102 "skills". Each skill is tagged with the school year it is usually first taught, which is how the
+  "taught by the end of Year 6" lists work. To add a topic, copy one of the `def(...)` blocks, give it a new id, and add its years to `YEAR`.
+- **Codes.** A five-letter code plus the chosen skills always gives the same questions, so a starter or sheet can be reopened later, and the
+  link button on every page copies a link that restores exactly what is on screen. Nothing is sent anywhere: it is all in the link.
+- **Pieces** (`MCM.Pieces` in `shared/tool.js`) is the engine behind the counters and tiles: dragging, tapping to choose, flipping,
+  snapping, undo and printing. A new manipulative mostly needs a list of piece types and how to draw them.
+- **What is remembered.** Settings such as the last year group, a Do Now set saved for a class, or the last sheet layout are kept in the
+  browser's own storage on that device only.
+
+Tests for these:
+
+```
+node --test tests/questions.test.mjs    # the question bank: every skill, with answers re-worked by a second method
+python3 tests/serve.py 8765 &           # then, with Playwright installed:
+python3 tests/tools.py                  # every tool in a real browser, at board, laptop and phone sizes
+```
 
 ## The Maths Game Show
 

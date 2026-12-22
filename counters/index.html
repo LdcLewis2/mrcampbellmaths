@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Double-sided counters | Mr Campbell Maths</title>
+<meta name="description" content="Free double-sided counters for negative numbers: zero pairs, flipping, a running total and questions to model. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=1">
+<style>
+  .readout .cnt { display: inline-flex; align-items: center; gap: .3em; }
+  .readout .dot { width: .8em; height: .8em; }
+  .readout .sum b { font-weight: 400; background: var(--yellow); border-radius: .3em; padding: 0 .3em; border: .08em solid var(--line); }
+  .setout { display: grid; gap: .9rem; }
+  .setout .row b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; min-width: 7.5rem; }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage manip">
+  <div class="paper prompt no-print" id="prompt" hidden></div>
+  <div class="paper desk">
+    <div class="work grid" id="work" aria-label="Counters"></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print" id="tray">
+    <div class="grp">
+      <div class="tray-pc" data-t="pos" role="button" tabindex="0" aria-label="Add a positive counter"><svg width="40" height="40" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="#ffc93c" stroke="#0a0e27" stroke-width="7"/><path d="M50 27v46M27 50h46" stroke="#0a0e27" stroke-width="10" stroke-linecap="round"/></svg><span>Positive</span></div>
+      <div class="tray-pc" data-t="neg" role="button" tabindex="0" aria-label="Add a negative counter"><svg width="40" height="40" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="#e5383b" stroke="#0a0e27" stroke-width="7"/><path d="M27 50h46" stroke="#fff" stroke-width="10" stroke-linecap="round"/></svg><span>Negative</span></div>
+      <div class="tray-pc" data-t="pos" data-extra="neg" role="button" tabindex="0" aria-label="Add a zero pair"><svg width="72" height="40" viewBox="0 0 180 100"><circle cx="50" cy="50" r="45" fill="#ffc93c" stroke="#0a0e27" stroke-width="7"/><path d="M50 27v46M27 50h46" stroke="#0a0e27" stroke-width="10" stroke-linecap="round"/><circle cx="130" cy="50" r="45" fill="#e5383b" stroke="#0a0e27" stroke-width="7"/><path d="M107 50h46" stroke="#fff" stroke-width="10" stroke-linecap="round"/></svg><span>Zero pair</span></div>
+    </div>
+    <div class="grp">
+      <button class="tb" type="button" id="bFlip"></button>
+      <button class="tb" type="button" id="bCopy"></button>
+      <button class="tb" type="button" id="bBin"></button>
+    </div>
+    <div class="grp">
+      <button class="tb aqua" type="button" id="bPairs"></button>
+      <button class="tb" type="button" id="bTidy"></button>
+      <button class="tb" type="button" id="bSet"></button>
+    </div>
+    <div class="grp">
+      <button class="tb" type="button" id="bCover" aria-pressed="false"></button>
+      <button class="tb" type="button" id="bQ" aria-pressed="false"></button>
+      <button class="tb" type="button" id="bUndo"></button>
+      <button class="tb red" type="button" id="bClear"></button>
+    </div>
+  </div>
+</main>
+<script src="../shared/questions.js?v=1"></script>
+<script src="../shared/tool.js?v=1"></script>
+<script>
+{
+  const { $, icon, toast } = MCM, M = '\u2212';
+  const disc = (fill, ink, plus) => () => `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="${fill}" stroke="#0a0e27" stroke-width="7"/><path d="${plus ? 'M50 27v46M27 50h46' : 'M27 50h46'}" stroke="${ink}" stroke-width="10" stroke-linecap="round"/></svg>`;
+  const P = MCM.Pieces({
+    work: $('#work'), tray: $('#tray'), unitsMin: 9, snap: 'grid', grid: .25, gap: .2,
+    types: { pos: { name: 'positive counter', w: 1.5, h: 1.5, svg: disc('#ffc93c', '#0a0e27', true) }, neg: { name: 'negative counter', w: 1.5, h: 1.5, svg: disc('#e5383b', '#fff', false) } },
+    flip: t => t === 'pos' ? 'neg' : 'pos',
+    onChange: readout
+  });
+  let covered = false;
+  function readout() {
+    const p = P.list.filter(c => c.t === 'pos').length, n = P.list.length - p, tot = p - n, el = $('#readout');
+    MCM.hash.set({ p: P.save() });
+    el.classList.toggle('covered', covered && P.list.length > 0);
+    if (!P.list.length) { el.innerHTML = '<small>Tap a counter below to add it, or drag it onto the paper.</small>'; return; }
+    const dot = (c) => `<svg class="dot" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="${c}" stroke="#0a0e27" stroke-width="10"/></svg>`;
+    const sum = p && n ? `${p} + (${M}${n}) = ` : '';
+    el.innerHTML = `<span class="cnt">${dot('#ffc93c')}${p}</span><span class="cnt">${dot('#e5383b')}${n}</span><span class="sum">${sum}<b>${tot < 0 ? M + (-tot) : tot}</b></span><span class="cover-msg">Total hidden. What will it be?</span>`;
+  }
+  /* arrange in rows: positives on top, negatives underneath, so the zero pairs line up */
+  function tidy(step = true) {
+    if (!P.list.length) return; if (step) P.step();
+    const d = 1.5, g = .2, per = Math.max(1, Math.min(10, Math.floor((P.W / P.U - .8) / (d + g)))), pos = P.list.filter(c => c.t === 'pos'), neg = P.list.filter(c => c.t === 'neg');
+    pos.forEach((c, i) => P.moveTo(c, .5 + (i % per) * (d + g), .5 + Math.floor(i / per) * (d + g)));
+    const y0 = .5 + Math.ceil(pos.length / per) * (d + g) + (pos.length ? .3 : 0);
+    neg.forEach((c, i) => P.moveTo(c, .5 + (i % per) * (d + g), y0 + Math.floor(i / per) * (d + g)));
+    P.changed();
+  }
+  /* each positive finds its nearest negative; they slide together and cancel out */
+  function zeroPairs() {
+    const pos = P.list.filter(c => c.t === 'pos'), neg = P.list.filter(c => c.t === 'neg'), pairs = [];
+    if (!pos.length || !neg.length) return toast('A zero pair needs one positive and one negative counter.');
+    while (pos.length && neg.length) { let best = null; pos.forEach((a, i) => neg.forEach((b, j) => { const dd = Math.hypot(a.x - b.x, a.y - b.y); if (!best || dd < best[2]) best = [i, j, dd]; })); pairs.push([pos.splice(best[0], 1)[0], neg.splice(best[1], 1)[0]]); }
+    P.step(); pairs.forEach(([a, b]) => P.moveTo(b, a.x + .35, a.y));
+    setTimeout(() => { P.remove(pairs.flat(), true, true); toast(pairs.length === 1 ? '1 zero pair removed' : pairs.length + ' zero pairs removed'); }, 420);
+  }
+  function setOut(p, n) { P.step(); P.load('', true); for (let i = 0; i < p; i++) P.put('pos', .5, .5); for (let i = 0; i < n; i++) P.put('neg', .5, .5); tidy(false); }
+
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bFlip', 'flip', 'Flip', () => { if (!P.list.length) return; const all = !P.sel.size; P.flipChosen(); if (all) toast('Every counter flipped. Tap counters first to flip only some.'); });
+  btn('bCopy', 'copy', 'Copy', () => { if (!P.copyChosen()) toast('Tap the counters you want to copy first.'); });
+  btn('bBin', 'bin', 'Bin', () => { if (!P.binChosen()) toast('Tap the counters you want to bin first, or drag them down here.'); });
+  btn('bPairs', 'pairs', 'Remove zero pairs', zeroPairs);
+  btn('bTidy', 'tidy', 'Line up', () => tidy());
+  btn('bUndo', 'undo', 'Undo', () => { if (!P.undo()) toast('Nothing to undo.'); });
+  btn('bClear', 'x', 'Clear', () => P.clear());
+  btn('bCover', 'eyeoff', 'Hide total', () => { covered = !covered; $('#bCover').setAttribute('aria-pressed', covered); readout(); });
+  const prompt = MCM.prompt($('#prompt'), { key: 'counters', topics: ['neg'], onToggle: on => $('#bQ').setAttribute('aria-pressed', on) });
+  btn('bQ', 'q', 'Question', () => prompt.toggle());
+  btn('bSet', 'grid', 'Set out', () => {
+    const close = MCM.sheet('Set out counters', `<div class="setout"><div class="row"><b>Positive</b><input class="inp num" id="sp" type="number" min="0" max="30" value="5" inputmode="numeric"></div><div class="row"><b>Negative</b><input class="inp num" id="sn" type="number" min="0" max="30" value="3" inputmode="numeric"></div><div class="row"><button class="tb go" type="button" id="sgo">Set them out</button></div><p>This replaces what is on the paper. Undo brings it back.</p></div>`);
+    $('#sgo').addEventListener('click', () => { setOut(MCM.clamp(+$('#sp').value || 0, 0, 30), MCM.clamp(+$('#sn').value || 0, 0, 30)); close(); });
+  });
+  MCM.$$('.tray-pc').forEach(t => t.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); P.add(t.dataset.t, t.dataset.extra || ''); } }));
+
+  MCM.bar({
+    title: 'Double-sided counters', print: true, link: () => MCM.hash.make({ p: P.save() }), linkWhat: 'these counters',
+    help: `<p>Yellow counters are worth <b>+1</b> and red counters are worth <b>${M}1</b>. One of each makes a <b>zero pair</b>.</p>
+      <h3>Moving counters</h3><ul><li><b>Tap</b> a counter in the tray to add it, or <b>drag</b> it onto the paper.</li><li><b>Drag</b> a counter to move it. Drag it back down to the tray to bin it.</li><li><b>Tap</b> counters to choose them, or drag a box around several. Then use Flip, Copy or Bin.</li><li><b>Double-tap</b> a counter to flip it over.</li></ul>
+      <h3>Buttons</h3><ul><li><b>Remove zero pairs</b> slides each positive onto a negative and takes both away.</li><li><b>Line up</b> puts positives above negatives so the pairs are easy to see.</li><li><b>Set out</b> lays out the numbers of counters you ask for.</li><li><b>Hide total</b> covers the calculation so pupils can predict first.</li><li><b>Question</b> gives a calculation to model, at three levels.</li></ul>
+      <h3>Sharing</h3><p>The link button at the top copies a link that opens these exact counters, so you can set a board up before the lesson. Nothing is saved or sent anywhere.</p>`
+  });
+  const start = MCM.hash.get().p; if (start) P.load(start); else readout();
+}
+</script>
+</body>
+</html>
