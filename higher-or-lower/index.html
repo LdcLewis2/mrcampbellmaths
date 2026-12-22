@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Higher or Lower | Mr Campbell Maths</title>
+<meta name="description" content="A free probability game for maths lessons: before guessing whether the next card is higher or lower, every pupil works out the probability. Shown as a fraction, decimal and percentage. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=2">
+<style>
+  .stage.hl { grid-template-rows: auto minmax(0, 1fr); }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .play { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 1fr); gap: .6rem; min-height: 0; }
+  .table { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .6rem; padding: .8rem; min-height: 0; justify-items: center; }
+  .streak { font-family: var(--display); font-size: clamp(1.2rem, 3.4vh, 1.9rem); }
+  .streak b { font-weight: 400; background: var(--yellow); border: .1em solid var(--line); border-radius: .3em; padding: 0 .35em; }
+  .cards { display: flex; gap: clamp(.6rem, 3vw, 2rem); align-items: center; justify-content: center; min-height: 0; height: 100%; }
+  .card { height: min(100%, 22rem); aspect-ratio: 5 / 7; border: .3rem solid var(--line); border-radius: 1.2rem; background: #fff; display: grid; place-items: center; font-family: var(--display); font-size: clamp(3rem, 20vh, 9rem); line-height: 1; color: var(--line); box-shadow: 0 .5rem 0 var(--line); min-width: 0; }
+  .card.back { background: repeating-linear-gradient(45deg, #3d8bff 0 1rem, #2f6fd6 1rem 2rem); color: #fff; }
+  .card.good { background: #d9f7e6; animation: pop .35s; } .card.bad { background: #ffd9da; animation: wobble .25s 2; }
+  .choose { display: flex; gap: .7rem; flex-wrap: wrap; justify-content: center; align-items: center; min-height: 3.6rem; }
+  .side { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; overflow: hidden; }
+  .side h2 { font-family: var(--display); font-weight: 400; font-size: 1.2rem; padding: .5rem .8rem; border-bottom: .12rem solid #0a0e2722; }
+  .prob { padding: .7rem .8rem; background: #fff; border-bottom: .12rem solid #0a0e2722; display: grid; gap: .5rem; }
+  .prob .line { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; font-family: var(--display); font-size: clamp(1.15rem, 3.2vh, 1.8rem); line-height: 1.2; }
+  .prob .line small { font-family: var(--body); font-size: .55em; font-weight: 700; color: #4a5285; min-width: 5.2em; }
+  .prob p { font-weight: 600; color: #2b3270; line-height: 1.4; }
+  .left { padding: .7rem .8rem; overflow: auto; }
+  .left .lab { display: block; margin-bottom: .4rem; }
+  .pack { display: flex; flex-wrap: wrap; gap: .3rem; }
+  .pack span { width: 2.3rem; height: 3rem; display: grid; place-items: center; border: .12rem solid var(--line); border-radius: .45rem; background: #fff; font-family: var(--display); font-size: 1.15rem; }
+  .pack span.gone { opacity: .22; text-decoration: line-through; }
+  .pack span.cur { background: var(--yellow); }
+  .pack span.hi { background: #d9f7e6; } .pack span.lo { background: #ffe0c4; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .play { grid-template-columns: 1fr; } .cards { height: 13rem; } .top .t { display: none; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage hl">
+  <div class="paper top no-print">
+    <span class="lab">Pack</span><div class="seg" id="size"><button type="button" data-n="10">1 to 10</button><button type="button" data-n="13">1 to 13</button><button type="button" data-n="20">1 to 20</button></div>
+    <label class="chk"><input type="checkbox" id="show"> Show which cards are left</label>
+    <button class="tb go" type="button" id="bNew"></button>
+  </div>
+  <div class="play">
+    <section class="paper table">
+      <div class="streak" id="streak" aria-live="polite"></div>
+      <div class="cards"><div class="card" id="cur"></div><div class="card back" id="nxt">?</div></div>
+      <div class="choose" id="choose"></div>
+    </section>
+    <section class="paper side">
+      <h2>The probability</h2>
+      <div class="prob" id="prob"></div>
+      <div class="left"><span class="lab" id="leftLab"></span><div class="pack" id="pack"></div></div>
+    </section>
+  </div>
+</main>
+<script src="../shared/tool.js?v=2"></script>
+<script>
+{
+  const { $, $$, icon } = MCM;
+  const st = Object.assign({ size: 10, show: true }, MCM.store.get('higherlower', {}));
+  let deck = [], cur = null, nxt = null, phase = 'think', streak = 0, last = null;     // phase: think -> prob -> result
+  const gcd = (a, b) => b ? gcd(b, a % b) : a, F = (a, b) => `<span class="frac"><span>${a}</span><span>${b}</span></span>`;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function fresh() { deck = shuffle(Array.from({ length: st.size }, (_, i) => i + 1)); cur = deck.pop(); nxt = null; phase = 'think'; streak = 0; last = null; draw(); }
+  const counts = () => ({ hi: deck.filter(c => c > cur).length, lo: deck.filter(c => c < cur).length, n: deck.length });
+  const three = (k, n) => { if (!n) return ''; const g = gcd(k, n) || 1, simp = k === 0 ? '0' : k === n ? '1' : F(k / g, n / g); return `${F(k, n)}${g > 1 && k !== 0 && k !== n ? ` = ${simp}` : k === 0 || k === n ? ` = ${simp}` : ''} = ${+(k / n).toFixed(3)} = ${+(100 * k / n).toFixed(1)}%`; };
+  function draw() {
+    const c = counts(), best = MCM.store.get('higherlower.best' + st.size, 0), done = !deck.length && phase !== 'result';
+    $('#cur').textContent = cur; $('#cur').className = 'card';
+    const n = $('#nxt'); n.className = 'card' + (phase === 'result' ? (last ? ' good' : ' bad') : ' back'); n.textContent = phase === 'result' ? nxt : '?';
+    $('#streak').innerHTML = `Streak: <b>${streak}</b>${best ? ` &nbsp;<small style="font-family:var(--body);font-size:.55em;font-weight:700;color:#4a5285">best ${best}</small>` : ''}`;
+    $('#choose').innerHTML = done ? `<b style="font-family:var(--display);font-weight:400;font-size:1.3rem">That is the whole pack. Final streak ${streak}.</b>`
+      : phase === 'think' ? `<button class="tb aqua" type="button" data-a="prob">${icon('eye')}<span>Show the probability</span></button><span style="font-weight:700;color:#4a5285">First, everyone writes down P(higher).</span>`
+      : phase === 'prob' ? `<button class="btn btn-go" type="button" data-a="hi">Higher</button><button class="btn" type="button" data-a="lo">Lower</button>`
+      : `<b style="font-family:var(--display);font-weight:400;font-size:1.3rem">${last ? 'Yes!' : 'No. The streak is broken.'}</b><button class="btn btn-go" type="button" data-a="next">${deck.length ? 'Next card' : 'Finish'}</button>`;
+    $('#prob').innerHTML = phase === 'think' ? `<p>There ${c.n === 1 ? 'is 1 card' : 'are ' + c.n + ' cards'} left. How many of them are higher than ${cur}?</p>`
+      : `<div class="line"><small>P(higher)</small>${three(phase === 'result' ? last_c.hi : c.hi, phase === 'result' ? last_c.n : c.n)}</div><div class="line"><small>P(lower)</small>${three(phase === 'result' ? last_c.lo : c.lo, phase === 'result' ? last_c.n : c.n)}</div>`;
+    $('#leftLab').textContent = st.show ? 'Cards in the pack' : 'Cards left are hidden'; $('#show').checked = st.show;
+    $('#pack').innerHTML = st.show ? Array.from({ length: st.size }, (_, i) => { const v = i + 1, inDeck = deck.includes(v) || (phase === 'result' && v === nxt && false); return `<span class="${v === cur ? 'cur' : !inDeck ? 'gone' : phase !== 'think' ? (v > cur ? 'hi' : 'lo') : ''}">${v}</span>`; }).join('') : '';
+    $$('#size button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === st.size)); MCM.store.set('higherlower', st);
+  }
+  let last_c = null;
+  $('#choose').addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+    if (a === 'prob') phase = 'prob';
+    if (a === 'hi' || a === 'lo') { last_c = counts(); nxt = deck.pop(); last = a === 'hi' ? nxt > cur : nxt < cur; streak = last ? streak + 1 : 0; if (streak > MCM.store.get('higherlower.best' + st.size, 0)) MCM.store.set('higherlower.best' + st.size, streak); phase = 'result'; }
+    if (a === 'next') { cur = nxt; nxt = null; phase = 'think'; }
+    draw();
+  });
+  $('#size').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.size = +b.dataset.n; fresh(); } });
+  $('#show').addEventListener('change', e => { st.show = e.target.checked; draw(); });
+  $('#bNew').innerHTML = icon('refresh') + '<span class="t">New pack</span>'; $('#bNew').addEventListener('click', fresh);
+  MCM.bar({
+    title: 'Higher or Lower',
+    help: `<p>The pack holds one of each number. A card is turned over, and the class decides whether the next one will be higher or lower. The twist: <b>everyone writes the probability first</b>.</p>
+      <h3>Each turn</h3><ul><li>Pupils write P(higher) on a whiteboard as a fraction. With the cards left showing, they can count; with them hidden, they must keep track.</li><li><b>Show the probability</b> gives it as a fraction, a decimal and a percentage, for higher and for lower.</li><li>The class votes, you press <b>Higher</b> or <b>Lower</b>, and the card is turned.</li><li>The <b>streak</b> is the class score. A wrong call sets it back to zero, and the pack carries on.</li></ul>
+      <h3>Good questions</h3><ul><li>"The probability of higher is ${'\u2154'}. Does that mean it will be higher?"</li><li>"Why do the two probabilities always add up to 1?"</li><li>"The 10 has gone. How does that change things for the rest of the pack?"</li></ul>`
+  });
+  fresh();
+}
+</script>
+</body>
+</html>

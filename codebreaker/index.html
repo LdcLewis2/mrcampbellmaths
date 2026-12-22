@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codebreaker maker | Mr Campbell Maths</title>
+<meta name="description" content="Make a self-checking maths codebreaker in seconds: choose the skills, pick a joke or type your own message, and print one A4 page with answers. Free, no login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=2">
+<style>
+  .maker { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); align-items: start; }
+  .ctl { padding: .9rem; display: grid; gap: .85rem; position: sticky; top: .7rem; }
+  .ctl .f { display: grid; gap: .3rem; }
+  .ctl .inp { width: 100%; }
+  .ctl small { color: #4a5285; font-weight: 600; line-height: 1.35; }
+  .skl { display: grid; gap: .3rem; }
+  .skl .it { display: flex; align-items: center; gap: .5rem; background: #fff; border: .1rem solid #0a0e2733; border-radius: .6rem; padding: .3rem .3rem .3rem .6rem; font-size: .88rem; line-height: 1.25; }
+  .skl .it span:nth-child(2) { flex: 1; }
+  .skl .it button { border: 0; background: none; color: #c62828; width: 2.2rem; height: 2.2rem; display: grid; place-items: center; flex: none; padding: 0; }
+  .skl .it button svg { width: 1.1rem; height: 1.1rem; }
+  .ctl .code { font-family: var(--display); font-size: 1.15rem; letter-spacing: .12em; width: 6.2rem; text-align: center; text-transform: uppercase; }
+  .pv { display: grid; gap: 1rem; justify-items: center; min-width: 0; }
+  .pv-note { color: var(--muted); font-size: .9rem; text-align: center; }
+  .frame { position: relative; box-shadow: 0 .5rem 1.4rem #0008; background: #fff; }
+  .a4 { width: 210mm; height: 297mm; padding: 11mm 12mm 9mm; background: #fff; color: #000; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; gap: 3.5mm; font-family: var(--body); transform-origin: top left; position: absolute; left: 0; top: 0; overflow: hidden; }
+  .a4 .hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 6mm; border-bottom: .5mm solid #000; padding-bottom: 2mm; }
+  .a4 .hd h2 { font-family: var(--display); font-weight: 400; font-size: 17pt; line-height: 1.1; }
+  .a4 .hd .nd { font-size: 10pt; white-space: nowrap; }
+  .a4 .hd .nd i { display: inline-block; border-bottom: .3mm solid #000; width: 46mm; margin-left: 1mm; }
+  .a4 .joke { font-size: 12.5pt; font-weight: 600; line-height: 1.35; }
+  .a4 .joke small { display: block; font-size: 9.5pt; font-weight: 400; margin-top: 1mm; }
+  .a4 .qs { display: grid; gap: 1.8mm 3mm; min-height: 0; }
+  .a4 .qb { border: .3mm solid #000; border-radius: 1.2mm; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2mm; padding: 0 1.5mm 0 2mm; min-height: 0; overflow: hidden; font-size: var(--qf, 11pt); line-height: 1.2; }
+  .a4 .qb b { font-family: var(--display); font-weight: 400; }
+  .a4 .qb .q { font-weight: 600; }
+  .a4 .qb .q .ins { font-weight: 400; font-size: .8em; color: #333; }
+  .a4 .qb .ab { width: 17mm; height: 70%; min-height: 6mm; border: .25mm dashed #555; border-radius: 1mm; }
+  .a4 .q i { font-family: Georgia, 'Times New Roman', serif; font-size: 1.08em; }
+  .a4 .key { border: .4mm solid #000; border-radius: 1.5mm; padding: 2mm; }
+  .a4 .key h3 { font-family: var(--display); font-weight: 400; font-size: 10.5pt; margin-bottom: 1.2mm; }
+  .a4 .key .kk { display: grid; grid-template-columns: repeat(var(--kc, 8), minmax(0, 1fr)); gap: 1mm; }
+  .a4 .key .kk div { border: .25mm solid #777; border-radius: 1mm; text-align: center; padding: .7mm .3mm; font-size: 9.5pt; line-height: 1.2; overflow: hidden; }
+  .a4 .key .kk b { display: block; font-family: var(--display); font-weight: 400; font-size: 11pt; border-top: .2mm solid #bbb; margin-top: .5mm; }
+  .a4 .msg { display: flex; flex-wrap: wrap; gap: 2mm 6mm; align-items: flex-end; }
+  .a4 .msg .w { display: flex; gap: 1.2mm; }
+  .a4 .msg .l { width: 8.5mm; text-align: center; }
+  .a4 .msg .l i { display: block; height: 9mm; border-bottom: .5mm solid #000; font-style: normal; font-family: var(--display); font-size: 15pt; line-height: 9mm; }
+  .a4 .msg .l small { font-size: 7.5pt; color: #333; }
+  .a4 .ft { display: flex; justify-content: space-between; font-size: 7.5pt; color: #444; }
+  .a4.ansp .al { display: grid; gap: 1.2mm 8mm; align-content: start; font-size: 11pt; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .a4.ansp .al div { display: flex; gap: 2.5mm; align-items: baseline; border-bottom: .2mm solid #ccc; padding: .8mm 0; min-width: 0; }
+  .a4.ansp .al b { font-family: var(--display); font-weight: 400; min-width: 7mm; }
+  .a4.ansp .al em { margin-left: auto; font-style: normal; font-family: var(--display); }
+  @media (max-width: 54rem) { .maker { grid-template-columns: 1fr; } .ctl { position: static; } }
+  @media print { @page { size: A4; margin: 0; } .ctl, .pv-note { display: none !important; } .stage, .pv { display: block; padding: 0; } .frame { box-shadow: none; width: auto !important; height: auto !important; } .a4 { transform: none !important; position: relative; break-after: page; } .a4:last-child { break-after: auto; } }
+</style>
+</head>
+<body class="tool">
+<header id="bar"></header>
+<main class="stage maker">
+  <section class="paper ctl no-print" aria-label="Codebreaker settings">
+    <div class="f"><span class="lab">Skills</span><div class="skl" id="skl"></div><button class="tb" type="button" id="bAdd"></button></div>
+    <div class="f"><label class="lab" for="jq">The joke or question</label><input class="inp" id="jq" maxlength="90"></div>
+    <div class="f"><label class="lab" for="msg">The hidden answer</label><input class="inp" id="msg" maxlength="40" style="text-transform:uppercase"><small id="count"></small></div>
+    <div class="row"><button class="tb" type="button" id="bJoke"></button></div>
+    <div class="f"><label class="chk"><input type="checkbox" id="ans"> Answers on page 2</label></div>
+    <div class="row"><button class="tb go" type="button" id="bPrint"></button><button class="tb" type="button" id="bNew"></button></div>
+    <div class="row"><span class="lab">Code</span><input class="inp code" id="code" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Code for these questions"></div>
+  </section>
+  <section class="pv" id="pv" aria-label="Preview"></section>
+</main>
+<script src="../shared/questions.js?v=2"></script>
+<script src="../shared/tool.js?v=2"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM;
+  const JOKES = [['Why was six afraid of seven?', 'SEVEN ATE NINE'], ['What do you call friends who love maths?', 'ALGEBROS'], ['Why did the two fours skip lunch?', 'THEY ALREADY EIGHT'], ['What is an owl\u2019s favourite kind of maths?', 'OWLGEBRA'], ['Why is the obtuse triangle always upset?', 'IT IS NEVER RIGHT'], ['What did the zero say to the eight?', 'NICE BELT'], ['Which king loved fractions?', 'HENRY THE EIGHTH'], ['Why should you never argue with a ninety degree angle?', 'IT IS ALWAYS RIGHT'], ['What do you get if you cross a maths teacher with a clock?', 'ARITHMA TICK'], ['Why did the pupil wear glasses in maths?', 'TO IMPROVE DI VISION'], ['Which snake is best at sums?', 'AN ADDER'], ['What do mathematicians eat at Halloween?', 'PUMPKIN PI'], ['Why was the maths book sad?', 'IT HAD TOO MANY PROBLEMS'], ['What do you call a number that cannot keep still?', 'A ROAMIN NUMERAL']];
+  const first = JOKES[Math.floor(Math.random() * JOKES.length)];
+  const st = Object.assign({ skills: ['mult.1', 'div.1'], ans: true }, MCM.store.get('codebreaker', {})); st.jq = first[0]; st.msg = first[1]; st.code = MCM.code.random();
+  const h0 = MCM.hash.get();
+  if (h0.k) { const ks = h0.k.split(',').filter(id => QB.skill(id)); if (ks.length) st.skills = ks.slice(0, 8); }
+  if (h0.c && MCM.code.clean(h0.c).length === 5) st.code = MCM.code.clean(h0.c); if (h0.m) { st.msg = h0.m; st.jq = h0.q || ''; }
+  st.skills = st.skills.filter(id => QB.skill(id)); if (!st.skills.length) st.skills = ['mult.1'];
+  const clean = m => String(m).toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim();
+  const link = () => ({ k: st.skills.join(','), c: st.code, q: st.jq, m: clean(st.msg) });
+
+  /* one question for each letter of the message; every answer is different, so the key is never ambiguous */
+  function build() {
+    const msg = clean(st.msg), letters = msg.replace(/ /g, '').split('').slice(0, 24), seen = new Set(), qs = [];
+    letters.forEach((ch, i) => { const id = st.skills[i % st.skills.length], k = QB.skill(id); let q, salt = 0; do { q = QB.one(k.t, k.L, QB.rng(QB.seedFromText(`${st.code}|cb|${i}|${id}|${salt}`))); salt++; } while (seen.has(QB.strip(q.a)) && salt < 60); seen.add(QB.strip(q.a)); qs.push({ ...q, letter: ch }); });
+    const r = QB.rng(QB.seedFromText(st.code + '|key')), key = r.shuffle(qs.map(q => ({ a: q.a, letter: q.letter })));
+    return { msg, letters, qs, key, clash: seen.size < qs.length };
+  }
+  function draw() {
+    const b = build(), n = b.qs.length, wordy = b.qs.some(q => QB.strip(q.q).length > 26), cols = wordy ? 2 : 3, rows = Math.ceil(n / cols);
+    const sameIns = n && b.qs.every(q => q.ins && q.ins === b.qs[0].ins) ? b.qs[0].ins : '';
+    const longA = Math.max(0, ...b.key.map(k => QB.strip(k.a).length)), kc = longA > 9 ? 6 : longA > 5 ? 8 : 12;
+    const head = extra => `<div class="hd"><h2>Codebreaker${extra || ''}</h2>${extra ? '' : '<div class="nd">Name<i></i></div>'}</div>`;
+    const foot = `<div class="ft"><span>mrcampbellmaths.com</span><span>Code ${st.code}</span></div>`;
+    let i = 0; const words = b.msg.split(' ').map(w => w.split('').filter(() => i < 24).map(() => ++i));
+    const blanks = fill => `<div class="msg">${words.filter(w => w.length).map(w => `<div class="w">${w.map(k => `<div class="l"><i>${fill ? b.letters[k - 1] : ''}</i><small>${k}</small></div>`).join('')}</div>`).join('')}</div>`;
+    let html = `<div class="frame"><div class="a4" style="--qf:${rows > 9 ? 10 : 11.5}pt;--kc:${kc}">${head()}<div class="joke">${esc(st.jq)}<small>Answer each question${sameIns ? ` (${sameIns.toLowerCase()})` : ''}. Find your answer in the key to get a letter, and write the letter above the question number at the bottom.</small></div>`
+      + `<div class="qs" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">${b.qs.map((q, j) => `<div class="qb"><b>${j + 1}</b><span class="q">${q.ins && !sameIns ? `<span class="ins">${q.ins}:</span> ` : ''}${q.q}</span><span class="ab"></span></div>`).join('')}</div>`
+      + `<div class="key"><h3>Key</h3><div class="kk">${b.key.map(k => `<div><span class="q">${k.a}</span><b>${k.letter}</b></div>`).join('')}</div></div>${blanks(false)}${foot}</div></div>`;
+    if (st.ans) html += `<div class="frame"><div class="a4 ansp" style="grid-template-rows:auto auto minmax(0,1fr) auto auto">${head(' \u2013 answers')}<div class="joke">${esc(st.jq)}</div><div class="al">${b.qs.map((q, j) => `<div><b>${j + 1}</b><span class="q">${q.a}</span><em>${q.letter}</em></div>`).join('')}</div>${blanks(true)}${foot}</div></div>`;
+    $('#pv').innerHTML = `<p class="pv-note no-print">${n ? 'If a pupil\u2019s message does not make sense, one of their answers is wrong: that is the self-check.' : 'Type a hidden answer to begin.'}${b.clash ? ' Some answers repeat: add a skill or press New questions.' : ''}</p>` + (n ? html : '');
+    scale(); controls(b); MCM.store.set('codebreaker', { skills: st.skills, ans: st.ans }); MCM.hash.set(link());
+  }
+  function scale() { const avail = $('#pv').clientWidth; $$('.frame').forEach(f => { const a = f.firstElementChild, w = a.offsetWidth, h = a.offsetHeight, k = Math.min(1, avail / w); a.style.transform = `scale(${k})`; f.style.width = w * k + 'px'; f.style.height = h * k + 'px'; }); }
+  window.addEventListener('resize', scale);
+  function controls(b) {
+    if (document.activeElement !== $('#jq')) $('#jq').value = st.jq; if (document.activeElement !== $('#msg')) $('#msg').value = st.msg; $('#ans').checked = st.ans; $('#code').value = st.code;
+    const total = clean(st.msg).replace(/ /g, '').length; $('#count').textContent = `${Math.min(total, 24)} letters, so ${Math.min(total, 24)} questions.${total > 24 ? ' Only the first 24 letters fit on a page.' : ''}`;
+    $('#skl').innerHTML = st.skills.map((id, i) => `<div class="it">${MCM.medal(QB.skill(id).L)}<span>${esc(MCM.skillName(id))}</span>${st.skills.length > 1 ? `<button type="button" data-rm="${i}" aria-label="Remove this skill">${icon('x')}</button>` : ''}</div>`).join('');
+  }
+  $('#jq').addEventListener('input', e => { st.jq = e.target.value; draw(); });
+  $('#msg').addEventListener('input', e => { st.msg = e.target.value; draw(); });
+  $('#ans').addEventListener('change', e => { st.ans = e.target.checked; draw(); });
+  $('#skl').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { st.skills.splice(+b.dataset.rm, 1); draw(); } });
+  $('#bAdd').innerHTML = icon('plus') + '<span>Add a skill</span>'; $('#bAdd').addEventListener('click', () => { if (st.skills.length >= 8) return toast('Eight skills is the most.'); MCM.pickSkill({ title: 'Add a skill', onPick: id => { if (!st.skills.includes(id)) st.skills.push(id); draw(); } }); });
+  $('#bJoke').innerHTML = icon('refresh') + '<span>Another joke</span>'; $('#bJoke').addEventListener('click', () => { let j; do j = JOKES[Math.floor(Math.random() * JOKES.length)]; while (j[1] === st.msg); st.jq = j[0]; st.msg = j[1]; draw(); });
+  $('#bPrint').innerHTML = icon('print') + '<span>Print</span>'; $('#bPrint').addEventListener('click', () => window.print());
+  $('#bNew').innerHTML = icon('refresh') + '<span>New questions</span>'; $('#bNew').addEventListener('click', () => { st.code = MCM.code.random(); draw(); });
+  $('#code').addEventListener('change', e => { const c = MCM.code.clean(e.target.value); if (c.length === 5) { st.code = c; draw(); } else { e.target.value = st.code; toast('A code is five letters.'); } });
+  MCM.bar({
+    title: 'Codebreaker maker', print: true, link: () => MCM.hash.make(link()), linkWhat: 'this exact codebreaker',
+    help: `<p>A codebreaker hides a message. Each question's answer gives one letter, so pupils can tell for themselves when something has gone wrong: the message stops making sense.</p>
+      <h3>Making one</h3><ul><li><b>Add a skill</b> to choose what the questions practise. Skills with short answers work best.</li><li>Press <b>Another joke</b> for a ready-made one, or type your own question and hidden answer: a pupil's name, a clue in a treasure hunt, the title of the next topic. Up to 24 letters fit on a page.</li><li><b>New questions</b> keeps the message and changes the questions.</li></ul>
+      <h3>How it works</h3><ul><li>There is one question for each letter. Every answer is different, and the key shows each answer with its letter, in a jumbled order.</li><li>Page 2 has the answers and the message filled in.</li><li>The code in the corner brings the same sheet back later.</li></ul>
+      <p>It prints in black and white on one side of A4. Nothing is saved or sent anywhere.</p>`
+  });
+  window.__test = { build, st };
+  draw();
+}
+</script>
+</body>
+</html>

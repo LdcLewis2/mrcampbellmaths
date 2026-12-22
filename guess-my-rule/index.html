@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guess My Rule | Mr Campbell Maths</title>
+<meta name="description" content="A free function machine with a hidden rule: the class feeds in numbers, predicts what comes out and works out the rule. One-step, two-step and harder rules, with the rule shown in words and algebra. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=2">
+<style>
+  .stage.gr { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .play { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(13rem, 1fr); gap: .6rem; min-height: 0; }
+  .mach { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+  .flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr) auto minmax(0, 1fr); align-items: center; gap: .4rem; padding: 1rem; min-height: 0; }
+  .io { display: grid; justify-items: center; gap: .3rem; }
+  .io span { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #4a5285; }
+  .io b { display: grid; place-items: center; min-width: 2.2em; padding: 0 .3em; height: 1.7em; border: .09em solid var(--line); border-radius: .3em; background: #fff; font-family: var(--display); font-weight: 400; font-size: clamp(2rem, 9vh, 4.5rem); line-height: 1; }
+  .io b.q { border-style: dashed; background: #eef1ff; color: #4a5285; }
+  .io b.pop { animation: pop .35s; }
+  .arrow { font-size: clamp(1.6rem, 6vh, 3rem); font-family: var(--display); color: var(--line); }
+  .box { display: grid; place-items: center; align-self: stretch; max-height: 15rem; margin: auto 0; height: 70%; border: .3rem solid var(--line); border-radius: 1.2rem; background: var(--violet); color: #fff; font-family: var(--display); font-size: clamp(1.2rem, 4.6vh, 2.4rem); text-align: center; padding: .5rem; line-height: 1.2; box-shadow: 0 .5rem 0 var(--line); }
+  .box.open { background: var(--yellow); color: var(--line); }
+  .box small { display: block; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: .8em; margin-top: .3em; }
+  .box.busy { animation: wobble .2s linear infinite; }
+  .feed { display: flex; gap: .5rem; align-items: center; justify-content: center; flex-wrap: wrap; padding: .6rem .8rem; background: #fff; border-top: .12rem solid #0a0e2722; }
+  .feed input { width: 7rem; font-family: var(--display); font-size: 1.6rem; text-align: center; border: .18rem solid var(--line); border-radius: .8rem; padding: .25rem; background: #fff; color: var(--line); }
+  .tab { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; overflow: hidden; }
+  .tab h2 { display: grid; grid-template-columns: 1fr 1fr; font-family: var(--display); font-weight: 400; font-size: 1.2rem; text-align: center; padding: .5rem; border-bottom: .14rem solid var(--line); background: #fff; }
+  .rows { overflow: auto; }
+  .rw { display: grid; grid-template-columns: 1fr 1fr; text-align: center; font-family: var(--display); font-size: clamp(1.3rem, 4vh, 2.2rem); padding: .15rem; border-bottom: .1rem solid #0a0e2722; }
+  .rw span:first-child { border-right: .1rem solid #0a0e2722; }
+  .rw .hid { color: #4a5285; }
+  .rows p { padding: .8rem; font-size: .9rem; font-weight: 600; color: #4a5285; line-height: 1.4; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .play { grid-template-columns: 1fr; } .flow { grid-template-columns: 1fr; justify-items: center; } .arrow { transform: rotate(90deg); } .box { height: auto; width: 100%; min-height: 6rem; } .top .t { display: none; } .rows { max-height: 14rem; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage gr">
+  <div class="paper top no-print">
+    <span class="lab">Rule</span><div class="seg" id="lev"><button type="button" data-l="1">One step</button><button type="button" data-l="2">Two steps</button><button type="button" data-l="3">Harder</button></div>
+    <label class="chk"><input type="checkbox" id="pred"> Pause to predict each output</label>
+    <button class="tb go" type="button" id="bNew"></button>
+  </div>
+  <div class="play">
+    <section class="paper mach">
+      <div class="flow"><div class="io"><span>In</span><b id="vin">?</b></div><div class="arrow">&rarr;</div><div class="box" id="box"></div><div class="arrow">&rarr;</div><div class="io"><span>Out</span><b id="vout">?</b></div></div>
+      <form class="feed no-print" id="feed"><label class="lab" for="num">Put in</label><input id="num" inputmode="decimal" autocomplete="off" aria-label="Number to put in"><button class="btn btn-go" type="submit" id="bFeed">Go</button><button class="tb aqua" type="button" id="bShow" hidden>Show the output</button></form>
+    </section>
+    <section class="paper tab"><h2><span>In</span><span>Out</span></h2><div class="rows" id="rows"></div></section>
+  </div>
+  <div class="paper tray no-print">
+    <button class="tb" type="button" id="bSeq"></button>
+    <button class="tb" type="button" id="bBack"></button>
+    <button class="tb aqua" type="button" id="bRule"></button>
+  </div>
+</main>
+<script src="../shared/tool.js?v=2"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM, M = '\u2212', T = '\u00d7', D = '\u00f7', X = '<i>n</i>';
+  const st = Object.assign({ L: 1, pred: true }, MCM.store.get('guessrule', {}));
+  let rule = null, hist = [], open = false, pending = null, back = null;
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = a => a[rnd(0, a.length - 1)];
+  const num = v => { const s = String(+(+v).toFixed(4)); return s.replace('-', M); };
+  /* a rule: what it does, in words and in algebra, and how to undo it */
+  function makeRule() {
+    const a = rnd(2, 9), b = rnd(1, 12);
+    if (st.L === 1) return pick([
+      { f: n => n + b, words: `Add ${b}`, alg: `${X} + ${b}`, inv: y => y - b },
+      { f: n => n - b, words: `Subtract ${b}`, alg: `${X} ${M} ${b}`, inv: y => y + b },
+      { f: n => n * a, words: `Multiply by ${a}`, alg: `${a}${X}`, inv: y => y / a },
+      { f: n => n / a, words: `Divide by ${a}`, alg: `<span class="frac"><span>${X}</span><span>${a}</span></span>`, inv: y => y * a },
+      { f: n => 2 * n, words: 'Double it', alg: `2${X}`, inv: y => y / 2 }]);
+    if (st.L === 2) return pick([
+      { f: n => a * n + b, words: `Multiply by ${a}, then add ${b}`, alg: `${a}${X} + ${b}`, inv: y => (y - b) / a },
+      { f: n => a * n - b, words: `Multiply by ${a}, then subtract ${b}`, alg: `${a}${X} ${M} ${b}`, inv: y => (y + b) / a },
+      { f: n => (n + b) * a, words: `Add ${b}, then multiply by ${a}`, alg: `${a}(${X} + ${b})`, inv: y => y / a - b },
+      { f: n => 2 * n + 1, words: 'Double it, then add 1', alg: `2${X} + 1`, inv: y => (y - 1) / 2 }]);
+    return pick([
+      { f: n => n * n + b, words: `Square it, then add ${b}`, alg: `${X}<sup>2</sup> + ${b}`, inv: null },
+      { f: n => n * n - b, words: `Square it, then subtract ${b}`, alg: `${X}<sup>2</sup> ${M} ${b}`, inv: null },
+      { f: n => 50 - a * n, words: `Multiply by ${a}, then subtract the answer from 50`, alg: `50 ${M} ${a}${X}`, inv: y => (50 - y) / a },
+      { f: n => n / 2 + b, words: `Halve it, then add ${b}`, alg: `<span class="frac"><span>${X}</span><span>2</span></span> + ${b}`, inv: y => (y - b) * 2 },
+      { f: n => -a * n + b, words: `Multiply by ${M}${a}, then add ${b}`, alg: `${b} ${M} ${a}${X}`, inv: y => (b - y) / a },
+      { f: n => n * (n + 1), words: 'Multiply it by the number one bigger', alg: `${X}(${X} + 1)`, inv: null }]);
+  }
+  function fresh() { rule = makeRule(); hist = []; open = false; pending = null; back = null; draw(); $('#num').value = ''; $('#num').focus(); }
+  function draw() {
+    const last = hist[hist.length - 1], b = $('#box');
+    b.className = 'box' + (open ? ' open' : ''); b.innerHTML = open ? `${rule.words}<small>${X} \u2192 ${rule.alg}</small>` : 'What is my rule?';
+    $('#vin').textContent = back ? '?' : pending ? num(pending.n) : last ? num(last.n) : '?'; $('#vin').className = back ? 'q' : '';
+    $('#vout').textContent = back ? num(back.y) : pending ? '?' : last ? num(last.y) : '?'; $('#vout').className = pending ? 'q' : '';
+    $('#rows').innerHTML = hist.length || pending ? hist.map(h => `<div class="rw"><span>${num(h.n)}</span><span>${num(h.y)}</span></div>`).join('') + (pending ? `<div class="rw"><span>${num(pending.n)}</span><span class="hid">?</span></div>` : '') : '<p>Ask the class which number to try. A good spy tries small numbers first, and 0 and 1 tell you a lot.</p>';
+    $('#rows').scrollTop = 1e6;
+    $('#bShow').hidden = !pending && !back; $('#bShow').textContent = back ? 'Show what went in' : 'Show the output'; $('#bFeed').hidden = !!pending || !!back; $('#num').disabled = !!pending || !!back;
+    $$('#lev button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.l === st.L)); $('#pred').checked = st.pred;
+    $('#bRule').innerHTML = icon(open ? 'eyeoff' : 'eye') + `<span class="t">${open ? 'Hide the rule' : 'Reveal the rule'}</span>`;
+    MCM.store.set('guessrule', st);
+  }
+  function feed(n) {
+    const y = +rule.f(n).toFixed(6); back = null;
+    if (st.pred) { pending = { n, y }; draw(); } else { hist.push({ n, y }); draw(); const o = $('#vout'); o.classList.add('pop'); setTimeout(() => o.classList.remove('pop'), 400); }
+  }
+  $('#feed').addEventListener('submit', e => { e.preventDefault(); const t = $('#num').value.trim().replace(M, '-'); const n = Number(t); if (t === '' || !isFinite(n)) return toast('Type a number to put in.'); if (Math.abs(n) > 100000) return toast('Try a smaller number.'); feed(n); $('#num').value = ''; if (!st.pred) $('#num').focus(); });
+  $('#bShow').addEventListener('click', () => {
+    if (back) { hist.push({ n: back.n, y: back.y }); back = null; draw(); const o = $('#vin'); o.classList.add('pop'); setTimeout(() => o.classList.remove('pop'), 400); $('#num').focus(); return; }
+    if (!pending) return; hist.push(pending); pending = null; draw(); const o = $('#vout'); o.classList.add('pop'); setTimeout(() => o.classList.remove('pop'), 400); $('#num').focus();
+  });
+  $('#lev').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.L = +b.dataset.l; fresh(); } });
+  $('#pred').addEventListener('change', e => { st.pred = e.target.checked; if (!st.pred && pending) { hist.push(pending); pending = null; } draw(); });
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bNew', 'refresh', 'New rule', fresh);
+  btn('bSeq', 'tidy', 'Put in 1, 2, 3, 4, 5', () => { pending = null; back = null; [1, 2, 3, 4, 5].forEach(n => { if (!hist.some(h => h.n === n)) hist.push({ n, y: +rule.f(n).toFixed(6) }); }); hist.sort((p, q) => p.n - q.n); draw(); toast('The outputs make a sequence. What is its nth term?'); });
+  btn('bBack', 'undo', 'Work backwards', () => { if (!rule.inv) return toast('This rule is awkward to undo. Try it with a different rule.'); pending = null; let n; do n = rnd(2, 20); while (hist.some(h => h.n === n)); back = { n, y: +rule.f(n).toFixed(6) }; draw(); toast('This came out. What went in?'); });
+  $('#bRule').addEventListener('click', () => { open = !open; draw(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && (pending || back) && !e.target.closest('button')) { e.preventDefault(); $('#bShow').click(); } });
+  MCM.bar({
+    title: 'Guess My Rule',
+    help: `<p>The machine has a secret rule. Numbers go in, numbers come out, and the class works out what the machine is doing.</p>
+      <h3>Running it</h3><ul><li>Ask a pupil for a number, type it and press <b>Go</b>.</li><li>With <b>Pause to predict</b> ticked, the output stays hidden while everyone writes a prediction on a whiteboard. Press <b>Show the output</b> (or Enter) to reveal it.</li><li>Keep going until most predictions are right. Then ask for the rule in words before you <b>reveal</b> it. It is shown in words and as algebra.</li></ul>
+      <h3>Going further</h3><ul><li><b>Put in 1, 2, 3, 4, 5</b> turns the outputs into a sequence, and the rule is its <i>n</i>th term.</li><li><b>Work backwards</b> shows an output and asks what went in: the start of solving equations.</li><li><b>Two steps</b> and <b>Harder</b> rules include brackets, squares and negatives.</li></ul>
+      <h3>Good questions</h3><ul><li>"Which number would you try next to test your idea?"</li><li>"Two of you have different rules that both fit. What number would tell them apart?"</li></ul>`
+  });
+  window.__test = { st, makeRule, get rule() { return rule; } };
+  fresh();
+}
+</script>
+</body>
+</html>

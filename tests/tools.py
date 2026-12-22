@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -194,6 +194,34 @@ async def main():
         await pg.click(f'.c >> nth={i}'); check(await count('.c.p0') == 1 and 'Orange' in await text('#turn'), 'the right answer is claimed and the turn passes')
         line = await pg.evaluate("(()=>{ const t=window.__test; [7,14,21,28].forEach(i => t.cells[i].o = 1); return t.checkWin(1) })()"); check(line == [7, 14, 21, 28], 'four in a diagonal row is spotted')
 
+        print('Practice (pupil devices)')
+        await pg.goto(BASE + 'practice/#k=tables.2,fadd.1&n=5&c=BCDFG'); await pg.wait_for_timeout(300)
+        res = await pg.evaluate("(()=>{ const same=window.__test.same; const bad=[]; let n=0; for (const k of QB.skills) { const r=QB.rng(77); for (let i=0;i<40;i++){ const q=QB.one(k.t,k.L,r); n++; if(!same(q.a, QB.strip(q.a), q.topic)) bad.push(k.id+': '+QB.strip(q.a)); } } const cases=[['3<i>x</i> + 5','5+3x','collect',true],['3<i>x</i> + 5','8x','collect',false],['(<i>x</i> + 2)(<i>x</i> + 3)','(x+3)(x+2)','factor',true],['6(2<i>x</i> + 3)','2(6x+9)','factor',false],['3.70','3.7','round',false],['0.5','0.50','fdp',true],['24 cm<sup>2</sup>','24','area',true],['<i>x</i> = \u22123','-3','solve',true],['1, 2, 3, 4, 6, 12','12,6,4,3,2,1','fmp',true],['\u00a318 and \u00a327','27 and 18','ratio',true],['2\u00a0:\u00a03','3:2','ratio',false],['12,500','12500','add',true],[QB.fmt.fracAns(7,4),'1 3/4','fadd',true],[QB.fmt.fracAns(7,4),'13/4','fadd',false],[QB.fmt.F(3,4),'6/8','fsimp',false]]; const wrong=cases.filter(([m,t,topic,want])=>same(m,t,topic)!==want).map(c=>c[1]); return [n, bad.slice(0,5), wrong] })()")
+        check(res[0] > 4000 and not res[1], f'the marker accepts all {res[0]} of its own answers when typed in' + ('' if not res[1] else ': ' + str(res[1])))
+        check(not res[2], 'the marker handles other orders, units and unsimplified answers correctly' + ('' if not res[2] else ': ' + str(res[2])))
+        await pg.click('#bStart'); await pg.fill('#ans', '99999'); await pg.click('button[type=submit]'); await pg.wait_for_timeout(100)
+        check(await count('.fb.n') == 1 and await count('#bSelf') == 0, 'a wrong number is marked wrong, with no "mine means the same" way out')
+        for _ in range(5): await pg.click('#bNext'); await pg.wait_for_timeout(60); (await pg.fill('#ans', '1'), await pg.click('button[type=submit]')) if await count('#ans') else None
+        check(await count('.score') == 1 and await count('.rev .it') == 5, 'the final screen lists all five questions with answers')
+
+        print('Guess My Rule, Higher or Lower, Bank It, Codebreaker')
+        await pg.goto(BASE + 'guess-my-rule/'); await pg.wait_for_timeout(300)
+        bad = await pg.evaluate("(()=>{ const t=window.__test; const bad=[]; for (const L of [1,2,3]) { t.st.L=L; for(let i=0;i<200;i++){ const r=t.makeRule(); if (r.inv) for (const n of [0,1,2,7,-3]) if (Math.abs(r.inv(r.f(n))-n)>1e-9) bad.push(r.words); } } return bad })()")
+        check(not bad, 'every rule that can be undone is undone correctly')
+        if not await pg.is_checked('#pred'): await pg.check('#pred')
+        await pg.fill('#num', '4'); await pg.click('#bFeed'); check((await text('#vout')).strip() == '?', 'the output is hidden for predictions'); await pg.click('#bShow'); check((await text('#vout')).strip() != '?' and await count('.rw') == 1, 'then revealed and added to the table')
+        await pg.goto(BASE + 'higher-or-lower/'); await pg.wait_for_timeout(300); await pg.click('#size [data-n="10"]'); cur = int(await text('#cur')); await pg.click('[data-a=prob]')
+        check(f'{10 - cur}' in (await text('#prob')) and '9' in (await text('#prob')), f'with {cur} showing from 1 to 10, P(higher) is {10 - cur} out of 9')
+        await pg.click('[data-a=hi]'); nx = int(await text('#nxt')); check(('1' in await text('#streak')) == (nx > cur), 'the streak goes up only when the call is right')
+        await pg.goto(BASE + 'bank-it/'); await pg.wait_for_timeout(300)
+        ev = await pg.evaluate("(()=>{ const t=window.__test; t.st.nd=1; t.st.bad=1; const a=[t.safeP(), t.safeMean()]; t.st.nd=2; const b=[t.safeP(), t.safeMean()]; t.st.nd=1; return [a,b] })()")
+        check(abs(ev[0][0] - 5/6) < 1e-9 and ev[0][1] == 4 and abs(ev[1][0] - 25/36) < 1e-9 and ev[1][1] == 8, 'safe-roll chances and averages are right for one and two dice')
+        await pg.goto(BASE + 'codebreaker/#k=mult.1,div.1&c=BCDFG&m=SEVEN%20ATE%20NINE&q=Why'); await pg.wait_for_timeout(400)
+        r = await pg.evaluate("(()=>{ const out=[]; for (const sk of [['mult.1','div.1'],['tables.2'],['fadd.2','fsimp.2'],['solve.2','expand.1']]) { window.__test.st.skills=sk; for (let i=0;i<15;i++){ window.__test.st.code='BCDF'+'GHJKLMNPQRSTVWXZ'[i]; const b=window.__test.build(); const answers=b.qs.map(q=>QB.strip(q.a)); if (new Set(answers).size!==answers.length) out.push(sk.join('+')+' repeat'); const decoded=b.qs.map(q=>b.key.find(k=>QB.strip(k.a)===QB.strip(q.a)).letter).join(''); if (decoded!==b.letters.join('')) out.push('decode'); } } return out })()")
+        check(not r, 'sixty codebreakers all have different answers and decode to the message' + ('' if not r else ': ' + str(r[:3])))
+        await pg.goto(BASE + 'codebreaker/#k=mult.1,div.1&c=BCDFG&m=IT%20HAD%20TOO%20MANY%20PROBLEMS&q=Why'); await pg.wait_for_timeout(400)
+        pdf = await pg.pdf(prefer_css_page_size=True); check(pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 2, 'a 20-letter codebreaker prints on two pages (sheet, answers)')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -206,7 +234,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 17, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 22, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))
