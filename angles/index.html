@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angle maker and protractor | Mr Campbell Maths</title>
+<meta name="description" content="A free angle maker with a protractor you can switch on: drag the arm to any angle, hide the size for estimating and measuring, name the type, and show missing angles on a straight line or around a point. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.an { grid-template-rows: minmax(0, 1fr) auto; }
+  @media (min-width: 60rem) and (min-aspect-ratio: 5/4) { .stage.an { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) 19rem; } .stage.an .tray { flex-direction: column; flex-wrap: nowrap; justify-content: flex-end; align-items: stretch; gap: .8rem; padding: .8rem; } .stage.an .tray .grp { flex-wrap: wrap; justify-content: center; } .stage.an .tray .sel { flex: 1 1 8rem; } }
+  .face { min-height: 0; min-width: 0; padding: .3rem; overflow: hidden; }
+  #ang { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  #ang text { font-family: var(--display); fill: #141a3d; text-anchor: middle; dominant-baseline: central; }
+  #ang text.pn { font-family: var(--body); font-weight: 700; }
+  .desk .readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .4rem; padding: .5rem; align-items: stretch; }
+  .chip { border: .12rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); padding: .3rem .4rem; display: grid; gap: .05rem; align-content: center; justify-items: center; min-width: 0; cursor: pointer; font-family: var(--display); font-size: clamp(1.15rem, 3.4vh, 2.1rem); line-height: 1.1; text-align: center; min-height: 3.6rem; }
+  .chip small { font-family: var(--body); font-size: .7rem; font-weight: 700; color: #4a5285; text-transform: uppercase; letter-spacing: .04em; }
+  .chip b { font-weight: 400; } .chip.off b { visibility: hidden; } .chip.off { background: repeating-linear-gradient(135deg, #f2f2f6 0 .5rem, #e6e6ee .5rem 1rem); }
+  .note { grid-column: 1 / -1; font-family: var(--body); font-size: clamp(.95rem, 2.2vh, 1.25rem); font-weight: 700; color: #a34a00; text-align: center; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .face { height: min(92vw, 24rem); } }
+  @media print { .face { height: 150mm; } .chip { border: .3mm solid #000; } .chip.off { background: #fff; } .note { color: #000; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage an">
+  <div class="paper desk">
+    <div class="face"><svg id="ang" viewBox="-132 -132 264 264" role="img" aria-label="Angle"></svg></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print">
+    <div class="grp"><select class="sel" id="kind" aria-label="What to show"><option value="one">One angle</option><option value="line">Angles on a straight line</option><option value="point">Angles around a point</option></select></div>
+    <div class="grp"><span class="lab">Arm moves in</span><select class="sel" id="snap" aria-label="Arm moves in steps of"><option value="1">1&deg;</option><option value="5">5&deg;</option><option value="15">15&deg;</option></select></div>
+    <div class="grp"><button class="tb" type="button" id="bPro" aria-pressed="false"></button><button class="tb" type="button" id="bTurn"></button></div>
+    <div class="grp"><button class="tb aqua" type="button" id="bEst"></button><button class="tb aqua" type="button" id="bMake"></button></div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon } = MCM, DEG = '\u00b0';
+  const st = Object.assign({ snap: 5, pro: false, kind: 'one' }, MCM.store.get('angles', {}), { a: 60, base: 0, show: { size: true, type: true, other: false }, task: null });
+  const h0 = MCM.hash.get(); if (h0.a != null && h0.a !== '' && +h0.a >= 0 && +h0.a <= 360) st.a = Math.round(+h0.a); if (h0.b) st.base = ((Math.round(+h0.b) % 360) + 360) % 360 || 0; if (['one', 'line', 'point'].includes(h0.k)) st.kind = h0.k; if (h0.p != null && h0.p !== '') st.pro = h0.p === '1'; if (h0.q === '1') st.show = { size: false, type: false, other: false };
+  const mod = (v, n) => ((v % n) + n) % n, P = (deg, r) => { const t = deg * Math.PI / 180; return [r * Math.cos(t), -r * Math.sin(t)]; }, f = v => v.toFixed(2);
+  const type = a => a === 0 ? 'no turn' : a < 90 ? 'acute' : a === 90 ? 'right angle' : a < 180 ? 'obtuse' : a === 180 ? 'straight line' : a < 360 ? 'reflex' : 'full turn';
+  const other = () => st.kind === 'line' ? 180 - st.a : st.kind === 'point' ? 360 - st.a : null;
+  /* an arc from one direction round to another, anticlockwise, as a filled wedge */
+  const wedge = (from, size, r, fill) => { if (size <= 0) return ''; if (size >= 360) return `<circle r="${r}" fill="${fill}" fill-opacity=".55" stroke="#141a3d" stroke-width="1.4"/>`; const [x0, y0] = P(from, r), [x1, y1] = P(from + size, r); return `<path d="M0 0L${f(x0)} ${f(y0)}A${r} ${r} 0 ${size > 180 ? 1 : 0} 0 ${f(x1)} ${f(y1)}Z" fill="${fill}" fill-opacity=".55" stroke="#141a3d" stroke-width="1.4" stroke-linejoin="round"/>`; };
+  function draw() {
+    if (st.kind === 'line' && st.a > 180) st.a = 180; const a = st.a, b = st.base, o = other(); let s = '';
+    /* the protractor: a half circle with both scales, or a full circle once the angle is reflex */
+    if (st.pro) { const full = a > 180 || st.kind === 'point', span = full ? 360 : 180;
+      s += full ? `<circle r="104" fill="#e9f3ff" fill-opacity=".75" stroke="#141a3d" stroke-width="1.6"/>` : `<path d="M${P(b, 104).map(f).join(' ')}A104 104 0 0 0 ${P(b + 180, 104).map(f).join(' ')}Z" fill="#e9f3ff" fill-opacity=".75" stroke="#141a3d" stroke-width="1.6" stroke-linejoin="round"/>`;
+      for (let d = 0; d <= span; d++) { if (full && d === 360) break; const len = d % 10 === 0 ? 9 : d % 5 === 0 ? 6 : 3.2, [x0, y0] = P(b + d, 104), [x1, y1] = P(b + d, 104 - len); s += `<path d="M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}" stroke="#141a3d" stroke-width="${d % 10 === 0 ? .9 : .45}"/>`;
+        if (d % 10 === 0) { const [tx, ty] = P(b + d, 88); s += `<text class="pn" x="${f(tx)}" y="${f(ty)}" font-size="${full ? 6.2 : 6.6}" transform="rotate(${90 - b - d} ${f(tx)} ${f(ty)})">${d}</text>`; if (!full) { const [ux, uy] = P(b + d, 76); s += `<text class="pn" x="${f(ux)}" y="${f(uy)}" font-size="5.6" fill-opacity=".7" transform="rotate(${90 - b - d} ${f(ux)} ${f(uy)})">${180 - d}</text>`; } } } }
+    if (o != null && o > 0) s += wedge(b + a, o, st.kind === 'point' ? 20 : 26, '#ffc93c');
+    s += a === 90 ? `<path d="M${P(b, 20).map(f).join(' ')}L${[P(b, 20)[0] + P(b + 90, 20)[0], P(b, 20)[1] + P(b + 90, 20)[1]].map(f).join(' ')}L${P(b + 90, 20).map(f).join(' ')}L0 0Z" fill="#7fe3d0" fill-opacity=".55" stroke="#141a3d" stroke-width="1.4" stroke-linejoin="round"/>` : wedge(b, a, 30, '#7fe3d0');
+    const [bx, by] = P(b, 112), [ax, ay] = P(b + a, 112), [lx, ly] = P(b + 180, 112);
+    if (st.kind === 'line') s += `<path d="M0 0L${f(lx)} ${f(ly)}" stroke="#141a3d" stroke-width="3.4" stroke-linecap="round"/>`;
+    s += `<path d="M0 0L${f(bx)} ${f(by)}" stroke="#141a3d" stroke-width="3.4" stroke-linecap="round"/><path d="M0 0L${f(ax)} ${f(ay)}" stroke="#e5383b" stroke-width="3.4" stroke-linecap="round"/><circle cx="${f(ax)}" cy="${f(ay)}" r="7" fill="#e5383b" stroke="#141a3d" stroke-width="1.6"/><circle r="3.6" fill="#141a3d"/>`;
+    /* the sizes written inside the angles, when they are showing */
+    const lab = (mid, r, txt) => { const [x, y] = P(mid, r); return `<text x="${f(x)}" y="${f(y)}" font-size="11" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">${txt}</text>`; };
+    if (a > 0 && a < 360) s += lab(b + a / 2, a < 40 ? 52 : 46, st.show.size ? a + DEG : '?'); if (o != null && o > 0 && o < 360) s += lab(b + a + o / 2, o < 40 ? 50 : 42, st.show.other ? o + DEG : '?');
+    $('#ang').innerHTML = s; $('#ang').setAttribute('aria-label', st.show.size ? `An angle of ${a} degrees` : 'An angle');
+    const chip = (k, label, val) => `<button type="button" class="chip${st.show[k] ? '' : ' off'}" data-k="${k}" aria-pressed="${st.show[k]}" aria-label="${label}${st.show[k] ? ': ' + val : ', hidden. Tap to show'}"><small>${label}</small><b>${val}</b></button>`;
+    let note = ''; if (st.task) { const hit = a === st.task.target; note = `<div class="note">Make an angle of ${st.task.target}${DEG}${hit ? ' \u2713 Got it!' : ''}</div>`; }
+    $('#readout').innerHTML = chip('size', 'Size', a + DEG) + chip('type', 'Type', type(a)) + (o != null ? chip('other', st.kind === 'line' ? 'The other angle' : 'The rest of the turn', `${st.kind === 'line' ? 180 : 360}${DEG} \u2212 ${a}${DEG} = ${o}${DEG}`) : '') + note;
+    $('#kind').value = st.kind; $('#snap').value = st.snap; $('#bPro').setAttribute('aria-pressed', st.pro);
+    MCM.store.set('angles', { snap: st.snap, pro: st.pro, kind: st.kind }); MCM.hash.set({ a, b: b || '', k: st.kind === 'one' ? '' : st.kind, p: st.pro ? 1 : '' });
+  }
+  let drag = false;
+  function move(e) { const r = $('#ang').getBoundingClientRect(), k = 264 / Math.min(r.width, r.height), x = (e.clientX - r.left - r.width / 2) * k, y = (e.clientY - r.top - r.height / 2) * k; if (Math.hypot(x, y) < 6) return; let a = Math.round(mod(Math.atan2(-y, x) * 180 / Math.PI - st.base, 360) / st.snap) * st.snap;
+    /* coming round to the start again counts as a full turn rather than jumping back to nothing */
+    if (a === 360 || (a === 0 && st.a > 180)) a = st.kind === 'line' ? 0 : 360; if (st.kind === 'line' && a > 180) a = st.a > 90 ? 180 : 0; if (a !== st.a) { st.a = a; draw(); } }
+  $('#ang').addEventListener('pointerdown', e => { e.preventDefault(); drag = true; try { $('#ang').setPointerCapture(e.pointerId); } catch (err) { /* fine */ } move(e); });
+  $('#ang').addEventListener('pointermove', e => { if (drag) move(e); });
+  ['pointerup', 'pointercancel'].forEach(n => $('#ang').addEventListener(n, () => { drag = false; }));
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select, button') || document.querySelector('.sheet-bg')) return; const d = { ArrowLeft: 1, ArrowUp: 1, ArrowRight: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); st.a = MCM.clamp(st.a + d * st.snap, 0, st.kind === 'line' ? 180 : 360); draw(); } });
+  $('#readout').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { st.show[c.dataset.k] = !st.show[c.dataset.k]; draw(); } });
+  $('#kind').addEventListener('change', e => { st.kind = e.target.value; st.task = null; draw(); });
+  $('#snap').addEventListener('change', e => { st.snap = +e.target.value; st.a = Math.round(st.a / st.snap) * st.snap; draw(); });
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  const rand = () => { const max = st.kind === 'line' ? 180 : 360, step = st.snap === 15 ? 15 : st.snap === 5 ? 5 : 1; let a; do a = Math.round((8 + Math.random() * (max - 16)) / step) * step; while (a === st.a || a <= 0 || a >= max); return a; };
+  btn('bPro', 'grid', 'Protractor', () => { st.pro = !st.pro; draw(); });
+  btn('bTurn', 'rotate', 'Turn it round', () => { st.base = mod(st.base + 15 * (1 + Math.floor(Math.random() * 22)), 360); draw(); });
+  btn('bEst', 'q', 'Angle to measure', () => { st.a = rand(); st.task = null; st.show = { size: false, type: false, other: false }; draw(); });
+  btn('bMake', 'play', 'Angle to make', () => { st.task = { target: rand() }; st.show = { size: false, type: false, other: false }; st.a = st.kind === 'line' ? 90 : 20; if (st.a === st.task.target) st.a += st.snap; draw(); });
+  MCM.bar({
+    title: 'Angle maker', print: true, link: () => location.href + (Object.values(st.show).some(Boolean) ? '' : '&q=1'), linkWhat: 'this angle',
+    help: `<p>An angle you can drag to any size, with a protractor to lay over it.</p>
+      <h3>Making angles</h3><ul><li><b>Drag the red arm</b> round. It turns anticlockwise from the dark arm, the way angles are measured, and goes all the way to a full turn.</li><li>The boxes underneath give the <b>size</b> and the <b>type</b>: acute, right angle, obtuse, straight line or reflex. Tap a box to hide or show it.</li><li><b>Arm moves in</b> sets whether the arm stops at every degree or only at fives or fifteens.</li><li><b>Turn it round</b> spins the whole angle, because angles in questions rarely sit flat.</li></ul>
+      <h3>Measuring</h3><ul><li><b>Protractor</b> lays a protractor on the angle, lined up on the dark arm, with both scales like a real one. Ask which scale to read and why. It becomes a full circle for reflex angles.</li><li><b>Angle to measure</b> sets a new angle with the answers hidden. Estimate first, then switch the protractor on.</li><li><b>Angle to make</b> gives a size for a pupil to make. A tick appears when it is right.</li></ul>
+      <h3>Missing angles</h3><ul><li>Choose <b>Angles on a straight line</b> or <b>Angles around a point</b> to add the other angle, marked with a question mark. Tap its box to show the working.</li></ul>
+      <p>The link button copies a link to this exact angle. Print gives it in black and white.</p>`
+  });
+  window.__test = { st, draw, type, other };
+  draw();
+}
+</script>
+</body>
+</html>

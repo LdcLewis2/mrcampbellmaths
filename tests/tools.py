@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -403,6 +403,21 @@ async def main():
         for x, y in [(1, 1), (6, 1), (6, 3), (4, 3), (4, 5), (1, 5), (1, 1)]: await gtap(x, y)
         t = (await text('#readout')).replace('\n', ' '); check('Area 16 squares' in t and 'Perimeter 18' in t, 'an L-shape on squared paper has area 16 and perimeter 18')
 
+        print('Angle maker')
+        await pg.goto(BASE + 'angles/#a=60'); await pg.wait_for_timeout(400)
+        check(await pg.evaluate("[0,35,90,91,180,200,360].map(a=>window.__test.type(a)).join()") == 'no turn,acute,right angle,obtuse,straight line,reflex,full turn', 'angles are named by type')
+        box = await pg.locator('#ang').bounding_box(); cx = box['x'] + box['width'] / 2; cy = box['y'] + box['height'] / 2; R = min(box['width'], box['height']) / 264 * 100
+        async def swing(a0, a1):
+            await pg.mouse.move(cx + R * math.cos(math.radians(a0)), cy - R * math.sin(math.radians(a0))); await pg.mouse.down()
+            for k in range(1, 31): a = a0 + (a1 - a0) * k / 30; await pg.mouse.move(cx + R * math.cos(math.radians(a)), cy - R * math.sin(math.radians(a)))
+            await pg.mouse.up()
+        await pg.select_option('#snap', '5'); await swing(60, 135); check('135\u00b0' in await text('#readout') and 'obtuse' in await text('#readout'), 'dragging the arm to 135 degrees reads 135 and obtuse')
+        await swing(135, 250); check(await pg.evaluate("window.__test.st.a") == 250 and 'reflex' in await text('#readout'), 'the arm carries on round to a reflex angle')
+        await pg.click('#bPro'); check(await count('#ang text.pn') == 36, 'the protractor becomes a full circle for a reflex angle'); await pg.click('#bPro')
+        await pg.select_option('#kind', 'line'); await swing(170, 70); await pg.click('.chip[data-k=other]'); check('180\u00b0 \u2212 70\u00b0 = 110\u00b0' in await text('#readout'), 'on a straight line the other angle is worked out: 180 - 70 = 110')
+        await pg.select_option('#kind', 'one'); await pg.click('#bMake'); tg = await pg.evaluate("window.__test.st.task.target"); await pg.evaluate(f"(()=>{{window.__test.st.a={tg}; window.__test.draw();}})()"); check('Got it' in await text('.note'), 'Angle to make ticks at the right size')
+        await pg.click('#bEst'); check(await count('.chip.off') == 2, 'Angle to measure hides the size and the type')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -415,7 +430,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 39, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 40, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))
