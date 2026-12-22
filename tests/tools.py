@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -383,6 +383,26 @@ async def main():
         check(await count('#sq .cov') == 12 and await pg.evaluate("window.__test.st.rows.join()") == rows and await pg.evaluate("[...document.querySelectorAll('#sq button[data-a]')].every(b => +b.textContent === b.dataset.a * b.dataset.b)"), 'a mixed-up, part-covered square comes back from its link with every product still right')
         await pg.click('#bClear'); await pg.click('#bAsk'); check('= ?' in await text('#readout') and await count('#sq .cov.sel') == 1, 'Ask me one covers a fact and asks it')
 
+        print('Coordinate grid')
+        await pg.goto(BASE + 'coordinate-grid/'); await pg.wait_for_timeout(400)
+        async def gtap(x, y):
+            pt = await pg.evaluate(f"(()=>{{const m=document.querySelector('#grid').getScreenCTM(); const p=new DOMPoint({x},{-y}).matrixTransform(m); return [p.x,p.y]}})()"); await pg.mouse.click(pt[0], pt[1])
+        for x, y in [(1, 1), (5, 1), (5, 3), (1, 3), (1, 1)]: await gtap(x, y)
+        t = (await text('#readout')).replace('\n', ' '); check('Area 8' in t and 'Perimeter 12' in t and 'C (5, 3)' in t, 'tapping four corners draws a rectangle with area 8 and perimeter 12')
+        bad = await pg.evaluate("""(()=>{ const T=window.__test.TF, P=[3,2], bad=[]; const chk=(k,v,w)=>{ const g=T[k].f(v)(P); if(g[0]!==w[0]||g[1]!==w[1]) bad.push(k+JSON.stringify(v)); };
+          chk('rx',[],[3,-2]); chk('ry',[],[-3,2]); chk('rd',[],[2,3]); chk('re',[],[-2,-3]); chk('rv',[1],[-1,2]); chk('rh',[-1],[3,-4]); chk('t',[-4,5],[-1,7]); chk('r',[0,0,90],[-2,3]); chk('r',[0,0,270],[2,-3]); chk('r',[1,1,180],[-1,0]); chk('r',[1,1,90],[0,3]); chk('e',[0,0,2],[6,4]); chk('e',[1,0,-1],[-1,-2]); chk('e',[1,0,0.5],[2,1]); return bad; })()""")
+        check(not bad, 'reflections, translations, rotations and enlargements all send (3, 2) to the right place' + ('' if not bad else ': ' + str(bad)))
+        await pg.click('#bTf'); await pg.fill('#ta', '-3'); await pg.fill('#tb', '-6'); await pg.click('.tfs [data-k=t]'); await pg.wait_for_timeout(150); check('Translation' in await text('#readout') and '3 left, 6 down' in await text('#readout') and await count('#grid polygon') == 2, 'Transform draws the image and describes the translation')
+        await pg.click('#bClear'); ok = True
+        for _ in range(12):
+            await pg.click('#bClear'); await pg.click('#bMyst'); await pg.wait_for_timeout(60)
+            if not await pg.evaluate("(()=>{const t=window.__test, s=t.st, o=s.shapes[s.shapes.length-1], f=s.tf[0]; return !!o && !!f && s.hideTf && t.onGrid(o.map(t.TF[f.k].f(f.v)))})()"): ok = False
+        check(ok and 'What is the transformation' in await text('#readout'), 'Mystery move always lands on the grid with its description hidden')
+        link = await pg.evaluate('location.href'); await pg.click('#readout [data-act=show]'); said = (await text('#readout')).strip(); await pg.goto('about:blank'); await pg.goto(link); await pg.wait_for_timeout(300); check('What is the transformation' in await text('#readout'), 'the link keeps the answer hidden'); await pg.click('#readout [data-act=show]'); check((await text('#readout')).strip() == said, 'and shows the same answer when tapped')
+        await pg.select_option('#view', 'sq'); await pg.click('#bClear')
+        for x, y in [(1, 1), (6, 1), (6, 3), (4, 3), (4, 5), (1, 5), (1, 1)]: await gtap(x, y)
+        t = (await text('#readout')).replace('\n', ' '); check('Area 16 squares' in t and 'Perimeter 18' in t, 'an L-shape on squared paper has area 16 and perimeter 18')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -395,7 +415,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 38, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 39, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))
