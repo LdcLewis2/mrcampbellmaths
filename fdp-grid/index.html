@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraction, decimal and percentage grid | Mr Campbell Maths</title>
+<meta name="description" content="A free shading grid for fractions, decimals and percentages: split a square into 100, 10 or other equal parts, shade some, and see the fraction, decimal and percentage. Compare two grids side by side. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.fg { grid-template-rows: minmax(0, 1fr) auto; }
+  .figs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .4rem; padding: .5rem; min-height: 0; align-items: stretch; }
+  .figs.two { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-auto-flow: row; }
+  .fig { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: .4rem; min-height: 0; min-width: 0; margin: 0; }
+  .sqw { min-height: 0; min-width: 0; display: grid; place-items: center; overflow: hidden; }
+  .sq { display: grid; border: .16rem solid var(--line); background: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .sq button { border: .06rem solid #0a0e2799; background: #fff; padding: 0; min-width: 0; min-height: 0; cursor: pointer; }
+  .sq button.on { background: #4fd6c0 linear-gradient(135deg, #ffffff40 25%, transparent 25% 50%, #ffffff40 50% 75%, transparent 75%) 0 0 / 14px 14px; }
+  .fig[data-g="1"] .sq button.on { background-color: #ffc93c; }
+  .fctl { display: flex; justify-content: center; align-items: center; gap: .4rem; flex-wrap: wrap; }
+  .fctl .tb { min-width: 2.8rem; justify-content: center; }
+  .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; }
+  .chip { border: .12rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); padding: .25rem .3rem; display: grid; gap: .05rem; align-content: center; justify-items: center; min-width: 0; cursor: pointer; font-family: var(--display); font-size: clamp(1.05rem, 3vh, 1.9rem); line-height: 1.15; text-align: center; min-height: 3.4rem; }
+  .chip small { font-family: var(--body); font-size: .68rem; font-weight: 700; color: #4a5285; text-transform: uppercase; letter-spacing: .04em; }
+  .chip b { font-weight: 400; display: inline-flex; align-items: center; gap: .25em; flex-wrap: wrap; justify-content: center; } .chip .frac { font-size: .72em; }
+  .chip.off b { visibility: hidden; } .chip.off { background: repeating-linear-gradient(135deg, #f2f2f6 0 .5rem, #e6e6ee .5rem 1rem); }
+  .cmp { align-self: center; font-family: var(--display); font-size: clamp(2rem, 7vh, 4.5rem); color: var(--line); padding: 0 .3rem; min-width: 1.2em; text-align: center; cursor: pointer; }
+  .cmp.off { color: transparent; background: repeating-linear-gradient(135deg, #f2f2f6 0 .5rem, #e6e6ee .5rem 1rem); border-radius: .6rem; border: .12rem solid var(--line); }
+  .task { font-family: var(--body); font-weight: 700; color: #a34a00; font-size: 1rem; display: flex; align-items: center; gap: .4em; } .task .frac { font-size: .8em; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .figs, .figs.two { grid-auto-flow: row; grid-template-columns: 1fr; } .sqw { height: 17rem; } .cmp { justify-self: center; } }
+  @media print { .figs { padding: 0; } .sqw { height: 95mm; } .sq { width: 90mm !important; height: 90mm !important; } .sq button { border: .2mm solid #000; } .sq button.on, .fig[data-g="1"] .sq button.on { background: #bbb !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .fctl { display: none; } .chip { border: .3mm solid #000; } .chip.off, .cmp.off { background: #fff; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage fg">
+  <div class="paper figs" id="figs"></div>
+  <div class="paper tray no-print">
+    <div class="grp"><button class="tb" type="button" id="bTwo" aria-pressed="false"></button></div>
+    <div class="grp"><button class="tb aqua" type="button" id="bTask"></button><span class="task" id="task" aria-live="polite"></span></div>
+    <div class="grp"><button class="tb" type="button" id="bShow"></button><button class="tb red" type="button" id="bClear"></button></div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM;
+  const PARTS = { 2: [2, 1], 4: [2, 2], 5: [5, 1], 8: [4, 2], 10: [10, 1], 20: [10, 2], 25: [5, 5], 50: [10, 5], 100: [10, 10] };          // equal parts: [columns, rows]
+  const st = { g: [{ n: 100, on: [] }, { n: 10, on: [] }], two: false, show: { f: true, d: true, p: true, c: true }, task: null };
+  const h0 = MCM.hash.get(); (h0.g || '').split('_').slice(0, 2).forEach((s, i) => { const [n, bits] = s.split('.'); if (PARTS[n] && /^[01]*$/.test(bits || '')) st.g[i] = { n: +n, on: (bits || '').split('').map((b, k) => b === '1' ? k : -1).filter(k => k >= 0 && k < +n) }; }); if (h0.two === '1') st.two = true;
+  const gcd = (a, b) => b ? gcd(b, a % b) : a, F = (a, b) => `<span class="frac"><span>${a}</span><span>${b}</span></span>`;
+  /* cells fill a column at a time, so on the hundred grid each full column is one tenth */
+  const rank = (g, i) => { const [c, r] = PARTS[g.n]; return (i % c) * r + Math.floor(i / c); };
+  const fracHtml = (k, n) => { if (!k) return '0'; if (k === n) return `${F(k, n)} = 1`; const d = gcd(k, n); return d > 1 ? `${F(k, n)} = ${F(k / d, n / d)}` : F(k, n); };
+  const dec = (k, n) => String(+(k / n).toFixed(3)), pct = (k, n) => +(100 * k / n).toFixed(1) + '%';
+  function draw() {
+    const gs = st.two ? [0, 1] : [0], chip = (k, label, val) => `<button type="button" class="chip${st.show[k] ? '' : ' off'}" data-k="${k}" aria-pressed="${st.show[k]}" aria-label="${label}${st.show[k] ? '' : ', hidden. Tap to show'}"><small>${label}</small><b>${val}</b></button>`;
+    const fig = i => { const g = st.g[i], [c, r] = PARTS[g.n], k = g.on.length;
+      return `<figure class="fig" data-g="${i}"><div class="sqw"><div class="sq" style="grid-template-columns:repeat(${c},1fr);grid-template-rows:repeat(${r},1fr)" aria-label="A square in ${g.n} equal parts, ${k} shaded">${Array.from({ length: g.n }, (_, j) => `<button type="button" data-i="${j}" class="${g.on.includes(j) ? 'on' : ''}" aria-label="Part ${j + 1}${g.on.includes(j) ? ', shaded' : ''}"></button>`).join('')}</div></div>
+        <div class="fctl no-print"><button class="tb" type="button" data-a="less" aria-label="Shade one fewer">${icon('minus')}</button><select class="sel" data-a="parts" aria-label="How many equal parts">${Object.keys(PARTS).map(n => `<option value="${n}"${+n === g.n ? ' selected' : ''}>${n} equal parts</option>`).join('')}</select><button class="tb go" type="button" data-a="more" aria-label="Shade one more">${icon('plus')}</button></div>
+        <div class="chips">${chip('f', 'Fraction', fracHtml(k, g.n))}${chip('d', 'Decimal', dec(k, g.n))}${chip('p', 'Percentage', pct(k, g.n))}</div></figure>`; };
+    const a = st.g[0].on.length / st.g[0].n, b = st.g[1].on.length / st.g[1].n;
+    $('#figs').className = 'paper figs' + (st.two ? ' two' : ''); $('#figs').innerHTML = fig(0) + (st.two ? `<button type="button" class="cmp${st.show.c ? '' : ' off'}" data-k="c" aria-label="${st.show.c ? (a > b ? 'is greater than' : a < b ? 'is less than' : 'equals') : 'Comparison hidden. Tap to show'}">${Math.abs(a - b) < 1e-9 ? '=' : a > b ? '&gt;' : '&lt;'}</button>` + fig(1) : '');
+    fit(); $('#bTwo').setAttribute('aria-pressed', st.two);
+    const any = Object.values(st.show).some(Boolean); $('#bShow').innerHTML = icon(any ? 'eyeoff' : 'eye') + `<span class="t">${any ? 'Hide the answers' : 'Show the answers'}</span>`;
+    if (st.task) { const hit = Math.abs(a - st.task.v) < 1e-9; $('#task').innerHTML = `Shade ${st.task.html}${hit ? ' \u2713 Got it!' : ''}`; } else $('#task').innerHTML = '';
+    MCM.hash.set({ g: st.g.slice(0, st.two ? 2 : 1).map(g => g.n + '.' + Array.from({ length: g.n }, (_, j) => g.on.includes(j) ? 1 : 0).join('').replace(/0+$/, '')).join('_'), two: st.two ? 1 : '' });
+  }
+  function fit() { $$('.sqw').forEach(w => { const sq = w.firstElementChild, s = Math.max(60, Math.floor(Math.min(w.clientWidth, w.clientHeight) - 4)); sq.style.width = s + 'px'; sq.style.height = s + 'px'; }); }
+  if (window.ResizeObserver) new ResizeObserver(fit).observe($('#figs'));
+  /* tap or drag to shade; the first square touched decides whether the drag shades or rubs out */
+  let paint = null;
+  const cellAt = e => { const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest('.sq button'); return b ? { g: +b.closest('.fig').dataset.g, i: +b.dataset.i } : null; };
+  const act = (c, first) => { const g = st.g[c.g]; if (first) paint = { g: c.g, on: !g.on.includes(c.i), seen: new Set() }; if (!paint || paint.g !== c.g || paint.seen.has(c.i)) return; paint.seen.add(c.i); g.on = paint.on ? [...new Set([...g.on, c.i])] : g.on.filter(v => v !== c.i); draw(); };
+  $('#figs').addEventListener('pointerdown', e => { const c = cellAt(e); if (!c) return; e.preventDefault(); try { $('#figs').setPointerCapture(e.pointerId); } catch (err) { /* fine */ } act(c, true); });
+  $('#figs').addEventListener('pointermove', e => { if (!paint || !(e.buttons || e.pointerType === 'touch')) return; const c = cellAt(e); if (c) act(c, false); });
+  window.addEventListener('pointerup', () => { paint = null; });
+  $('#figs').addEventListener('keydown', e => { const b = e.target.closest('.sq button'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const c = { g: +b.closest('.fig').dataset.g, i: +b.dataset.i }; act(c, true); paint = null; const again = $(`.fig[data-g="${c.g}"] .sq [data-i="${c.i}"]`); if (again) again.focus(); } });
+  $('#figs').addEventListener('click', e => {
+    const k = e.target.closest('[data-k]'); if (k) { st.show[k.dataset.k] = !st.show[k.dataset.k]; return draw(); }
+    const b = e.target.closest('button[data-a]'); if (!b) return; const g = st.g[+b.closest('.fig').dataset.g], order = Array.from({ length: g.n }, (_, j) => j).sort((x, y) => rank(g, x) - rank(g, y));
+    if (b.dataset.a === 'more') { const next = order.find(j => !g.on.includes(j)); if (next == null) return toast('The whole square is shaded.'); g.on.push(next); } else { const last = order.slice().reverse().find(j => g.on.includes(j)); if (last == null) return toast('Nothing is shaded.'); g.on = g.on.filter(v => v !== last); } draw();
+  });
+  $('#figs').addEventListener('change', e => { if (e.target.dataset.a !== 'parts') return; const g = st.g[+e.target.closest('.fig').dataset.g], old = g.on.length / g.n, n = +e.target.value, keep = Math.round(old * n); g.n = n; const order = Array.from({ length: n }, (_, j) => j).sort((x, y) => rank(g, x) - rank(g, y)); g.on = Math.abs(keep / n - old) < 1e-9 ? order.slice(0, keep) : []; if (old && !g.on.length) toast('That amount cannot be shown exactly in ' + n + ' parts, so the square has been cleared.'); draw(); });
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bTwo', 'copy', 'Compare two', () => { st.two = !st.two; draw(); });
+  btn('bTask', 'q', 'Amount to shade', () => { const g = st.g[0], k = 1 + Math.floor(Math.random() * (g.n - 1)), d = gcd(k, g.n), kind = Math.floor(Math.random() * 3); st.task = { v: k / g.n, html: kind === 0 ? F(k / d, g.n / d) : kind === 1 ? dec(k, g.n) : pct(k, g.n) }; g.on = []; st.show = { f: false, d: false, p: false, c: st.show.c }; draw(); });
+  $('#bShow').addEventListener('click', () => { const any = Object.values(st.show).some(Boolean); st.show = { f: !any, d: !any, p: !any, c: !any }; draw(); });
+  btn('bClear', 'x', 'Clear', () => { st.g.forEach(g => { g.on = []; }); st.task = null; draw(); });
+  MCM.bar({
+    title: 'Fraction, decimal, percentage grid', print: true, link: () => location.href, linkWhat: 'this grid',
+    help: `<p>One square is one whole. Split it into equal parts, shade some, and the boxes underneath give the shaded amount as a fraction, a decimal and a percentage.</p>
+      <h3>Shading</h3><ul><li><b>Tap</b> a part to shade it, or <b>drag</b> across several. Tap again to rub out.</li><li>The <b>+</b> and <b>${'\u2212'}</b> buttons shade one more or one fewer, a column at a time. On the 100 grid that makes each full column one tenth, so 0.37 is three columns and seven more.</li><li>Change <b>how many equal parts</b> with the list. If the shaded amount can be shown in the new parts it stays, so 50 hundredths becomes 5 tenths or 1 half.</li></ul>
+      <h3>Asking questions</h3><ul><li><b>Tap a box</b> to hide or show it, or use <b>Hide the answers</b>. Shade an amount and ask for the decimal before you show it.</li><li><b>Amount to shade</b> gives a fraction, decimal or percentage for a pupil to shade. A tick appears when it is right.</li><li><b>Compare two</b> adds a second square with its own parts. The sign between them shows which is greater: tap it to hide it and ask first.</li></ul>
+      <p>Print gives the squares in black and white without the buttons. The link button copies a link to this exact shading.</p>`
+  });
+  window.__test = { st, draw, fracHtml, dec, pct, rank };
+  draw();
+}
+</script>
+</body>
+</html>

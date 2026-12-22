@@ -16,6 +16,7 @@ GitHub Pages serves the files in this repository exactly as they are.
 | `area-model/`, `balance/`, `loop-cards/` | The grid method as an area model, balance scales for solving equations, and a loop card (I have, who has) maker |
 | `place-value-counters/`, `hundred-square/`, `number-line/` | Place value counters with exchanging, a hundred square to colour, cover and count on, and a number line with jumps, zoom and a mystery arrow |
 | `clock/` | A teaching clock with geared hands, the time in words and digital, time passed, and Roman numerals |
+| `fdp-grid/` | A shading grid that shows a fraction, decimal and percentage, with two squares to compare |
 | `chance-lab/` | Dice, coins and a design-your-own spinner with a live bar chart and theoretical probabilities |
 | `jigsaw/` | Triangle jigsaws (in the style of Tarsia) with a question or answer on every edge, printed scrambled with a solution |
 | `one-thing-changes/`, `bingo/`, `toolkit/` | Minimally different question sequences, a bingo caller with printable cards, and a timer, name picker and group maker |
