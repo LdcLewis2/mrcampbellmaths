@@ -94,3 +94,23 @@ test('fraction answers agree with an independent calculation', () => {
       assert.ok(want > 0, 'negative fraction answer: ' + txt);
     } }
 });
+
+test('diagram questions: the answer fits the numbers on the diagram', () => {
+  const nums = t => (t.match(/\d+(\.\d+)?/g) || []).map(Number);
+  for (let L = 1; L <= 3; L++) { const r = QB.rng(600 + L);
+    for (let i = 0; i < 400; i++) {
+      const q = QB.one('angdiag', L, r), g = nums(QB.strip(q.q)), x = nums(QB.strip(q.a))[0], sum = g.reduce((a, b) => a + b, 0);
+      const ok = [90, 180, 360].includes(sum + x) || g.includes(x) || g.some(v => 2 * x + v === 180 || x + 2 * v === 180);
+      assert.ok(ok && x > 0 && x < 360, `angle diagram L${L}: given ${g.join(', ')} answer ${x}`);
+      assert.ok(/<svg/.test(q.q) && !/NaN/.test(q.q), 'angle diagram has a picture');
+    }
+    for (let i = 0; i < 400; i++) {
+      const q = QB.one('areadiag', L, r), txt = QB.strip(q.q), g = nums(txt.replace(/^Find the (area|perimeter)\./, '')), ans = nums(QB.strip(q.a).replace(/\^2/, ''))[0], area = /area/.test(txt);
+      let want;
+      if (g.length === 2) want = area ? (L === 1 ? g[0] * g[1] : g[0] * g[1] / 2) : 2 * (g[0] + g[1]);
+      else if (g.length === 4) want = area ? g[0] * g[1] - (g[0] - g[2]) * (g[1] - g[3]) : 2 * (g[0] + g[1]);
+      else want = [g[0] * g[1], (g[0] + g[1]) * g[2] / 2];
+      assert.ok([].concat(want).includes(ans), `area diagram L${L}: ${txt} should be ${want}, sheet says ${ans}`);
+    }
+  }
+});

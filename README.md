@@ -38,8 +38,8 @@ and games are deleted automatically 30 days after they were last used.
 
 These pages need no server and store nothing about pupils. Each is one `index.html` in its own folder, using the shared files in `shared/`.
 
-- **The question bank** (`shared/questions.js`) makes every generated question on the site. It has 34 topics, each at three levels
-  (Bronze, Silver, Gold), which makes 102 "skills". Each skill is tagged with the school year it is usually first taught, which is how the
+- **The question bank** (`shared/questions.js`) makes every generated question on the site. It has 36 topics, each at three levels
+  (Bronze, Silver, Gold), which makes 108 "skills", including angle and area questions drawn as diagrams. Each skill is tagged with the school year it is usually first taught, which is how the
   "taught by the end of Year 6" lists work. To add a topic, copy one of the `def(...)` blocks, give it a new id, and add its years to `YEAR`.
 - **Codes.** A five-letter code plus the chosen skills always gives the same questions, so a starter or sheet can be reopened later, and the
   link button on every page copies a link that restores exactly what is on screen. Nothing is sent anywhere: it is all in the link.

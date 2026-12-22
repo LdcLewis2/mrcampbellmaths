@@ -7,7 +7,7 @@
 <meta name="description" content="A free retrieval starter for maths lessons: four or six questions on skills you choose by year group, a timer, answers revealed one at a time and a code that brings the same questions back. No login, no adverts.">
 <link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=2">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
 <style>
   .stage.dn-stage { grid-template-rows: auto minmax(0, 1fr); }
   .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
@@ -25,7 +25,7 @@
   .dn .mini { display: inline-grid; place-items: center; width: 2.3rem; height: 2.3rem; flex: none; border: .1rem solid #0a0e2744; border-radius: .6rem; background: #fff; color: var(--line); padding: 0; }
   .dn .mini svg { width: 1.15rem; height: 1.15rem; }
   .dq { display: grid; place-items: center; text-align: center; padding: .3rem .9rem; min-height: 0; overflow: hidden; font-family: var(--display); line-height: 1.25; }
-  .dq .ins { display: block; font-family: var(--body); font-size: .42em; font-weight: 600; color: #4a5285; margin-bottom: .25em; }
+  .dq .ins { display: block; font-family: var(--body); font-size: max(.42em, .85rem); font-weight: 600; color: #4a5285; margin-bottom: .25em; }
   .dq.wordy { font-family: var(--body); font-weight: 600; line-height: 1.35; }
   .dn footer { display: flex; align-items: center; gap: .6rem; padding: .4rem .55rem; background: #fff; border-top: .12rem solid #0a0e2722; min-height: 3.6rem; }
   .dn footer .ans { font-family: var(--display); font-size: clamp(1.3rem, 2.6vw, 2.2rem); line-height: 1.15; flex: 1; min-width: 0; color: #0b6b3a; }
@@ -60,8 +60,8 @@
   </div>
   <div class="cards" id="cards"></div>
 </main>
-<script src="../shared/questions.js?v=2"></script>
-<script src="../shared/tool.js?v=2"></script>
+<script src="../shared/questions.js?v=3"></script>
+<script src="../shared/tool.js?v=3"></script>
 <script>
 {
   const { $, $$, icon, toast, esc } = MCM;

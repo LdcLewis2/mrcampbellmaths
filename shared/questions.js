@@ -406,6 +406,90 @@
     ])();
   });
 
+  /* ===== Diagrams =====
+     Drawn to scale as small pictures (SVG) that grow and shrink with the text around them.
+     Angles are measured anticlockwise from "east", as on a protractor laid along the base line. */
+  const RAD = Math.PI / 180, INK = '#0a0e27';
+  const P2 = (O, r, deg) => [O[0] + r * Math.cos(deg * RAD), O[1] - r * Math.sin(deg * RAD)];
+  const f1 = x => +x.toFixed(1);
+  const seg = (a, b, extra) => `<path d="M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}" stroke="${INK}" stroke-width="3" stroke-linecap="round" fill="none"${extra || ''}/>`;
+  const label = (p, t, size) => `<text x="${f1(p[0])}" y="${f1(p[1])}" font-size="${size || 17}" text-anchor="middle" dominant-baseline="central" fill="${INK}" font-weight="600">${t}</text>`;
+  const XL = '<tspan font-style="italic" font-family="Georgia, \'Times New Roman\', serif" font-size="1.15em">x</tspan>';
+  /* the angle at O between directions d1 and d2 (anticlockwise): an arc (or a square corner for 90 degrees) and its label */
+  function sector(O, d1, d2, text, R, outside) {
+    const size = d2 - d1, r = R || (outside ? 20 : size < 35 ? 46 : size < 60 ? 36 : 28), a = P2(O, r, d1), b = P2(O, r, d2), mid = outside ? (d1 + d2) / 2 + 180 : (d1 + d2) / 2;
+    const lr = outside ? 22 : size < 35 ? r + 20 : size > 150 ? r + 15 : r + 17 + (String(text).length > 4 ? 4 : 0);
+    const mark = Math.abs(size - 90) < .01 ? `<path d="M${f1(P2(O, 16, d1)[0])} ${f1(P2(O, 16, d1)[1])}L${f1(P2(O, 16 * Math.SQRT2, mid)[0])} ${f1(P2(O, 16 * Math.SQRT2, mid)[1])}L${f1(P2(O, 16, d2)[0])} ${f1(P2(O, 16, d2)[1])}" stroke="${INK}" stroke-width="2" fill="none"/>`
+      : `<path d="M${f1(a[0])} ${f1(a[1])}A${r} ${r} 0 ${size > 180 ? 1 : 0} 0 ${f1(b[0])} ${f1(b[1])}" stroke="${INK}" stroke-width="2" fill="none"/>`;
+    return mark + (text == null ? '' : label(P2(O, lr, mid), text));
+  }
+  const svg = (w, h, body) => `<svg class="dg" viewBox="0 0 ${w} ${h}" style="width:${f1(w / 22)}em;height:${f1(h / 22)}em" role="img" aria-label="diagram">${body}</svg>`;
+  /* move and scale a set of points to fill a box, keeping the shape */
+  function fitPts(pts, w, h, pad) {
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const k = Math.min((w - 2 * pad) / (x1 - x0 || 1), (h - 2 * pad) / (y1 - y0 || 1)), ox = (w - k * (x1 - x0)) / 2, oy = (h - k * (y1 - y0)) / 2;
+    return pts.map(p => [ox + k * (p[0] - x0), oy + k * (p[1] - y0)]);
+  }
+  const deg = a => `${a}${DEG}`;
+  /* a triangle with angles A (bottom left) and B (bottom right), fitted to the box. Returns its corners and the picture so far. */
+  function triangle(A, B, w, h) {
+    const C = 180 - A - B, PR = Math.sin(B * RAD) / Math.sin(C * RAD), raw = [[0, 0], [1, 0], [PR * Math.cos(A * RAD), -PR * Math.sin(A * RAD)]], [P, Q, R] = fitPts(raw, w, h, 22);
+    return { P, Q, R, C, lines: seg(P, Q) + seg(Q, R) + seg(R, P) };
+  }
+  const tick = (a, b) => { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), nx = -dy / L * 7, ny = dx / L * 7; return `<path d="M${f1(m[0] - nx)} ${f1(m[1] - ny)}L${f1(m[0] + nx)} ${f1(m[1] + ny)}" stroke="${INK}" stroke-width="2.5"/>`; };
+
+  def('angdiag', 'Angles in diagrams', 'Shape and measures', [2, 3], ['On a line, in a right angle and at a point', 'Triangles and crossing lines', 'Quadrilaterals, isosceles triangles and parallel lines'], 'Find the size of angle <i>x</i>', (L, r) => {
+    const W = 280, H = 180;
+    if (L === 1) return r.pick([
+      () => { let a; do a = r.int(25, 155); while (Math.abs(a - 90) < 6); const O = [140, 140], left = r.bool(); return { q: svg(W, H, seg([20, 140], [260, 140]) + seg(O, P2(O, 115, a)) + sector(O, 0, a, left ? deg(a) : XL) + sector(O, a, 180, left ? XL : deg(180 - a))), a: deg(left ? 180 - a : a) }; },
+      () => { const a = r.int(20, 70), O = [80, 155]; return { q: svg(W, H, seg(O, [250, 155]) + seg(O, [80, 20]) + seg(O, P2(O, 150, a)) + sector(O, 0, 90, null) + sector(O, 0, a, deg(a), 66) + sector(O, a, 90, XL, 46)), a: deg(90 - a) }; },
+      () => { let a, b; do { a = r.int(70, 160); b = r.int(70, 160); } while (360 - a - b < 60 || 360 - a - b > 170); const O = [140, 90], st0 = r.int(0, 80); return { q: svg(W, H, [0, a, a + b].map(d => seg(O, P2(O, 82, st0 + d))).join('') + sector(O, st0, st0 + a, deg(a)) + sector(O, st0 + a, st0 + a + b, deg(b)) + sector(O, st0 + a + b, st0 + 360, XL)), a: deg(360 - a - b) }; }
+    ])();
+    if (L === 2) return r.pick([
+      () => { let A, B; do { A = r.int(38, 80); B = r.int(38, 80); } while (A + B < 80 || A + B > 135 || Math.abs(A - B) < 4); const t = triangle(A, B, W, H), which = r.int(0, 2), lab = i => which === i ? XL : deg([A, B, t.C][i]);
+        return { q: svg(W, H, t.lines + sector(t.P, 0, A, lab(0)) + sector(t.Q, 180 - B, 180, lab(1)) + sector(t.R, 180 + A, 360 - B, lab(2))), a: deg([A, B, t.C][which]) }; },
+      () => { let a; do a = r.int(35, 145); while (Math.abs(a - 90) < 8); const O = [140, 90], opp = r.bool(); return { q: svg(W, H, seg(P2(O, 120, 0), P2(O, 120, 180)) + seg(P2(O, 86, a), P2(O, 86, a + 180)) + sector(O, 0, a, deg(a)) + (opp ? sector(O, 180, 180 + a, XL) : sector(O, a, 180, XL))), a: deg(opp ? a : 180 - a) }; },
+      () => { const A = r.int(32, 58); const t = triangle(90, A, W, H); return { q: svg(W, H, t.lines + sector(t.P, 0, 90, null) + sector(t.Q, 180 - A, 180, deg(A)) + sector(t.R, 270, 360 - A, XL)), a: deg(90 - A) }; }
+    ])();
+    return r.pick([
+      () => { const apex = 2 * r.int(20, 52), base = (180 - apex) / 2, t = triangle(base, base, W, H), findBase = r.bool(); return { q: svg(W, H, t.lines + tick(t.P, t.R) + tick(t.Q, t.R) + sector(t.R, 180 + base, 360 - base, findBase ? deg(apex) : XL) + sector(t.P, 0, base, findBase ? XL : deg(base))), a: deg(findBase ? base : apex) }; },
+      () => { for (;;) { const A = r.int(65, 110), B = r.int(65, 110), D = r.int(70, 125), C = 360 - A - B - D; if (C < 55 || C > 130) continue;
+          const Pp = [0, 0], Qq = [1.25, 0], d = .62 + r.f() * .2, Dd = [d * Math.cos(A * RAD), d * Math.sin(A * RAD)], th = (A + 180 + D) * RAD, ph = (180 - B) * RAD;
+          const den = Math.cos(th) * Math.sin(ph) - Math.sin(th) * Math.cos(ph); if (Math.abs(den) < 1e-6) continue;
+          const t1 = ((Qq[0] - Dd[0]) * Math.sin(ph) - (Qq[1] - Dd[1]) * Math.cos(ph)) / den, s1 = ((Qq[0] - Dd[0]) * Math.sin(th) - (Qq[1] - Dd[1]) * Math.cos(th)) / den; if (t1 < .35 || s1 < .35 || t1 > 2 || s1 > 2) continue;
+          const Cc = [Dd[0] + t1 * Math.cos(th), Dd[1] + t1 * Math.sin(th)], [p, q, c, dd] = fitPts([Pp, Qq, Cc, Dd].map(v => [v[0], -v[1]]), W, H, 40), which = r.int(0, 3), vals = [A, B, C, D], lab = i => which === i ? XL : deg(vals[i]);
+          const dir = (u, v) => (Math.atan2(-(v[1] - u[1]), v[0] - u[0]) / RAD + 360) % 360, sec = (O, from, to, t) => { let d1 = dir(O, from), d2 = dir(O, to); if (d2 < d1) d2 += 360; return sector(O, d1, d2, t, 0, true); };
+          return { q: svg(W, H, seg(p, q) + seg(q, c) + seg(c, dd) + seg(dd, p) + sec(p, q, dd, lab(0)) + sec(q, c, p, lab(1)) + sec(c, dd, q, lab(2)) + sec(dd, p, c, lab(3))), a: deg(vals[which]) }; } },
+      () => { let a; do a = r.int(40, 140); while (Math.abs(a - 90) < 10); const y1 = 50, y2 = 130, cx = 140, dx = (y2 - y1) / 2 / Math.tan(a * RAD), T1 = [cx + dx, y1], T2 = [cx - dx, y2], arrows = y => `<path d="M${W - 62} ${y - 6}l9 6-9 6" stroke="${INK}" stroke-width="2.5" fill="none"/>`;
+        const kind = r.pick(['corresponding', 'alternate', 'co-interior']), base = seg([16, y1], [W - 16, y1]) + seg([16, y2], [W - 16, y2]) + arrows(y1) + arrows(y2) + seg(P2(T1, 50, a), P2(T2, 50, a + 180));
+        if (kind === 'corresponding') return { q: svg(W, H, base + sector(T1, 0, a, deg(a)) + sector(T2, 0, a, XL)), a: deg(a) };
+        if (kind === 'alternate') return { q: svg(W, H, base + sector(T1, 180, 180 + a, deg(a)) + sector(T2, 0, a, XL)), a: deg(a) };
+        return { q: svg(W, H, base + sector(T1, 180 + a, 360, deg(180 - a)) + sector(T2, 0, a, XL)), a: deg(a) }; }
+    ])();
+  });
+  /* side labels sit just outside the middle of a side */
+  const sideLabel = (a, b, t, off) => { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, o = off || 15; return label([m[0] + dy / L * o, m[1] - dx / L * o], t, 16); };
+  const poly = pts => `<path d="M${pts.map(p => f1(p[0]) + ' ' + f1(p[1])).join('L')}Z" stroke="${INK}" stroke-width="3" stroke-linejoin="round" fill="#fff3c4"/>`;
+  const corner = (O, d1) => `<path d="M${f1(P2(O, 12, d1)[0])} ${f1(P2(O, 12, d1)[1])}L${f1(P2(O, 12 * Math.SQRT2, d1 + 45)[0])} ${f1(P2(O, 12 * Math.SQRT2, d1 + 45)[1])}L${f1(P2(O, 12, d1 + 90)[0])} ${f1(P2(O, 12, d1 + 90)[1])}" stroke="${INK}" stroke-width="2" fill="none"/>`;
+  def('areadiag', 'Area and perimeter in diagrams', 'Shape and measures', [2, 3], ['Rectangles', 'Triangles and L-shapes', 'Parallelograms and trapeziums'], '', (L, r) => {
+    const W = 240, H = 150, u = r.pick(['cm', 'cm', 'm', 'mm']), u2 = `${u}<sup>2</sup>`, U = v => `${v} ${u}`;
+    if (L === 1) { const w = r.int(5, 14), h = r.int(2, w - 1), sc = Math.min(170 / w, 95 / h), x0 = (W - w * sc) / 2, y0 = (H - h * sc) / 2 + 4, c = [[x0, y0], [x0 + w * sc, y0], [x0 + w * sc, y0 + h * sc], [x0, y0 + h * sc]], area = r.bool();
+      return { q: `Find the ${area ? 'area' : 'perimeter'}.<br>` + svg(W, H, poly(c) + sideLabel(c[3], c[2], U(w), -16) + sideLabel(c[0], c[3], U(h), -24)), a: area ? `${n(w * h)} ${u2}` : `${n(2 * (w + h))} ${u}` }; }
+    if (L === 2) return r.pick([
+      () => { const b = 2 * r.int(2, 7), h = r.int(3, 10), sc = Math.min(170 / b, 100 / h), x0 = (W - b * sc) / 2, y1 = (H + h * sc) / 2 + 2, Pp = [x0, y1], Qq = [x0 + b * sc, y1], Rr = [x0, y1 - h * sc];
+        return { q: 'Find the area.<br>' + svg(W, H, poly([Pp, Qq, Rr]) + corner(Pp, 0) + sideLabel(Pp, Qq, U(b), -16) + sideLabel(Rr, Pp, U(h), -26)), a: `${n(b * h / 2)} ${u2}` }; },
+      () => { const Wd = r.int(7, 12), Hd = r.int(5, 9), w2 = r.int(2, Wd - 3), h2 = r.int(2, Hd - 2), sc = Math.min(165 / Wd, 100 / Hd), x0 = (W - Wd * sc) / 2 - 6, y0 = (H - Hd * sc) / 2 + 2, X = v => x0 + v * sc, Y = v => y0 + v * sc, area = r.bool();
+        const c = [[X(0), Y(0)], [X(Wd - w2), Y(0)], [X(Wd - w2), Y(h2)], [X(Wd), Y(h2)], [X(Wd), Y(Hd)], [X(0), Y(Hd)]];
+        return { q: `Find the ${area ? 'area' : 'perimeter'}.<br>` + svg(W, H, poly(c) + sideLabel(c[5], c[4], U(Wd), -16) + sideLabel(c[0], c[5], U(Hd), -24) + sideLabel(c[0], c[1], U(Wd - w2), 14) + sideLabel(c[3], c[4], U(Hd - h2), 26)), a: area ? `${n(Wd * Hd - w2 * h2)} ${u2}` : `${n(2 * (Wd + Hd))} ${u}` }; }
+    ])();
+    return r.pick([
+      () => { const b = r.int(5, 12), h = r.int(3, 8), sl = h + r.int(1, 3), off = r.int(2, 4), sc = Math.min(160 / (b + off), 95 / h), x0 = (W - (b + off) * sc) / 2, y1 = (H + h * sc) / 2, c = [[x0, y1], [x0 + b * sc, y1], [x0 + (b + off) * sc, y1 - h * sc], [x0 + off * sc, y1 - h * sc]], foot = [x0 + off * sc, y1];
+        return { q: 'Find the area.<br>' + svg(W, H, poly(c) + seg(c[3], foot, ' stroke-dasharray="6 5"') + corner(foot, 90) + sideLabel(c[0], c[1], U(b), -16) + label([foot[0] + 26, (foot[1] + c[3][1]) / 2], U(h), 16) + sideLabel(c[1], c[2], U(sl), -26)), a: `${n(b * h)} ${u2}` }; },
+      () => { const a = r.int(3, 8), b = a + r.int(2, 6), h = ((a + b) % 2 ? 2 : 1) * r.int(2, 4), off = (b - a) / 2 + (r.bool() ? .8 : -.4), sc = Math.min(170 / b, 92 / h), x0 = (W - b * sc) / 2, y1 = (H + h * sc) / 2 + 2, c = [[x0, y1], [x0 + b * sc, y1], [x0 + (off + a) * sc, y1 - h * sc], [x0 + off * sc, y1 - h * sc]], foot = [x0 + off * sc, y1];
+        return { q: 'Find the area.<br>' + svg(W, H, poly(c) + seg(c[3], foot, ' stroke-dasharray="6 5"') + corner(foot, 0) + sideLabel(c[0], c[1], U(b), -16) + sideLabel(c[3], c[2], U(a), 14) + label([foot[0] + 26, (foot[1] + c[3][1]) / 2], U(h), 16)), a: `${n((a + b) * h / 2)} ${u2}` }; }
+    ])();
+  });
+
   /* fix-up for the one generator that needs its answer built after the fact (power of a power) */
   const idx = topics.find(t => t.id === 'indices'), rawIdx = idx.gen;
   idx.gen = (L, r) => {
@@ -426,7 +510,7 @@
      Used to offer "taught so far" lists by year group. */
   const YEAR = { add: [3, 4, 5], sub: [3, 4, 5], tables: [3, 4, 4], mult: [4, 4, 5], div: [4, 5, 6], pow10: [4, 5, 7], round: [4, 5, 7], neg: [5, 7, 7], bidmas: [6, 6, 7], fmp: [5, 6, 7], powers: [5, 5, 7],
     fsimp: [5, 6, 5], fof: [3, 4, 6], fadd: [4, 5, 6], fmul: [6, 7, 7], fdp: [5, 6, 7], pct: [5, 6, 7], pctchange: [7, 8, 9], ratio: [6, 6, 8], stdform: [8, 8, 9], seq: [5, 7, 8], collect: [7, 7, 8], subst: [6, 7, 8],
-    expand: [7, 8, 9], factor: [8, 8, 9], solve: [6, 7, 8], indices: [8, 8, 9], area: [5, 6, 7], angles: [5, 6, 7], units: [4, 5, 7], circle: [8, 8, 9], pyth: [8, 9, 9], avg: [7, 6, 7], prob: [7, 7, 8] };
+    expand: [7, 8, 9], factor: [8, 8, 9], solve: [6, 7, 8], indices: [8, 8, 9], area: [5, 6, 7], angles: [5, 6, 7], angdiag: [5, 6, 7], areadiag: [4, 6, 7], units: [4, 5, 7], circle: [8, 8, 9], pyth: [8, 9, 9], avg: [7, 6, 7], prob: [7, 7, 8] };
   topics.forEach(t => { t.yr = YEAR[t.id] || [7, 7, 7]; });
   const plain = html => String(html).replace(/<[^>]+>/g, '');
   /* a "skill" is one level of one topic, written like  neg.2 */

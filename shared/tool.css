@@ -52,6 +52,7 @@ body.tool.fit { height: 100vh; height: 100dvh; overflow: hidden; }          /* p
 .qbox { display: inline-block; width: 1.25em; height: 1.25em; border: .09em solid currentColor; border-radius: .15em; vertical-align: -.28em; background: #fff; }
 .q i, .ans i, .readout i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08em; }
 .frac { font-size: .82em; }
+svg.dg { display: inline-block; vertical-align: middle; max-width: 100%; overflow: visible; font-family: var(--body); }
 
 /* ---------- pop-up panel (help, settings) ---------- */
 .sheet-bg { position: fixed; inset: 0; z-index: 60; background: #050818cc; display: grid; place-items: center; padding: 1rem; }

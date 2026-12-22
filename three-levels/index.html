@@ -7,7 +7,7 @@
 <meta name="description" content="Three levels of practice questions side by side on any maths topic, with answers one tap away and a one-page print. Free, no login, no adverts.">
 <link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=2">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
 <style>
   .stage.tl { grid-template-rows: auto minmax(0, 1fr); }
   .top { display: flex; align-items: center; gap: .5rem .7rem; padding: .45rem .7rem; flex-wrap: wrap; }
@@ -26,7 +26,7 @@
   .r > b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: #4a5285; min-width: 1.4rem; }
   .r .cell { min-height: 0; max-height: 100%; overflow: hidden; align-self: stretch; display: grid; align-content: center; font-family: var(--display); line-height: 1.2; }
   .r .cell.wordy { font-family: var(--body); font-weight: 600; line-height: 1.3; }
-  .r .ins { font-family: var(--body); font-size: .5em; font-weight: 600; color: #4a5285; display: block; }
+  .r .ins { font-family: var(--body); font-size: max(.5em, .75rem); font-weight: 600; color: #4a5285; display: block; }
   .r .ans { color: #0b6b3a; display: block; font-size: .8em; margin-top: .1em; }
   .r .ans::before { content: "\2192\00a0"; opacity: .5; }
   .r.open { background: #eafaf1; }
@@ -62,8 +62,8 @@
     <div class="pans" id="pans"></div>
   </div>
 </main>
-<script src="../shared/questions.js?v=2"></script>
-<script src="../shared/tool.js?v=2"></script>
+<script src="../shared/questions.js?v=3"></script>
+<script src="../shared/tool.js?v=3"></script>
 <script>
 {
   const { $, $$, icon, toast, esc } = MCM, MED = ['#e3a66a', '#cfd3dc', '#ffd75e'];
