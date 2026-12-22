@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -418,6 +418,19 @@ async def main():
         await pg.select_option('#kind', 'one'); await pg.click('#bMake'); tg = await pg.evaluate("window.__test.st.task.target"); await pg.evaluate(f"(()=>{{window.__test.st.a={tg}; window.__test.draw();}})()"); check('Got it' in await text('.note'), 'Angle to make ticks at the right size')
         await pg.click('#bEst'); check(await count('.chip.off') == 2, 'Angle to measure hides the size and the type')
 
+        print('Coins and notes')
+        await pg.goto(BASE + 'money/'); await pg.wait_for_timeout(400)
+        res = await pg.evaluate("""(()=>{ const t=window.__test, val={n20:2000,n10:1000,n5:500,p200:200,p100:100,p50:50,p20:20,p10:10,p5:5,p2:2,p1:1}, coins=Object.values(val), best=new Array(2001).fill(1e9); let bad=0; best[0]=0;
+          for(let a=1;a<=2000;a++) for(const c of coins) if(c<=a&&best[a-c]+1<best[a]) best[a]=best[a-c]+1;
+          for(let a=1;a<=2000;a++){ const f=t.fewest(a); if(f.length!==best[a]||f.reduce((s,k)=>s+val[k],0)!==a) bad++; } return [bad, t.money(85), t.money(100), t.money(1234)]; })()""")
+        check(res == [0, '85p', '\u00a31.00', '\u00a312.34'], 'the fewest coins for every amount up to 20 pounds match an exhaustive search')
+        for c in ['p50', 'p20', 'p20', 'p2', 'p1', 'p1', 'n5']: await pg.click(f'.tray-pc[data-t={c}]')
+        check('\u00a35.94' in await text('#readout') and '7 coins and notes' in await text('#readout'), 'seven coins and notes add up to 5.94')
+        await pg.click('#bFew'); await pg.wait_for_timeout(500); check(await pg.evaluate("[window.__test.P.list.length, window.__test.total()]") == [6, 594], 'Fewest coins swaps them for six worth the same')
+        await pg.select_option('#level', '500'); await pg.click('#bMake'); await pg.wait_for_timeout(150); check(await pg.evaluate("window.__test.P.list.length === 0 && window.__test.task.target > 0"), 'Amount to make clears the paper and sets a target')
+        await pg.evaluate("(()=>{const t=window.__test; t.setOut(t.fewest(t.task.target));})()"); await pg.wait_for_timeout(400); check('Got it' in await text('#readout') and 'fewest' in await text('#readout'), 'making the amount gives a tick and says it is the fewest')
+        await pg.click('#bChange'); await pg.wait_for_timeout(150); tk = await pg.evaluate("window.__test.task"); m = re.search(r'costs \u00a3(\d+\.\d\d)\. You pay with \u00a3(\d+\.\d\d)', tk['text']); check(m is not None and round((float(m.group(2)) - float(m.group(1))) * 100) == tk['target'], 'Change to give asks for the right change')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -430,7 +443,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 40, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 41, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))

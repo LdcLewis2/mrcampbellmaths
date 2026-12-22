@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coins and notes | Mr Campbell Maths</title>
+<meta name="description" content="Free UK coins and notes to drag around: count a total, make an amount, give change, and swap for the fewest coins. For the board or pupils' own devices. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .readout { gap: .3rem 1rem; }
+  .readout .task { font-family: var(--body); font-size: .5em; font-weight: 700; color: #a34a00; flex-basis: 100%; }
+  .tray .tray-pc { min-width: 2.9rem; min-height: 3rem; padding: .25rem .3rem; }
+  .tray .tray-pc svg { height: 2rem; width: auto; }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage manip">
+  <div class="paper prompt no-print" id="prompt" hidden></div>
+  <div class="paper desk">
+    <div class="work grid" id="work" aria-label="Coins and notes"></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print" id="tray">
+    <div class="grp" id="pcs"></div>
+    <div class="grp">
+      <select class="sel" id="level" aria-label="How much"><option value="50">Up to 50p</option><option value="100">Up to £1</option><option value="500">Up to £5</option><option value="2000">Up to £20</option></select>
+      <button class="tb aqua" type="button" id="bMake"></button>
+      <button class="tb aqua" type="button" id="bChange"></button>
+    </div>
+    <div class="grp">
+      <button class="tb" type="button" id="bFew"></button>
+      <button class="tb" type="button" id="bTidy"></button>
+      <button class="tb" type="button" id="bBin"></button>
+    </div>
+    <div class="grp">
+      <button class="tb" type="button" id="bCover" aria-pressed="false"></button>
+      <button class="tb" type="button" id="bUndo"></button>
+      <button class="tb red" type="button" id="bClear"></button>
+    </div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM;
+  /* value in pence, size in grid units, and how each is drawn. Biggest first, which is the order "fewest coins" uses */
+  const K = [['n20', 2000, 3.9, 2, '\u00a320'], ['n10', 1000, 3.7, 1.9, '\u00a310'], ['n5', 500, 3.5, 1.8, '\u00a35'], ['p200', 200, 1.8, 1.8, '\u00a32'], ['p100', 100, 1.45, 1.45, '\u00a31'], ['p50', 50, 1.7, 1.7, '50p'], ['p20', 20, 1.35, 1.35, '20p'], ['p10', 10, 1.55, 1.55, '10p'], ['p5', 5, 1.15, 1.15, '5p'], ['p2', 2, 1.65, 1.65, '2p'], ['p1', 1, 1.3, 1.3, '1p']];
+  const ORDER = K.map(k => k[0]), BY = Object.fromEntries(K.map(k => [k[0], { v: k[1], w: k[2], h: k[3], label: k[4] }]));
+  const ngon = (n, r) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI - Math.PI / 2; return (50 + r * Math.cos(a)).toFixed(1) + ',' + (50 + r * Math.sin(a)).toFixed(1); }).join(' ');
+  const txt = (t, size, fill = '#0a0e27') => `<text x="50" y="${50 + size * .36}" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="${size}" fill="${fill}">${t}</text>`;
+  const ART = {
+    p1: () => `<circle cx="50" cy="50" r="45" fill="#cf8a57" stroke="#0a0e27" stroke-width="6"/>${txt('1p', 36)}`, p2: () => `<circle cx="50" cy="50" r="45" fill="#cf8a57" stroke="#0a0e27" stroke-width="5"/><circle cx="50" cy="50" r="37" fill="none" stroke="#0a0e2755" stroke-width="2"/>${txt('2p', 34)}`,
+    p5: () => `<circle cx="50" cy="50" r="45" fill="#d5d9e2" stroke="#0a0e27" stroke-width="7"/>${txt('5p', 36)}`, p10: () => `<circle cx="50" cy="50" r="45" fill="#d5d9e2" stroke="#0a0e27" stroke-width="5.5"/><circle cx="50" cy="50" r="37" fill="none" stroke="#0a0e2755" stroke-width="2"/>${txt('10p', 30)}`,
+    p20: () => `<polygon points="${ngon(7, 46)}" fill="#d5d9e2" stroke="#0a0e27" stroke-width="6.5" stroke-linejoin="round"/>${txt('20p', 28)}`, p50: () => `<polygon points="${ngon(7, 46)}" fill="#d5d9e2" stroke="#0a0e27" stroke-width="5" stroke-linejoin="round"/><polygon points="${ngon(7, 37)}" fill="none" stroke="#0a0e2755" stroke-width="2"/>${txt('50p', 30)}`,
+    p100: () => `<polygon points="${ngon(12, 46)}" fill="#e8c35a" stroke="#0a0e27" stroke-width="6" stroke-linejoin="round"/><circle cx="50" cy="50" r="29" fill="#d5d9e2" stroke="#0a0e27" stroke-width="2.5"/>${txt('\u00a31', 30)}`, p200: () => `<circle cx="50" cy="50" r="45" fill="#d5d9e2" stroke="#0a0e27" stroke-width="5"/><circle cx="50" cy="50" r="31" fill="#e8c35a" stroke="#0a0e27" stroke-width="2.5"/>${txt('\u00a32', 32)}`
+  };
+  const note = (label, fill) => (w, h) => `<svg viewBox="0 0 ${w * 50} ${h * 50}"><rect x="4" y="4" width="${w * 50 - 8}" height="${h * 50 - 8}" rx="7" fill="${fill}" stroke="#0a0e27" stroke-width="4.5"/><rect x="13" y="13" width="${w * 50 - 26}" height="${h * 50 - 26}" rx="4" fill="none" stroke="#0a0e2766" stroke-width="2" stroke-dasharray="5 4"/><text x="${w * 25}" y="${h * 25 + 13}" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="36" fill="#0a0e27">${label}</text></svg>`;
+  const NOTE = { n5: note('\u00a35', '#8fd9cf'), n10: note('\u00a310', '#f5b58a'), n20: note('\u00a320', '#cdb3f2') };
+  const svgOf = t => NOTE[t] || (() => `<svg viewBox="0 0 100 100">${ART[t]()}</svg>`);
+  $('#pcs').innerHTML = ORDER.slice().reverse().map(t => `<div class="tray-pc" data-t="${t}" role="button" tabindex="0" aria-label="Add ${BY[t].label}">${svgOf(t)(BY[t].w, BY[t].h)}</div>`).join('');
+  let covered = false, task = null;
+  const P = MCM.Pieces({ work: $('#work'), tray: $('#tray'), unitsMin: 9, snap: 'grid', grid: .25, gap: .12, types: Object.fromEntries(ORDER.map(t => [t, { name: BY[t].label, w: BY[t].w, h: BY[t].h, svg: svgOf(t) }])), onChange: readout });
+  const money = p => p < 100 ? p + 'p' : '\u00a3' + (p / 100).toFixed(2), total = () => P.list.reduce((s, c) => s + BY[c.t].v, 0);
+  const fewest = p => { const out = []; ORDER.forEach(t => { while (p >= BY[t].v) { out.push(t); p -= BY[t].v; } }); return out; };
+  function readout() {
+    const el = $('#readout'), tot = total(), n = P.list.length; MCM.hash.set({ p: P.save() }); el.classList.toggle('covered', covered && n > 0 && !task);
+    const tk = task ? `<span class="task">${task.text}${tot === task.target ? ` \u2713 Got it! ${n === fewest(tot).length ? 'And that is the fewest coins and notes possible.' : `It can be done with ${fewest(tot).length}.`}` : ''}</span>` : '';
+    if (!n) { el.innerHTML = tk || '<small>Tap a coin or note below to add it, or drag it onto the paper.</small>'; return; }
+    el.innerHTML = tk + (task && tot !== task.target ? `<small>${n} ${n === 1 ? 'coin or note' : 'coins and notes'} so far</small>` : `<span><b>${money(tot)}</b></span><small>${n} ${n === 1 ? 'coin or note' : 'coins and notes'}</small>`) + '<span class="cover-msg">Total hidden. How much is here?</span>';
+  }
+  /* rows from the biggest value down, wrapping when a row is full */
+  function tidy(step = true) {
+    if (!P.list.length) return; if (step) P.step(); const maxW = P.W / P.U - .5; let x = .5, y = .5, rowH = 0;
+    P.list.slice().sort((a, b) => BY[b.t].v - BY[a.t].v).forEach(c => { const k = BY[c.t]; if (x + k.w > maxW && x > .5) { x = .5; y += rowH + .25; rowH = 0; } P.moveTo(c, x, y + (0)); x += k.w + .2; rowH = Math.max(rowH, k.h); });
+    P.changed();
+  }
+  function setOut(list) { P.step(); P.load('', true); list.forEach(t => P.put(t, .5, .5)); tidy(false); }
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  btn('bMake', 'q', 'Amount to make', () => { const max = +$('#level').value, t = max <= 100 ? rnd(6, max - 1) : rnd(Math.floor(max / 100 * 20), max - 1); task = { target: t, text: `Make ${money(t)}` }; covered = false; $('#bCover').setAttribute('aria-pressed', false); if (P.list.length) P.clear(); else readout(); });
+  btn('bChange', 'refresh', 'Change to give', () => { const max = +$('#level').value, pay = max, cost = max <= 100 ? rnd(Math.ceil(max * .2), max - 3) : rnd(Math.floor(max * .25), max - 5); task = { target: pay - cost, text: `Something costs ${money(cost)}. You pay with ${money(pay)}. Put out the change.` }; covered = false; $('#bCover').setAttribute('aria-pressed', false); if (P.list.length) P.clear(); else readout(); });
+  btn('bFew', 'pairs', 'Fewest coins', () => { const tot = total(); if (!tot) return toast('Put some money out first.'); const best = fewest(tot); if (best.length === P.list.length) return toast(`${money(tot)} is already made with the fewest coins and notes.`); const was = P.list.length; setOut(best); toast(`${money(tot)}: ${was} swapped for ${best.length}.`); });
+  btn('bTidy', 'tidy', 'Line up', () => tidy());
+  btn('bBin', 'bin', 'Bin', () => { if (!P.binChosen()) toast('Tap the coins you want to bin first, or drag them down here.'); });
+  btn('bUndo', 'undo', 'Undo', () => { if (!P.undo()) toast('Nothing to undo.'); });
+  btn('bClear', 'x', 'Clear', () => { task = null; if (P.list.length) P.clear(); else readout(); });
+  btn('bCover', 'eyeoff', 'Hide total', () => { covered = !covered; $('#bCover').setAttribute('aria-pressed', covered); readout(); });
+  $$('.tray-pc').forEach(t => t.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); P.add(t.dataset.t); } }));
+  MCM.bar({
+    title: 'Coins and notes', print: true, link: () => MCM.hash.make({ p: P.save() }), linkWhat: 'this money',
+    help: `<p>UK coins from 1p to \u00a32 and \u00a35, \u00a310 and \u00a320 notes. The strip underneath adds them up.</p>
+      <h3>Moving money</h3><ul><li><b>Tap</b> a coin or note in the tray to add it, or <b>drag</b> it onto the paper. Drag it back to the tray to bin it.</li><li><b>Tap</b> coins to choose them, or drag a box around several, then use Bin.</li><li><b>Line up</b> sorts everything from the biggest value down.</li></ul>
+      <h3>Questions</h3><ul><li><b>Hide total</b> covers the amount so the class can count it first.</li><li><b>Amount to make</b> gives an amount to build. A tick appears when it is right, and it says whether fewer coins would do.</li><li><b>Change to give</b> sets a price and what was paid, and asks for the change.</li><li><b>Fewest coins</b> swaps whatever is out for the same amount in as few coins and notes as possible.</li><li>The list sets how large the amounts are, from 50p up to \u00a320.</li></ul>
+      <p>The coins are drawn to tell apart by size, shape and label rather than to look exactly like the real ones. The link button copies a link to this exact money, and print gives it in black and white.</p>`
+  });
+  window.__test = { P, total, money, fewest, setOut, tidy, get task() { return task; } };
+  const start = MCM.hash.get().p; if (start) P.load(start); else readout();
+}
+</script>
+</body>
+</html>
