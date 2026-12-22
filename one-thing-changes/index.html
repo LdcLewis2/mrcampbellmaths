@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Thing Changes | Mr Campbell Maths</title>
+<meta name="description" content="Free sequences of maths questions where each one differs from the last in a single way, so pupils notice what changed, predict the answer and check. Seven topics, printable. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.oc { grid-template-rows: auto auto minmax(0, 1fr); }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .top .sel { flex: 0 1 17rem; font-family: var(--display); font-size: 1.05rem; }
+  .top .code { font-family: var(--display); font-size: 1.15rem; letter-spacing: .12em; width: 6.2rem; text-align: center; text-transform: uppercase; }
+  .steps3 { display: flex; gap: .5rem 1.4rem; flex-wrap: wrap; padding: .4rem .9rem; font-weight: 700; font-size: clamp(.9rem, 2.1vh, 1.15rem); align-items: center; }
+  .steps3 b { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--line); color: var(--paper); font-family: var(--display); font-weight: 400; margin-right: .35em; }
+  .seq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); grid-auto-flow: column; gap: .45rem .6rem; min-height: 0; }
+  .row { display: grid; grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; gap: .6rem; padding: .25rem .7rem; min-height: 0; overflow: hidden; }
+  .row.wait { opacity: .28; }
+  .row .n { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--line); color: var(--paper); font-family: var(--display); font-size: 1.05rem; flex: none; }
+  .row .q { font-family: var(--display); font-size: clamp(1.2rem, 4.2vh, 2.3rem); line-height: 1.2; min-width: 0; }
+  .row .q small { display: block; font-family: var(--body); font-size: clamp(.72rem, 1.7vh, .95rem); font-weight: 700; color: #a34a00; line-height: 1.25; margin-top: .15em; }
+  .row .a { justify-self: stretch; min-height: 2.6rem; border: .14rem dashed #0a0e2766; border-radius: .7rem; background: #fff; color: #0b6b3a; font-family: var(--display); font-size: clamp(1.2rem, 4vh, 2.2rem); line-height: 1.1; padding: .1rem .4rem; }
+  .row .a.shown { border-style: solid; border-color: var(--line); background: #eafaf1; }
+  .row .a:not(.shown) { color: #4a5285; font-family: var(--body); font-size: .85rem; font-weight: 700; }
+  .q i, .a i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08em; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .seq { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; } .top .t { display: none; } }
+  .pt { display: none; }
+  @media print { .seq, .top, .steps3 { display: none !important; } .pt { display: block; color: #000; } .pt h2 { font-family: var(--display); font-weight: 400; font-size: 16pt; } .pt p { font-size: 10.5pt; margin: 1mm 0 4mm; } .pt table { width: 100%; border-collapse: collapse; } .pt th, .pt td { border: .3mm solid #000; padding: 2mm 3mm; font-size: 13pt; height: 17mm; } .pt th { font-family: var(--display); font-weight: 400; font-size: 11pt; height: auto; } .pt td.q { font-family: var(--display); width: 34%; } .pt .ans { break-before: page; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage oc">
+  <div class="paper top no-print">
+    <select class="sel" id="topic" aria-label="Topic"></select>
+    <input class="inp code" id="code" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Code for this sequence">
+    <button class="btn btn-go" type="button" id="bNext">Next question</button>
+    <button class="tb" type="button" id="bAllQ"></button>
+    <button class="tb aqua" type="button" id="bAllA"></button>
+    <button class="tb" type="button" id="bNew"></button>
+  </div>
+  <div class="paper steps3"><span><b>1</b>What has changed?</span><span><b>2</b>What will happen to the answer?</span><span><b>3</b>Work it out and check.</span></div>
+  <div class="seq" id="seq"></div>
+  <div class="pt" id="pt"></div>
+</main>
+<script src="../shared/questions.js?v=3"></script>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM, { F, fracAns, expr, dec, gcd, MINUS: M, TIMES: T, DIV: D } = QB.fmt, X = '<i>x</i>';
+  const n = v => (v < 0 ? M + (-v) : String(v)), br = v => (v < 0 ? `(${n(v)})` : String(v));
+  const sg = v => (v < 0 ? `${M} ${-v}` : `+ ${v}`);            // a number with its sign, as it appears in an expression
+  /* Each topic: a starting question, ways to change exactly one thing, and how to write the question and its answer.
+     A change returns the new question and a plain note of what changed, or nothing if it cannot be made. */
+  const TOPICS = [
+    { id: 'fof', name: 'Fractions of amounts', yr: 5,
+      start: r => { const d = r.pick([3, 4, 5, 6, 8]); return { k: 1, d, N: d * r.pick([4, 6, 8, 10, 12]) }; },
+      show: p => ({ q: `${F(p.k, p.d)} of ${p.N}`, a: n(p.N * p.k / p.d) }),
+      muts: [
+        (p, r) => { const k = p.k < p.d - 1 ? p.k + r.pick([1, 1, 2].filter(x => p.k + x < p.d)) : 1; return k === p.k ? null : [{ ...p, k }, `The numerator changed from ${p.k} to ${k}.`]; },
+        (p, r) => { const f = r.pick([2, 2, 3, 10]), N = p.N * f; return N > 2000 ? null : [{ ...p, N }, `The amount changed from ${p.N} to ${N}.`]; },
+        (p, r) => { const opts = [2, 3, 4, 5, 6, 8, 10, 12].filter(d => d !== p.d && d > p.k && (p.N * p.k) % d === 0 && p.N % d === 0); if (!opts.length) return null; const d = r.pick(opts); return [{ ...p, d }, `The denominator changed from ${p.d} to ${d}.`]; },
+        (p, r) => (p.N % 2 === 0 && (p.N / 2) % p.d === 0 ? [{ ...p, N: p.N / 2 }, `The amount changed from ${p.N} to ${p.N / 2}.`] : null)] },
+    { id: 'pct', name: 'Percentages of amounts', yr: 6,
+      start: r => ({ p: 10, N: r.pick([40, 60, 80, 120, 160, 240]) }),
+      show: p => ({ q: `${p.p}% of ${p.N}`, a: dec(Math.round(p.p * p.N * 10), -3) }),
+      muts: [
+        (p, r) => { const q = r.pick([20, 5, 50, 25, 1, 30, 15, 40, 75, 2.5, 100, 110].filter(v => v !== p.p)); return [{ ...p, p: q }, `The percentage changed from ${p.p}% to ${q}%.`]; },
+        (p, r) => { const f = r.pick([2, 10, .5]), N = p.N * f; return N < 10 || N > 5000 || !Number.isInteger(N) ? null : [{ ...p, N }, `The amount changed from ${p.N} to ${N}.`]; },
+        (p, r) => { const q = p.p * 2; return q > 200 ? null : [{ ...p, p: q }, `The percentage changed from ${p.p}% to ${q}%.`]; },
+        (p, r) => { const q = p.p + 10; return [{ ...p, p: q }, `The percentage changed from ${p.p}% to ${q}%.`]; }] },
+    { id: 'pv', name: 'Multiplying with place value', yr: 5,
+      start: r => { let a, b; do { a = r.int(2, 9); b = r.int(2, 9); } while (a === b); return { a, b, ea: 0, eb: 0 }; },
+      show: p => ({ q: `${dec(p.a, p.ea)} ${T} ${dec(p.b, p.eb)}`, a: dec(p.a * p.b, p.ea + p.eb) }),
+      muts: [
+        (p, r) => { const s = r.pick([1, 1, -1]), ea = p.ea + s; return ea < -2 || ea > 3 ? null : [{ ...p, ea }, `${dec(p.a, p.ea)} became ${dec(p.a, ea)}.`]; },
+        (p, r) => { const s = r.pick([1, 1, -1]), eb = p.eb + s; return eb < -2 || eb > 3 ? null : [{ ...p, eb }, `${dec(p.b, p.eb)} became ${dec(p.b, eb)}.`]; },
+        (p, r) => { const ea = p.ea - 1; return ea < -2 ? null : [{ ...p, ea }, `${dec(p.a, p.ea)} became ${dec(p.a, ea)}.`]; },
+        (p, r) => (p.a + 1 > 9 || p.a + 1 === p.b ? null : [{ ...p, a: p.a + 1 }, `${dec(p.a, p.ea)} became ${dec(p.a + 1, p.ea)}.`])] },
+    { id: 'neg', name: 'Adding and subtracting negatives', yr: 7,
+      start: r => { let a, b; do { a = r.int(2, 9); b = r.int(2, 9); } while (a <= b); return { a, b, op: '-' }; },
+      show: p => ({ q: `${n(p.a)} ${p.op === '-' ? M : '+'} ${br(p.b)}`, a: n(p.op === '-' ? p.a - p.b : p.a + p.b) }),
+      muts: [
+        p => [{ ...p, a: p.b, b: p.a }, 'The two numbers swapped places.'],
+        p => [{ ...p, b: -p.b }, `The second number changed from ${n(p.b)} to ${n(-p.b)}.`],
+        p => [{ ...p, a: -p.a }, `The first number changed from ${n(p.a)} to ${n(-p.a)}.`],
+        p => [{ ...p, op: p.op === '-' ? '+' : '-' }, `The ${p.op === '-' ? 'subtraction became an addition' : 'addition became a subtraction'}.`]] },
+    { id: 'eq', name: 'Solving equations', yr: 7,
+      start: r => { const a = r.int(2, 5), x = r.int(2, 8); return { a, b: 0, c: a * x, flip: false }; },
+      show: p => { const left = expr([[p.a, X], [p.b, '']]); return { q: p.flip ? `${n(p.c)} = ${left}` : `${left} = ${n(p.c)}`, a: `${X} = ${fracAns(p.c - p.b, p.a)}` }; },
+      muts: [
+        (p, r) => { const b = p.b + r.pick([1, 2, 3, 4, 5]); return [{ ...p, b }, p.b === 0 ? `${p.a}${X} became ${p.a}${X} + ${b}.` : `${sg(p.b)} changed to ${sg(b)}.`]; },
+        (p, r) => { const c = p.c + p.a * r.pick([1, 2, -1]); return [{ ...p, c }, `The ${p.flip ? 'left' : 'right'}-hand side changed from ${n(p.c)} to ${n(c)}.`]; },
+        p => (p.b === 0 ? null : [{ ...p, b: -p.b }, `${sg(p.b)} changed to ${sg(-p.b)}.`]),
+        (p, r) => { const a = p.a + 1; return a > 9 ? null : [{ ...p, a }, `${p.a}${X} changed to ${a}${X}.`]; },
+        p => [{ ...p, flip: !p.flip }, 'The two sides swapped over.'],
+        p => { const rem = ((p.c - p.b) % p.a + p.a) % p.a; if (!rem) return null; const c = p.c - rem; return [{ ...p, c }, `The ${p.flip ? 'left' : 'right'}-hand side changed from ${n(p.c)} to ${n(c)}.`]; },
+        (p, r) => [{ ...p, c: -p.c }, `The ${p.flip ? 'left' : 'right'}-hand side changed from ${n(p.c)} to ${n(-p.c)}.`]],
+      nice: p => (p.c - p.b) % p.a === 0 },
+    { id: 'expand', name: 'Expanding a bracket', yr: 7,
+      start: r => ({ k: r.int(2, 4), p: 1, c: r.int(2, 6), kx: false }),
+      show: p => ({ q: `${p.kx ? (p.k === 1 ? '' : p.k === -1 ? M : n(p.k)) + X : n(p.k)}(${expr([[p.p, X], [p.c, '']])})`, a: p.kx ? expr([[p.k * p.p, `${X}<sup>2</sup>`], [p.k * p.c, X]]) : expr([[p.k * p.p, X], [p.k * p.c, '']]) }),
+      muts: [
+        (p, r) => { const c = p.c + r.pick([1, 2, 3]); return [{ ...p, c }, `Inside the bracket, ${n(p.c)} changed to ${n(c)}.`]; },
+        p => [{ ...p, c: -p.c }, `Inside the bracket, the sign of ${Math.abs(p.c)} changed.`],
+        (p, r) => { const k = p.k + (p.k > 0 ? 1 : -1); return Math.abs(k) > 9 ? null : [{ ...p, k }, `The number outside changed from ${n(p.k)} to ${n(k)}.`]; },
+        (p, r) => { const q = p.p + 1; return q > 5 ? null : [{ ...p, p: q }, `Inside the bracket, ${p.p === 1 ? '' : p.p}${X} changed to ${q}${X}.`]; },
+        p => [{ ...p, k: -p.k }, `The ${p.kx ? 'term' : 'number'} outside became ${p.k > 0 ? 'negative' : 'positive'}.`],
+        p => (p.kx ? null : [{ ...p, kx: true }, `An ${X} was put outside the bracket.`])] },
+    { id: 'round', name: 'Rounding', yr: 5,
+      start: r => { let m; do m = r.int(1100000, 8900000); while (String(m).includes('0') || /9/.test(String(m).slice(0, 4))); return { m, to: 0 }; },      // m is the number times 1000
+      show: p => { const TO = [['the nearest 1,000', 6], ['the nearest 100', 5], ['the nearest 10', 4], ['the nearest whole number', 3], ['1 decimal place', 2], ['2 decimal places', 1]][p.to], u = 10 ** TO[1], rounded = Math.round(p.m / u) * u, dpn = Math.max(0, 3 - TO[1]);
+        return { q: `Round ${dec(p.m, -3)} to ${TO[0]}`, a: dpn ? QB.fmt.fixed(rounded / 10 ** (3 - dpn), dpn) : dec(rounded, -3) }; },
+      muts: [
+        (p, r) => (p.to >= 5 ? null : [{ ...p, to: p.to + 1 }, 'The number is the same. The accuracy asked for changed.']),
+        (p, r) => (p.to >= 5 ? null : [{ ...p, to: p.to + 1 }, 'The number is the same. The accuracy asked for changed.']),
+        (p, r) => { const place = r.pick([10, 100, 1000, 10000, 100000]), digit = Math.floor(p.m / place) % 10, nd = digit >= 5 ? digit - r.int(2, 4) : digit + r.int(2, 4); if (nd < 1 || nd > 9) return null; const m = p.m + (nd - digit) * place; return [{ ...p, m }, `One digit changed: ${digit} became ${nd}.`]; },
+        (p, r) => (p.to === 0 ? null : [{ ...p, to: p.to - 1 }, 'The number is the same. The accuracy asked for changed.'])] }
+  ];
+  const st = Object.assign({ t: 'fof' }, MCM.store.get('onething', {})); if (!TOPICS.some(t => t.id === st.t)) st.t = 'fof'; st.code = MCM.code.random();
+  const h0 = MCM.hash.get(); if (h0.t && TOPICS.some(t => t.id === h0.t)) st.t = h0.t; if (h0.c && MCM.code.clean(h0.c).length === 5) st.code = MCM.code.clean(h0.c);
+  let rows = [], shownQ = 1, shownA = new Set();
+  function build() {
+    const t = TOPICS.find(x => x.id === st.t);
+    for (let salt = 0; salt < 8; salt++) {                       // nearly always right first time; try again if a sequence gets stuck short of eight
+      const r = QB.rng(QB.seedFromText(st.code + '|otc|' + st.t + (salt ? '|' + salt : ''))); let p = t.start(r); rows = [{ ...t.show(p), what: '' }]; const seen = new Set([rows[0].q]); let order = r.shuffle(t.muts.map((_, i) => i)), oi = 0, awkward = 0;
+      for (let guard = 0; rows.length < 8 && guard < 400; guard++) { const m = t.muts[order[oi++ % order.length]], out = m(p, r); if (!out) continue; const s = t.show(out[0]); if (seen.has(s.q) || /NaN/.test(s.a)) continue; if (t.nice && !t.nice(out[0]) && guard < 200) { if (awkward >= 2 || r.bool(.6)) continue; awkward++; } seen.add(s.q); p = out[0]; rows.push({ ...s, what: out[1] }); if (oi % order.length === 0) order = r.shuffle(order); }
+      if (rows.length === 8) break;
+    }
+    shownQ = 1; shownA = new Set();
+  }
+  function draw() {
+    $('#topic').value = st.t; $('#code').value = st.code;
+    $('#seq').innerHTML = rows.map((x, i) => `<div class="paper row${i >= shownQ ? ' wait' : ''}"><span class="n">${i + 1}</span><span class="q">${i < shownQ ? x.q : '&nbsp;'}${i < shownQ && shownA.has(i) && x.what ? `<small>${x.what}</small>` : ''}</span><button type="button" class="a${shownA.has(i) ? ' shown' : ''}" data-i="${i}"${i >= shownQ ? ' disabled' : ''} aria-label="Answer to question ${i + 1}">${shownA.has(i) ? x.a : i < shownQ ? 'Tap for the answer' : ''}</button></div>`).join('');
+    $('#bNext').disabled = shownQ >= rows.length; $('#bNext').textContent = shownQ >= rows.length ? 'That is all eight' : 'Next question';
+    $('#bAllQ').innerHTML = icon('tidy') + '<span class="t">All questions</span>'; $('#bAllA').innerHTML = icon(shownA.size >= rows.length ? 'eyeoff' : 'eye') + `<span class="t">${shownA.size >= rows.length ? 'Hide answers' : 'All answers'}</span>`;
+    const t = TOPICS.find(x => x.id === st.t);
+    $('#pt').innerHTML = `<h2>One thing changes: ${esc(t.name.toLowerCase())}</h2><p>Name: ____________________ &nbsp; For each question after the first: what has changed, what do you expect to happen to the answer, and were you right?</p><table><tr><th></th><th>Question</th><th>What changed?</th><th>My prediction</th><th>Answer</th></tr>${rows.map((x, i) => `<tr><td>${i + 1}</td><td class="q">${x.q}</td><td></td><td></td><td></td></tr>`).join('')}</table>
+      <div class="ans"><h2>Answers <small style="font-family:var(--body);font-size:9pt">(code ${st.code})</small></h2><table>${rows.map((x, i) => `<tr><td>${i + 1}</td><td class="q">${x.q}</td><td style="font-size:10pt">${x.what}</td><td class="q">${x.a}</td></tr>`).join('')}</table></div>`;
+    MCM.store.set('onething', { t: st.t }); MCM.hash.set({ t: st.t, c: st.code });
+  }
+  $('#seq').addEventListener('click', e => { const b = e.target.closest('.a'); if (!b) return; const i = +b.dataset.i; if (shownA.has(i)) shownA.delete(i); else shownA.add(i); draw(); });
+  $('#bNext').addEventListener('click', () => { if (shownQ < rows.length) { shownQ++; draw(); } });
+  $('#bAllQ').addEventListener('click', () => { shownQ = rows.length; draw(); });
+  $('#bAllA').addEventListener('click', () => { if (shownA.size >= rows.length) shownA.clear(); else { shownQ = rows.length; rows.forEach((_, i) => shownA.add(i)); } draw(); });
+  $('#topic').innerHTML = TOPICS.map(t => `<option value="${t.id}">${esc(t.name)} (Year ${t.yr})</option>`).join('');
+  $('#topic').addEventListener('change', e => { st.t = e.target.value; build(); draw(); });
+  $('#bNew').innerHTML = icon('refresh') + '<span class="t">New sequence</span>'; $('#bNew').addEventListener('click', () => { st.code = MCM.code.random(); build(); draw(); });
+  $('#code').addEventListener('change', e => { const c = MCM.code.clean(e.target.value); if (c.length === 5) { st.code = c; build(); draw(); } else { e.target.value = st.code; toast('A code is five letters.'); } });
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select, button') || document.querySelector('.sheet-bg')) return; if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); $('#bNext').click(); } });
+  MCM.bar({
+    title: 'One Thing Changes', print: true, link: () => MCM.hash.make({ t: st.t, c: st.code }), linkWhat: 'this exact sequence',
+    help: `<p>Eight questions in a row, where each differs from the one before in a single way. Because only one thing moves, pupils can see what that one thing does.</p>
+      <h3>The routine</h3><ul><li>Answer the first question together.</li><li>Press <b>Next question</b> (or the space bar). Before anyone calculates, ask the three questions on the strip: what has changed, what will happen to the answer, then work it out and check.</li><li><b>Tap the dashed box</b> to show an answer. A note of what changed appears with it.</li><li>Sometimes the answer does not change, or changes in a way nobody expects. Those are the ones worth stopping on.</li></ul>
+      <h3>Other ways to use it</h3><ul><li><b>All questions</b> shows the whole sequence for pupils to work through on their own.</li><li><b>Print</b> gives a table with columns for what changed, a prediction and the answer, with the answers on a second page.</li></ul>
+      <p>This works best once a method has been taught, as practice that makes pupils think, not as a first introduction. The code brings the same sequence back.</p>`
+  });
+  window.__test = { TOPICS, get rows() { return rows; }, st, build };
+  build(); draw();
+}
+</script>
+</body>
+</html>

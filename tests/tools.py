@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -238,6 +238,26 @@ async def main():
         check(await count('.mc.open') == 1 and await count('.mc.open .wl.bad') == 1 and await count('.mc.open .col.right') == 1, 'tapping the right line names the mistake and shows the correct working beside it')
         await pg.click('#bAll'); check(await count('.mc.open') == 4, 'Reveal all opens all four')
 
+        print('One Thing Changes, Bingo, Toolkit')
+        await pg.goto(BASE + 'one-thing-changes/#t=fof&c=BCDFG'); await pg.wait_for_timeout(300)
+        res = await pg.evaluate("(()=>{ const t=window.__test, S=QB.strip, L='BCDFGHJKLMNPQRSTVWXZ', bad=[]; let n=0; for (const tp of t.TOPICS) for (let k=0;k<120;k++){ t.st.t=tp.id; t.st.code=L[k%20]+L[(k*7)%20]+L[(k*3+1)%20]+L[Math.floor(k/20)]+L[(k*11)%20]; t.build(); const rows=t.rows; if(rows.length!==8) bad.push(tp.id+' '+rows.length+' rows'); if(new Set(rows.map(r=>r.q)).size!==8) bad.push(tp.id+' repeat'); rows.forEach((r,i)=>{ n++; if(i>0&&!r.what) bad.push('no note'); const q=S(r.q), a=S(r.a); let m; if(tp.id==='fof'){ m=q.match(/^(\\d+)\\/(\\d+) of (\\d+)$/); if(!m||Math.abs(Number(a)-m[1]/m[2]*m[3])>1e-9) bad.push(q+' '+a); } if(tp.id==='pct'){ m=q.match(/^([\\d.]+)% of (\\d+)$/); if(!m||Math.abs(Number(a.replace(/,/g,''))-m[1]*m[2]/100)>1e-9) bad.push(q+' '+a); } if(tp.id==='pv'){ m=q.replace(/,/g,'').match(/^([\\d.]+) \u00d7 ([\\d.]+)$/); if(!m||Math.abs(Number(a.replace(/,/g,''))-m[1]*m[2])>1e-9) bad.push(q+' '+a); } }); } t.st.t='fof'; t.st.code='BCDFG'; t.build(); return [n, bad.slice(0,5)] })()")
+        check(res[0] >= 6000 and not res[1], f'{res[0]} sequence questions: always eight, never repeated, answers right' + ('' if not res[1] else ': ' + str(res[1])))
+        await pg.goto(BASE + 'one-thing-changes/#t=fof&c=BCDFG'); await pg.wait_for_timeout(300)
+        check(await count('.row.wait') == 7, 'only the first question shows to begin with'); await pg.click('#bNext'); check(await count('.row.wait') == 6, 'Next question shows one more')
+        await pg.click('.row .a >> nth=1'); check(await count('.row .a.shown') == 1 and await count('.row .q small') == 1, 'tapping the box shows the answer and what changed')
+        await pg.goto(BASE + 'bingo/#k=tables.2,fof.1&g=3&c=BCDFG'); await pg.wait_for_timeout(400)
+        check(await count('.pool span') == 16 and await count('.pool span.h') == 0, 'sixteen answers to choose from before the game')
+        for _ in range(4): await pg.click('#bNext'); await pg.wait_for_timeout(60)
+        check(await count('.pool span.c') == 3, 'answers light up one question behind the caller')
+        pdf = await pg.pdf(prefer_css_page_size=True); check(pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 4, 'thirty cards print on four pages')
+        await pg.goto(BASE + 'toolkit/'); await pg.wait_for_timeout(300); await pg.click('#tabs [data-t=timer]'); await pg.click('#pre [data-s="60"]'); await pg.click('#bGo'); await pg.wait_for_timeout(1300)
+        check(re.match(r'0:5\d', (await text('#clock')).strip()) is not None, 'the timer counts down from one minute'); await pg.click('#bGo')
+        await pg.click('#tabs [data-t=pick]'); picked = set()
+        for _ in range(12): await pg.click('#bPick'); await pg.wait_for_timeout(1350); picked.add((await text('#name')).strip())
+        check(len(picked) == 12, 'the picker gives all twelve pupils a turn before anyone has two')
+        await pg.click('#tabs [data-t=groups]'); await pg.click('#gmode [data-m=size]'); await pg.fill('#gn', '3'); await pg.click('#bMake')
+        check(await count('.gcard') == 4 and await count('.gcard li') == 12, 'twelve pupils in groups of three makes four groups')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -250,7 +270,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 24, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 27, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))

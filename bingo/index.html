@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maths Bingo | Mr Campbell Maths</title>
+<meta name="description" content="Free maths bingo for any topic: pupils choose their answers or you print different cards for everyone, then the board calls the questions. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.bg { grid-template-rows: auto minmax(0, 1fr); }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .top .skills { flex: 1 1 14rem; min-width: 0; font-size: .9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .code { font-family: var(--display); font-size: 1.15rem; letter-spacing: .12em; width: 6.2rem; text-align: center; text-transform: uppercase; }
+  .play { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 1fr); gap: .6rem; min-height: 0; }
+  .call { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+  .call > header { padding: .5rem .8rem; font-family: var(--display); font-size: 1.2rem; border-bottom: .12rem solid #0a0e2722; display: flex; justify-content: space-between; gap: 1rem; }
+  .bigq { display: grid; place-items: center; text-align: center; padding: .6rem 1rem; min-height: 0; overflow: hidden; font-family: var(--display); line-height: 1.25; }
+  .bigq.wordy { font-family: var(--body); font-weight: 600; }
+  .bigq .ins { display: block; font-family: var(--body); font-size: max(.4em, .9rem); font-weight: 600; color: #4a5285; margin-bottom: .25em; }
+  .bigq p { font-family: var(--body); font-size: 1.1rem; font-weight: 600; color: #2b3270; line-height: 1.5; max-width: 34rem; }
+  .call footer { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; padding: .5rem .8rem; background: #fff; border-top: .12rem solid #0a0e2722; }
+  .side { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; overflow: hidden; }
+  .side h2 { font-family: var(--display); font-weight: 400; font-size: 1.15rem; padding: .5rem .8rem; border-bottom: .12rem solid #0a0e2722; }
+  .pool { padding: .6rem; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: .35rem; align-content: start; }
+  .pool span { border: .12rem solid var(--line); border-radius: .5rem; background: #fff; text-align: center; padding: .3rem .2rem; font-family: var(--display); font-size: clamp(1rem, 2.6vh, 1.5rem); line-height: 1.15; overflow: hidden; }
+  .pool span.c { background: #d9f7e6; } .pool span.h { color: transparent; background: #f2f2f6; border-style: dashed; }
+  .q i, .pool i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08em; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .play { grid-template-columns: 1fr; } .bigq { min-height: 9rem; font-size: 1.8rem !important; } .top .t { display: none; } }
+  .cards { display: none; }
+  @media print {
+    @page { size: A4; margin: 10mm; }
+    .play, .top { display: none !important; } .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm 8mm; color: #000; }
+    .bc { break-inside: avoid; border: .5mm solid #000; border-radius: 2mm; padding: 2.5mm; }
+    .bc h3 { font-family: var(--display); font-weight: 400; font-size: 11pt; display: flex; justify-content: space-between; margin-bottom: 1.5mm; }
+    .bc .g { display: grid; gap: 0; } .bc .g span { border: .3mm solid #000; margin: -.15mm; display: grid; place-items: center; font-family: var(--display); font-size: 13pt; height: 17mm; text-align: center; line-height: 1.1; overflow: hidden; }
+    .bc.g4 .g span { height: 13mm; font-size: 11pt; }
+  }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage bg">
+  <div class="paper top no-print">
+    <button class="tb" type="button" id="bSkills"></button><span class="skills" id="sk"></span>
+    <span class="lab">Card</span><div class="seg" id="grid"><button type="button" data-g="3">3 by 3</button><button type="button" data-g="4">4 by 4</button></div>
+    <input class="inp code" id="code" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Code for this game">
+    <button class="tb" type="button" id="bNew"></button>
+  </div>
+  <div class="play">
+    <section class="paper call">
+      <header><span id="count"></span><span id="win"></span></header>
+      <div class="bigq q" id="bigq"></div>
+      <footer class="no-print"><button class="btn btn-go" type="button" id="bNext">Start calling</button><button class="tb aqua" type="button" id="bAns"></button><button class="tb" type="button" id="bBack"></button></footer>
+    </section>
+    <section class="paper side"><h2 id="ph"></h2><div class="pool" id="pool"></div></section>
+  </div>
+  <div class="cards" id="cards"></div>
+</main>
+<script src="../shared/questions.js?v=3"></script>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM;
+  const st = Object.assign({ skills: ['tables.2'], grid: 3 }, MCM.store.get('bingo', {})); st.skills = st.skills.filter(id => QB.skill(id)); if (!st.skills.length) st.skills = ['tables.2']; st.code = MCM.code.random();
+  const h0 = MCM.hash.get(); if (h0.k) { const ks = h0.k.split(',').filter(id => QB.skill(id)); if (ks.length) st.skills = ks.slice(0, 6); } if (h0.g) st.grid = +h0.g === 4 ? 4 : 3; if (h0.c && MCM.code.clean(h0.c).length === 5) st.code = MCM.code.clean(h0.c);
+  let pool = [], order = [], called = 0, showAns = false;                 // called: how many questions have been shown
+  const size = () => (st.grid === 4 ? 24 : 16);
+  /* a pool of questions with all-different answers, and the order they will be called in */
+  function build() {
+    const seen = new Set(); pool = [];
+    for (let i = 0; pool.length < size() && i < size() * 30; i++) { const id = st.skills[i % st.skills.length], k = QB.skill(id), q = QB.one(k.t, k.L, QB.rng(QB.seedFromText(`${st.code}|bingo|${i}|${id}`))), key = QB.strip(q.a); if (seen.has(key) || /<svg/.test(q.a)) continue; seen.add(key); pool.push(q); }
+    order = QB.rng(QB.seedFromText(st.code + '|order')).shuffle(pool.map((_, i) => i)); called = 0; showAns = false;
+  }
+  function draw() {
+    const n = pool.length, need = st.grid * st.grid, cur = called ? pool[order[called - 1]] : null, el = $('#bigq');
+    $('#sk').textContent = st.skills.map(id => MCM.skillName(id)).join(' \u2022 '); $('#code').value = st.code; $$('#grid button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.g === st.grid));
+    $('#count').textContent = called ? `Question ${called} of ${n}` : 'Getting ready'; $('#win').textContent = called ? `${st.grid} in a line wins` : '';
+    if (!cur) { el.className = 'bigq q'; el.style.fontSize = ''; el.innerHTML = n < need + 2 ? `<p>These skills only gave ${n} different answers, which is not enough for a ${st.grid} by ${st.grid} card. Add another skill or choose a harder level.</p>` : `<p><b>Either</b> ask everyone to draw a ${st.grid} by ${st.grid} grid and fill it with ${need} different answers from the list on the right, <b>or</b> press Print for ready-made cards, all different.<br><br>Then press Start calling. Pupils work out each question and cross off the answer if they have it.</p>`; }
+    else { const wordy = (QB.strip(cur.q).match(/[A-Za-z]{3,}/g) || []).length >= 2; el.className = 'bigq q' + (wordy ? ' wordy' : ''); el.innerHTML = `<div>${cur.ins ? `<span class="ins">${cur.ins}</span>` : ''}${cur.q}${showAns ? `<div style="color:#0b6b3a;margin-top:.2em">${cur.a}</div>` : ''}</div>`; if (!matchMedia('(max-width: 46rem)').matches) MCM.fitText(el, Math.min(el.clientHeight * .4, wordy ? 60 : 130), 16); }
+    $('#bNext').textContent = !called ? 'Start calling' : called >= n ? 'No more questions' : 'Next question'; $('#bNext').disabled = called >= n || n < need + 2;
+    $('#bAns').innerHTML = icon(showAns ? 'eyeoff' : 'eye') + `<span class="t">${showAns ? 'Hide answer' : 'Answer'}</span>`; $('#bAns').hidden = !called; $('#bBack').innerHTML = icon('undo') + '<span class="t">Back one</span>'; $('#bBack').hidden = called < 2;
+    const done = new Set(order.slice(0, Math.max(0, called - (showAns ? 0 : 1))));
+    $('#ph').textContent = called ? 'Answers called so far' : `Choose ${need} of these answers`;
+    const sorted = pool.map((q, i) => ({ q, i })).sort((x, y) => { const a = parseFloat(QB.strip(x.q.a).replace(/[^\d.\-]/g, '')), b = parseFloat(QB.strip(y.q.a).replace(/[^\d.\-]/g, '')); return (isNaN(a) || isNaN(b)) ? QB.strip(x.q.a).localeCompare(QB.strip(y.q.a)) : a - b; });
+    $('#pool').innerHTML = sorted.map(({ q, i }) => `<span class="q ${called ? (done.has(i) ? 'c' : 'h') : ''}">${q.a}</span>`).join('');
+    cards(); MCM.store.set('bingo', { skills: st.skills, grid: st.grid }); MCM.hash.set({ k: st.skills.join(','), g: st.grid, c: st.code });
+  }
+  /* thirty printed cards, each a different pick of the answers */
+  function cards() {
+    const need = st.grid * st.grid; if (pool.length < need + 2) { $('#cards').innerHTML = ''; return; }
+    const r = QB.rng(QB.seedFromText(st.code + '|cards'));
+    $('#cards').innerHTML = Array.from({ length: 30 }, (_, c) => `<div class="bc g${st.grid}"><h3><span>Maths Bingo</span><span>Card ${c + 1} \u2022 ${st.code}</span></h3><div class="g" style="grid-template-columns:repeat(${st.grid},1fr)">${r.sample(pool, need).map(q => `<span class="q">${q.a}</span>`).join('')}</div></div>`).join('');
+  }
+  if (window.ResizeObserver) new ResizeObserver(() => { if (called) draw(); }).observe($('#bigq'));
+  $('#bNext').addEventListener('click', () => { if (called < pool.length) { called++; showAns = false; draw(); } });
+  $('#bBack').addEventListener('click', () => { if (called > 1) { called--; showAns = false; draw(); } });
+  $('#bAns').addEventListener('click', () => { showAns = !showAns; draw(); });
+  $('#grid').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.grid = +b.dataset.g; build(); draw(); } });
+  $('#bNew').innerHTML = icon('refresh') + '<span class="t">New game</span>'; $('#bNew').addEventListener('click', () => { st.code = MCM.code.random(); build(); draw(); });
+  $('#code').addEventListener('change', e => { const c = MCM.code.clean(e.target.value); if (c.length === 5) { st.code = c; build(); draw(); } else { e.target.value = st.code; toast('A code is five letters.'); } });
+  $('#bSkills').innerHTML = icon('grid') + '<span class="t">Skills</span>';
+  $('#bSkills').addEventListener('click', function open() {
+    const close = MCM.sheet('Skills for this game', `<div style="display:grid;gap:.4rem">${st.skills.map((id, i) => `<div class="row" style="justify-content:space-between;border:.1rem solid #0a0e2733;border-radius:.6rem;padding:.3rem .6rem;background:#fff"><span>${MCM.medal(QB.skill(id).L)} ${esc(MCM.skillName(id))}</span>${st.skills.length > 1 ? `<button class="tb" type="button" data-rm="${i}" aria-label="Remove">${icon('x')}</button>` : ''}</div>`).join('')}</div><div class="row" style="margin-top:.7rem"><button class="tb go" type="button" id="ad">${icon('plus')} Add a skill</button></div><p style="margin-top:.6rem">Skills with one short answer work best. A mixture of two or three gives a good spread of answers.</p>`);
+    $('.sheet').addEventListener('click', e => { const rm = e.target.closest('[data-rm]'); if (rm) { st.skills.splice(+rm.dataset.rm, 1); close(); build(); draw(); open(); } if (e.target.closest('#ad')) { close(); MCM.pickSkill({ title: 'Add a skill', onPick: id => { if (!st.skills.includes(id) && st.skills.length < 6) st.skills.push(id); build(); draw(); } }); } });
+  });
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select, button') || document.querySelector('.sheet-bg')) return; if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); $('#bNext').click(); } });
+  MCM.bar({
+    title: 'Maths Bingo', print: true, link: () => location.href, linkWhat: 'this exact game',
+    help: `<p>Bingo where every call is a question. Pupils work it out and cross off the answer if it is on their card.</p>
+      <h3>Two ways to get cards</h3><ul><li><b>No printing</b>: pupils draw a grid on a whiteboard or in their book and fill it with answers they choose from the list on the right.</li><li><b>Printed</b>: press Print for 30 cards, all different, eight to a page. They carry the game code, so you can reprint the same set.</li></ul>
+      <h3>Calling</h3><ul><li>Press <b>Start calling</b>, then <b>Next question</b> (or the space bar) for each call.</li><li>The answers called so far light up on the right, one question behind, so nobody can simply read the answer off the board. Press <b>Answer</b> to show the current one.</li><li>To check a winner, compare their line with the lit answers.</li></ul>
+      <h3>Tips</h3><ul><li>Three in a line is quick. For a longer game ask for a full house.</li><li>Choose the skills with <b>Skills</b>. The game needs at least a few more different answers than there are squares on a card.</li></ul>`
+  });
+  window.__test = { get pool() { return pool; }, get order() { return order; }, st, build };
+  build(); draw();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classroom toolkit | Mr Campbell Maths</title>
+<meta name="description" content="A free classroom timer, random name picker and group maker in one place. Class lists stay in your own browser. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.tk { grid-template-rows: auto minmax(0, 1fr); }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .top .sel { flex: 0 1 12rem; }
+  .pane { display: grid; min-height: 0; overflow: hidden; }
+  /* timer */
+  .tmr { grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; align-items: center; gap: .6rem; padding: 1rem; text-align: center; }
+  .clock { font-family: var(--display); font-size: min(34vh, 26vw); line-height: .95; font-variant-numeric: tabular-nums; }
+  .clock.urgent { color: #c62828; } .clock.done { color: #c62828; animation: pulse .5s infinite alternate; }
+  .tbar { width: min(100%, 60rem); height: 1.2rem; border-radius: 99em; border: .14rem solid var(--line); background: #fff; overflow: hidden; }
+  .tbar i { display: block; height: 100%; background: var(--green); transform-origin: left; }
+  .presets { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: center; align-items: center; }
+  /* picker */
+  .pick { grid-template-columns: minmax(0, 1.6fr) minmax(12rem, 1fr); }
+  .stagep { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; align-items: center; gap: .6rem; padding: 1rem; text-align: center; min-height: 0; }
+  .name { font-family: var(--display); font-size: min(20vh, 11vw); line-height: 1.05; word-break: break-word; }
+  .name.spin { color: #4a5285; } .name.land { animation: pop .4s; color: var(--line); }
+  .name small { display: block; font-family: var(--body); font-size: 1.1rem; font-weight: 700; color: #4a5285; }
+  .listp { border-left: .14rem solid #0a0e2733; background: #fff; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+  .listp h2 { font-family: var(--display); font-weight: 400; font-size: 1.1rem; padding: .5rem .7rem; border-bottom: .12rem solid #0a0e2722; }
+  .chips { padding: .5rem .6rem; overflow: auto; display: flex; flex-wrap: wrap; gap: .3rem; align-content: flex-start; }
+  .chips button { border: .1rem solid var(--line); border-radius: 999px; background: var(--paper); color: var(--line); padding: .25rem .7rem; font-size: .95rem; font-weight: 600; min-height: 2.1rem; }
+  .chips button.had { background: #d9f7e6; } .chips button.away { opacity: .35; text-decoration: line-through; background: #eee; }
+  /* groups */
+  .grp2 { grid-template-rows: auto minmax(0, 1fr); }
+  .gctl { display: flex; gap: .5rem .8rem; align-items: center; flex-wrap: wrap; padding: .6rem .8rem; border-bottom: .12rem solid #0a0e2722; background: #fff; }
+  .gout { padding: .7rem; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .6rem; align-content: start; }
+  .gcard { border: .14rem solid var(--line); border-radius: .8rem; background: #fff; overflow: hidden; }
+  .gcard h3 { font-family: var(--display); font-weight: 400; font-size: 1.1rem; padding: .3rem .6rem; background: var(--yellow); border-bottom: .12rem solid var(--line); }
+  .gcard ul { list-style: none; margin: 0; padding: .4rem .6rem; font-size: clamp(1rem, 2.4vh, 1.4rem); font-weight: 600; line-height: 1.5; }
+  .names { width: 100%; min-height: 14rem; border: .14rem solid var(--line); border-radius: .7rem; padding: .5rem; font-size: 1rem; line-height: 1.5; background: #fff; color: var(--line); }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .pick { grid-template-columns: 1fr; } .listp { border-left: 0; border-top: .14rem solid #0a0e2733; } .top .t { display: none; } .clock { font-size: 28vw; } .name { font-size: 15vw; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage tk">
+  <div class="paper top no-print">
+    <div class="seg" id="tabs"><button type="button" data-t="timer">Timer</button><button type="button" data-t="pick">Name picker</button><button type="button" data-t="groups">Groups</button></div>
+    <span class="lab">Class</span><select class="sel" id="cls" aria-label="Class"></select>
+    <button class="tb" type="button" id="bEdit"></button>
+  </div>
+  <section class="paper pane tmr" id="p-timer">
+    <div class="clock" id="clock" aria-live="off">5:00</div>
+    <div class="tbar"><i id="tfill"></i></div>
+    <div class="presets"><div class="seg" id="pre"></div><button class="btn btn-go" type="button" id="bGo">Start</button><button class="tb" type="button" id="bPlus">+1 min</button><button class="tb" type="button" id="bReset">Reset</button><label class="chk"><input type="checkbox" id="snd"> Sound at the end</label></div>
+  </section>
+  <section class="paper pane pick" id="p-pick" hidden>
+    <div class="stagep"><div class="name" id="name"></div><div class="row"><button class="btn btn-go btn-big" type="button" id="bPick">Pick</button></div><div class="row"><label class="chk"><input type="checkbox" id="norep"> Everyone once before anyone twice</label><button class="tb" type="button" id="bFresh">Start again</button></div></div>
+    <aside class="listp"><h2 id="lh">Names</h2><div class="chips" id="chips"></div></aside>
+  </section>
+  <section class="paper pane grp2" id="p-groups" hidden>
+    <div class="gctl"><div class="seg" id="gmode"><button type="button" data-m="size">Groups of</button><button type="button" data-m="count">This many groups</button></div><input class="inp num" id="gn" type="number" min="2" max="12" inputmode="numeric" aria-label="Number"><button class="btn btn-go" type="button" id="bMake">Make groups</button></div>
+    <div class="gout" id="gout"></div>
+  </section>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM;
+  const st = Object.assign({ tab: 'timer', cls: '', secs: 300, snd: true, norep: true, gmode: 'size', gn: 3 }, MCM.store.get('toolkit', {}));
+  let classes = MCM.store.get('toolkit.classes', {});                       // { name: [pupils] }  kept in this browser only
+  if (!Object.keys(classes).length) { classes = { 'Example class': ['Amara', 'Ben', 'Chloe', 'Dev', 'Ella', 'Finn', 'Grace', 'Hari', 'Isla', 'Jack', 'Kofi', 'Leah'] }; }
+  if (!classes[st.cls]) st.cls = Object.keys(classes)[0];
+  let away = new Set(), had = new Set(), spinning = false, groups = [];
+  const names = () => classes[st.cls] || [], here = () => names().filter(n => !away.has(n));
+  const save = () => { MCM.store.set('toolkit', st); MCM.store.set('toolkit.classes', classes); };
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  /* ----- timer ----- */
+  let end = 0, left = st.secs, running = false, raf = 0, beeped = false;
+  const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  function beep() { try { const ac = new (window.AudioContext || window.webkitAudioContext)(); [0, .35, .7].forEach(t => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.25, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + t + .28); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + .3); }); } catch (e) { /* no sound available */ } }
+  function paintTimer() {
+    const c = $('#clock'), s = Math.max(0, left); c.textContent = fmt(Math.ceil(s)); c.classList.toggle('urgent', s <= 10 && s > 0 && st.secs > 10); c.classList.toggle('done', s <= 0);
+    $('#tfill').style.transform = `scaleX(${st.secs ? s / st.secs : 0})`; $('#tfill').style.background = s <= 10 ? 'var(--coral)' : 'var(--green)';
+    $('#bGo').textContent = running ? 'Pause' : left <= 0 ? 'Again' : left < st.secs ? 'Carry on' : 'Start'; $$('#pre button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === st.secs)); $('#snd').checked = st.snd;
+  }
+  function tick() { left = (end - performance.now()) / 1000; if (left <= 0) { left = 0; running = false; paintTimer(); if (st.snd && !beeped) { beeped = true; beep(); } return; } paintTimer(); raf = requestAnimationFrame(tick); }
+  $('#pre').innerHTML = [[30, '30 s'], [60, '1'], [120, '2'], [180, '3'], [300, '5'], [600, '10'], [900, '15']].map(([s, l]) => `<button type="button" data-s="${s}">${l}</button>`).join('');
+  $('#pre').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cancelAnimationFrame(raf); running = false; st.secs = +b.dataset.s; left = st.secs; beeped = false; save(); paintTimer(); });
+  $('#bGo').addEventListener('click', () => { if (running) { cancelAnimationFrame(raf); running = false; } else { if (left <= 0) { left = st.secs; } beeped = false; end = performance.now() + left * 1000; running = true; tick(); } paintTimer(); });
+  $('#bPlus').addEventListener('click', () => { left += 60; st.secs = Math.max(st.secs, Math.ceil(left)); if (running) end += 60000; beeped = false; paintTimer(); });
+  $('#bReset').addEventListener('click', () => { cancelAnimationFrame(raf); running = false; left = st.secs; beeped = false; paintTimer(); });
+  $('#snd').addEventListener('change', e => { st.snd = e.target.checked; save(); });
+
+  /* ----- picker ----- */
+  function paintPick(text, cls) {
+    if (text !== undefined) { $('#name').className = 'name ' + (cls || ''); $('#name').innerHTML = text; }
+    $('#chips').innerHTML = names().map(n => `<button type="button" class="${away.has(n) ? 'away' : had.has(n) ? 'had' : ''}" data-n="${esc(n)}" title="Tap to mark as away">${esc(n)}</button>`).join('') || '<p style="padding:.4rem;font-weight:600;color:#4a5285">No names yet. Press Edit class list.</p>';
+    $('#lh').textContent = `${here().length} here` + (st.norep ? `, ${here().filter(n => had.has(n)).length} picked` : ''); $('#norep').checked = st.norep;
+  }
+  function pick() {
+    if (spinning) return; let pool = here(); if (!pool.length) return toast('There is nobody to pick. Add names with Edit class list.');
+    if (st.norep) { let fresh = pool.filter(n => !had.has(n)); if (!fresh.length) { had.clear(); fresh = pool; toast('Everyone has had a turn. Starting a new round.'); } pool = fresh; }
+    const chosen = pool[Math.floor(Math.random() * pool.length)], all = here(); spinning = true; let k = 0;
+    const iv = setInterval(() => { paintPick(esc(all[Math.floor(Math.random() * all.length)]), 'spin'); if (++k >= 14) { clearInterval(iv); spinning = false; had.add(chosen); paintPick(esc(chosen), 'land'); } }, 80);
+  }
+  $('#bPick').addEventListener('click', pick);
+  $('#chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const n = b.dataset.n; if (away.has(n)) away.delete(n); else away.add(n); paintPick(); });
+  $('#norep').addEventListener('change', e => { st.norep = e.target.checked; save(); paintPick(); });
+  $('#bFresh').addEventListener('click', () => { had.clear(); paintPick('<small>Ask the question first, give thinking time, then pick.</small>', ''); });
+
+  /* ----- groups ----- */
+  function makeGroups() {
+    const pool = shuffle(here()), k = MCM.clamp(+$('#gn').value || 3, 2, 12); st.gn = k; save(); if (pool.length < 2) return toast('Add some names first with Edit class list.');
+    const count = st.gmode === 'size' ? Math.max(1, Math.round(pool.length / k)) : Math.min(k, pool.length); groups = Array.from({ length: count }, () => []); pool.forEach((n, i) => groups[i % count].push(n)); paintGroups();
+  }
+  function paintGroups() { $$('#gmode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === st.gmode)); $('#gn').value = st.gn; $('#gout').innerHTML = groups.length ? groups.map((g, i) => `<div class="gcard"><h3>Group ${i + 1}</h3><ul>${g.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`).join('') : '<p style="font-weight:600;color:#4a5285">Choose the size or number of groups, then press Make groups. Pupils marked as away in the name picker are left out.</p>'; }
+  $('#gmode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.gmode = b.dataset.m; save(); paintGroups(); } });
+  $('#bMake').addEventListener('click', makeGroups);
+
+  /* ----- classes and tabs ----- */
+  function paint() {
+    $$('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === st.tab)); for (const t of ['timer', 'pick', 'groups']) $('#p-' + t).hidden = st.tab !== t;
+    $('#cls').innerHTML = Object.keys(classes).sort().map(c => `<option${c === st.cls ? ' selected' : ''}>${esc(c)}</option>`).join('');
+    paintTimer(); paintPick(); paintGroups(); save();
+  }
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.tab = b.dataset.t; paint(); } });
+  $('#cls').addEventListener('change', e => { st.cls = e.target.value; away = new Set(); had = new Set(); groups = []; paint(); paintPick('<small>Ask the question first, give thinking time, then pick.</small>', ''); });
+  $('#bEdit').innerHTML = icon('save') + '<span class="t">Edit class list</span>';
+  $('#bEdit').addEventListener('click', () => {
+    const close = MCM.sheet('Class list', `<p>One name on each line. <b>First names only</b> is best. Lists are kept in this browser on this device and are never sent anywhere.</p><div class="row" style="margin:.6rem 0"><label class="lab" for="cn">Class name</label><input class="inp" id="cn" maxlength="24" value="${esc(st.cls)}"></div><textarea class="names" id="nl" spellcheck="false" aria-label="Names, one per line">${esc(names().join('\n'))}</textarea><div class="row" style="margin-top:.6rem"><button class="tb go" type="button" id="sv">Save</button><button class="tb" type="button" id="nw">Save as a new class</button><button class="tb red" type="button" id="dl">Delete this class</button></div>`);
+    const read = () => [...new Set($('#nl').value.split('\n').map(s => s.trim().slice(0, 30)).filter(Boolean))].slice(0, 60);
+    $('#sv').addEventListener('click', () => { const nn = $('#cn').value.trim() || st.cls; if (nn !== st.cls) delete classes[st.cls]; classes[nn] = read(); st.cls = nn; away = new Set(); had = new Set(); groups = []; close(); paint(); toast('Saved in this browser.'); });
+    $('#nw').addEventListener('click', () => { let nn = $('#cn').value.trim() || 'New class'; if (classes[nn]) nn += ' 2'; classes[nn] = read(); st.cls = nn; away = new Set(); had = new Set(); groups = []; close(); paint(); toast('Saved as ' + nn); });
+    $('#dl').addEventListener('click', () => { if (Object.keys(classes).length < 2) return toast('Keep at least one class. Edit this one instead.'); delete classes[st.cls]; st.cls = Object.keys(classes)[0]; away = new Set(); had = new Set(); groups = []; close(); paint(); });
+  });
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select, textarea, button') || document.querySelector('.sheet-bg')) return; if (e.key === ' ') { e.preventDefault(); if (st.tab === 'timer') $('#bGo').click(); if (st.tab === 'pick') pick(); } });
+  MCM.bar({
+    title: 'Classroom toolkit',
+    help: `<p>Three everyday tools that share one class list.</p>
+      <h3>Timer</h3><ul><li>Choose a time and press Start (or the space bar). The clock turns red for the last ten seconds.</li><li><b>+1 min</b> adds a minute without stopping.</li></ul>
+      <h3>Name picker</h3><ul><li>Ask the question, give thinking time, then press <b>Pick</b>, so everyone has to think.</li><li><b>Everyone once before anyone twice</b> makes sure nobody is missed. Picked names turn green.</li><li>Tap a name in the list to mark that pupil as away.</li></ul>
+      <h3>Groups</h3><ul><li>Choose groups of a size, or a number of groups, and press <b>Make groups</b>. Press again to reshuffle.</li></ul>
+      <h3>Class lists</h3><p><b>Edit class list</b> lets you type or paste names, one per line, and keep a list for each class. Lists are stored in this browser on this device only. Nothing is sent anywhere. First names are enough.</p>`
+  });
+  paint(); paintPick('<small>Ask the question first, give thinking time, then pick.</small>', '');
+}
+</script>
+</body>
+</html>
