@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multiplication square | Mr Campbell Maths</title>
+<meta name="description" content="A free interactive multiplication square up to 12 by 12: tap a product to see its fact family and its array, cover answers for practice, find every place a number appears, or mix up the order and print a practice grid. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.ms { grid-template-rows: minmax(0, 1fr) auto; }
+  @media (min-width: 60rem) and (min-aspect-ratio: 5/4) { .stage.ms { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) 18.5rem; } .stage.ms .tray { flex-direction: column; flex-wrap: nowrap; justify-content: flex-end; align-items: stretch; gap: .8rem; padding: .8rem; } .stage.ms .tray .grp { flex-wrap: wrap; justify-content: center; } }
+  .wrap { min-height: 0; min-width: 0; display: grid; place-items: center; padding: .5rem; overflow: hidden; }
+  .sq { display: grid; grid-auto-rows: var(--c, 2.6rem); user-select: none; -webkit-user-select: none; }
+  .sq button { position: relative; border: .08rem solid var(--line); margin: -.04rem; background: #fff; color: var(--line); font-family: var(--display); font-size: calc(var(--c, 2.6rem) * .4); line-height: 1; padding: 0; display: grid; place-items: center; overflow: hidden; cursor: pointer; }
+  .sq button.hd { background: var(--line); color: var(--paper); border-color: #fff3; }
+  .sq button.hd.x { color: var(--yellow); font-size: calc(var(--c, 2.6rem) * .5); cursor: default; }
+  .sq button.hd.pick { background: var(--yellow); color: var(--line); }
+  .sq button.line { background: #fff3c4; } .sq button.arr { background: #d5f5ee; } .sq button.line.arr { background: #d5f5ee; }
+  .sq button.sqn { box-shadow: inset 0 0 0 calc(var(--c, 2.6rem) * .07) #ff9a8a; }
+  .sq button.same { background: #c9a8ff; }
+  .sq button.sel { background: var(--yellow); box-shadow: inset 0 0 0 calc(var(--c, 2.6rem) * .08) var(--line); z-index: 1; }
+  .sq button.cov { color: transparent; background-image: repeating-linear-gradient(135deg, #0a0e2714 0 .35rem, transparent .35rem .7rem); }
+  .sq button.cov.sel::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--line); }
+  .readout { min-height: 3rem; gap: .2rem 1.2rem; font-size: clamp(1.1rem, 2.8vh, 1.9rem); }
+  .readout .facts { display: flex; gap: .2rem 1.2rem; flex-wrap: wrap; justify-content: center; }
+  @media (max-width: 46rem) { .seg button { padding: .3em .6em; } }
+  @media print { .wrap { display: block; padding: 0; } .sq { --c: 13.5mm !important; } .sq button { border: .3mm solid #000; background: #fff !important; box-shadow: none !important; background-image: none !important; } .sq button.hd { background: #ddd !important; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; border-color: #000; } .sq button.cov.sel::after { content: ''; } .readout { display: none; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage ms">
+  <div class="paper desk">
+    <div class="wrap" id="wrap"><div class="sq" id="sq" aria-label="Multiplication square"></div></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print">
+    <div class="grp"><div class="seg" id="tool"><button type="button" data-t="see">Explore</button><button type="button" data-t="cov">Cover</button></div><div class="seg" id="size"><button type="button" data-n="10">10</button><button type="button" data-n="12">12</button></div></div>
+    <div class="grp"><button class="tb aqua" type="button" id="bAsk"></button><button class="tb" type="button" id="bSame" aria-pressed="false"></button></div>
+    <div class="grp"><button class="tb" type="button" id="bAll"></button><button class="tb" type="button" id="bSome"></button></div>
+    <div class="grp"><button class="tb" type="button" id="bSqn" aria-pressed="false"></button><button class="tb" type="button" id="bMix" aria-pressed="false"></button><button class="tb red" type="button" id="bClear"></button></div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM, X = '\u00d7', DIV = '\u00f7';
+  const natural = n => Array.from({ length: n }, (_, i) => i + 1);
+  const st = { n: 12, tool: 'see', hid: new Set(), sel: null, pickR: null, pickC: null, same: false, sqn: false, rows: natural(12), cols: natural(12), mixed: false };   // cells are named "a.b" by their two numbers
+  const h0 = MCM.hash.get(); if (h0.n === '10') { st.n = 10; st.rows = natural(10); st.cols = natural(10); }
+  const perm = s => { const a = String(s || '').split('').map(c => parseInt(c, 36)); return a.length === st.n && [...a].sort((x, y) => x - y).every((v, i) => v === i + 1) ? a : null; };
+  if (perm(h0.r) && perm(h0.c)) { st.rows = perm(h0.r); st.cols = perm(h0.c); st.mixed = true; }
+  if (h0.h) h0.h.split('').forEach((ch, i) => { const v = parseInt(ch, 36) || 0; for (let b = 0; b < 5; b++) if (v & (1 << b)) { const k = i * 5 + b, a = Math.floor(k / st.n) + 1, c = k % st.n + 1; if (a <= st.n) st.hid.add(a + '.' + c); } });
+  function draw() {
+    const n = st.n, sel = st.sel, sv = sel ? sel[0] * sel[1] : null, ri = sel ? st.rows.indexOf(sel[0]) : -1, ci = sel ? st.cols.indexOf(sel[1]) : -1;
+    let s = `<button type="button" class="hd x" tabindex="-1" aria-hidden="true">${X}</button>` + st.cols.map(c => `<button type="button" class="hd${st.pickC === c || (sel && sel[1] === c) ? ' pick' : ''}" data-c="${c}" aria-label="${c} times table, down">${c}</button>`).join('');
+    st.rows.forEach((a, r) => { s += `<button type="button" class="hd${st.pickR === a || (sel && sel[0] === a) ? ' pick' : ''}" data-r="${a}" aria-label="${a} times table, across">${a}</button>`;
+      st.cols.forEach((b, c) => { const hidden = st.hid.has(a + '.' + b), isSel = sel && sel[0] === a && sel[1] === b, cls = [hidden ? 'cov' : '', isSel ? 'sel' : '', !isSel && st.same && sv === a * b ? 'same' : '', st.pickR === a || st.pickC === b || (sel && (sel[0] === a && c <= ci || sel[1] === b && r <= ri)) ? 'line' : '', sel && !st.mixed && r <= ri && c <= ci ? 'arr' : '', st.sqn && a === b ? 'sqn' : ''].filter(Boolean).join(' ');
+        s += `<button type="button" class="${cls}" data-a="${a}" data-b="${b}" aria-label="${a} times ${b}${hidden ? ', covered' : ' is ' + a * b}">${a * b}</button>`; }); });
+    const sq = $('#sq'); sq.style.gridTemplateColumns = `repeat(${n + 1}, var(--c, 2.6rem))`; sq.innerHTML = s;
+    const ro = $('#readout');
+    if (sel) { const [a, b] = sel, hidden = st.hid.has(a + '.' + b), p = a * b;
+      if (hidden) ro.innerHTML = `<span>${a} ${X} ${b} = ?</span><small>Tap the square to check.</small>`;
+      else if (st.same) { const pairs = []; st.rows.slice().sort((x, y) => x - y).forEach(x => { if (p % x === 0 && p / x <= st.n) pairs.push(`${x} ${X} ${p / x}`); }); ro.innerHTML = `<span><b>${p}</b> appears ${pairs.length === 1 ? 'once' : pairs.length + ' times'}</span><span class="facts">${pairs.map(t => `<span>${t}</span>`).join('')}</span>`; }
+      else ro.innerHTML = `<span class="facts"><span>${a} ${X} ${b} = <b>${p}</b></span>${a !== b ? `<span>${b} ${X} ${a} = ${p}</span>` : ''}<span>${p} ${DIV} ${a} = ${b}</span>${a !== b ? `<span>${p} ${DIV} ${b} = ${a}</span>` : ''}</span>`; }
+    else if (st.pickR || st.pickC) { const t = st.pickR || st.pickC; ro.innerHTML = `<span>The ${t} times table</span><small>${natural(st.n).map(k => k * t).join(', ')}</small>`; }
+    else ro.innerHTML = `<small>${st.tool === 'cov' ? 'Tap squares to cover or uncover them. Tap a number on the edge to cover a whole table.' : 'Tap a square to see its fact family, or a number on the edge to light up a times table.'}</small>`;
+    $$('#tool button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === st.tool)); $$('#size button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === st.n));
+    $('#bSame').setAttribute('aria-pressed', st.same); $('#bSqn').setAttribute('aria-pressed', st.sqn); $('#bMix').setAttribute('aria-pressed', st.mixed);
+    const all = st.hid.size === n * n; $('#bAll').innerHTML = icon(st.hid.size ? 'eye' : 'eyeoff') + `<span class="t">${st.hid.size ? 'Uncover all' : 'Cover all'}</span>`;
+    let bits = ''; if (st.hid.size) { const flat = []; for (let a = 1; a <= n; a++) for (let b = 1; b <= n; b++) flat.push(st.hid.has(a + '.' + b) ? 1 : 0); for (let i = 0; i < flat.length; i += 5) bits += flat.slice(i, i + 5).reduce((v, x, k) => v | (x << k), 0).toString(36); }
+    MCM.hash.set({ n: st.n, r: st.mixed ? st.rows.map(v => v.toString(36)).join('') : '', c: st.mixed ? st.cols.map(v => v.toString(36)).join('') : '', h: bits });
+  }
+  function fit() { const w = $('#wrap'), c = Math.floor(Math.min(w.clientWidth - 16, w.clientHeight - 16) / (st.n + 1)); $('#sq').style.setProperty('--c', Math.max(18, c) + 'px'); }
+  if (window.ResizeObserver) new ResizeObserver(fit).observe($('#wrap'));
+  $('#sq').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.classList.contains('x')) return;
+    if (b.dataset.r || b.dataset.c) { const t = +(b.dataset.r || b.dataset.c), row = !!b.dataset.r;
+      if (st.tool === 'cov') { const keys = natural(st.n).map(k => row ? t + '.' + k : k + '.' + t), allHid = keys.every(k => st.hid.has(k)); keys.forEach(k => allHid ? st.hid.delete(k) : st.hid.add(k)); }
+      else { st.sel = null; if (row) st.pickR = st.pickR === t ? null : t; else st.pickC = st.pickC === t ? null : t; } return draw(); }
+    const a = +b.dataset.a, c = +b.dataset.b, key = a + '.' + c;
+    if (st.tool === 'cov') { st.hid.has(key) ? st.hid.delete(key) : st.hid.add(key); st.sel = null; return draw(); }
+    st.pickR = st.pickC = null; if (st.hid.has(key)) { if (st.sel && st.sel[0] === a && st.sel[1] === c) st.hid.delete(key); st.sel = [a, c]; } else st.sel = st.sel && st.sel[0] === a && st.sel[1] === c ? null : [a, c]; draw();
+  });
+  $('#tool').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.tool = b.dataset.t; draw(); } });
+  $('#size').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || +b.dataset.n === st.n) return; st.n = +b.dataset.n; st.rows = natural(st.n); st.cols = natural(st.n); st.mixed = false; st.hid = new Set([...st.hid].filter(k => k.split('.').every(v => +v <= st.n))); st.sel = st.pickR = st.pickC = null; fit(); draw(); });
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bAsk', 'q', 'Ask me one', () => { const pool = []; st.rows.forEach(a => st.cols.forEach(b => { if (a > 1 && b > 1) pool.push([a, b]); })); const hid = pool.filter(p => st.hid.has(p.join('.'))), from = hid.length ? hid : pool, p = from[Math.floor(Math.random() * from.length)]; st.hid.add(p.join('.')); st.sel = p; st.pickR = st.pickC = null; st.tool = 'see'; draw(); });
+  btn('bSame', 'copy', 'Same answers', () => { st.same = !st.same; if (st.same && !st.sel) toast('Now tap a number to see everywhere it appears.'); draw(); });
+  $('#bAll').addEventListener('click', () => { if (st.hid.size) st.hid.clear(); else natural(st.n).forEach(a => natural(st.n).forEach(b => st.hid.add(a + '.' + b))); st.sel = null; draw(); });
+  btn('bSome', 'eyeoff', 'Cover half', () => { st.hid.clear(); natural(st.n).forEach(a => natural(st.n).forEach(b => { if (Math.random() < .5) st.hid.add(a + '.' + b); })); st.sel = null; draw(); });
+  btn('bSqn', 'grid', 'Square numbers', () => { st.sqn = !st.sqn; draw(); });
+  btn('bMix', 'refresh', 'Mix up the order', () => { const sh = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }; st.mixed = !st.mixed; st.rows = st.mixed ? sh(natural(st.n)) : natural(st.n); st.cols = st.mixed ? sh(natural(st.n)) : natural(st.n); draw(); });
+  btn('bClear', 'x', 'Clear', () => { st.hid.clear(); st.sel = st.pickR = st.pickC = null; st.same = st.sqn = false; draw(); });
+  MCM.bar({
+    title: 'Multiplication square', print: true, link: () => location.href, linkWhat: 'this square',
+    help: `<p>Every times table up to 12 ${X} 12 (or 10 ${X} 10) in one square.</p>
+      <h3>Explore</h3><ul><li><b>Tap a square</b> to see its fact family: two multiplications and two divisions. The shaded rectangle is the array for that fact, so 7 ${X} 8 is a 7 by 8 block of 56 squares.</li><li><b>Tap a number on the edge</b> to light up that times table.</li><li><b>Same answers</b> shows every place the chosen number appears, which makes its factor pairs easy to see. Ask why 36 appears an odd number of times.</li><li><b>Square numbers</b> rings the diagonal.</li></ul>
+      <h3>Practise</h3><ul><li>Choose <b>Cover</b> and tap squares to hide them, or tap an edge number to hide a whole table. <b>Cover all</b> and <b>Cover half</b> do it for you.</li><li>Back in <b>Explore</b>, tap a covered square to ask it and tap again to check.</li><li><b>Ask me one</b> picks a fact, covers it and puts the question underneath.</li><li><b>Mix up the order</b> shuffles the numbers along the edges, so pupils cannot just count on.</li></ul>
+      <p><b>Print</b> gives the square in black and white with covered answers left blank: cover half, mix up the order, and you have a practice grid. The link button copies a link to this exact square.</p>`
+  });
+  window.__test = { st, draw };
+  fit(); draw();
+}
+</script>
+</body>
+</html>

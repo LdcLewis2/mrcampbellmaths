@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -372,6 +372,17 @@ async def main():
         for _ in range(round(v * 100)): await pg.click('.fig[data-g="0"] [data-a=more]')
         check('Got it' in await text('#task') and await count('.chip.off') == 3, 'Amount to shade hides the answers and ticks when the shading is right')
 
+        print('Multiplication square')
+        await pg.goto(BASE + 'multiplication-square/'); await pg.wait_for_timeout(400)
+        await pg.click('#sq [data-a="7"][data-b="8"]'); t = (await text('#readout')).replace('\n', ' ')
+        check(all(f in t for f in ['7 \u00d7 8 = 56', '8 \u00d7 7 = 56', '56 \u00f7 7 = 8', '56 \u00f7 8 = 7']) and await count('#sq .arr') == 56, 'tapping 56 gives its fact family and a 7 by 8 array')
+        await pg.click('#bSame'); await pg.click('#sq [data-a="6"][data-b="6"]'); check('36 appears 5 times' in await text('#readout') and await count('#sq .same') == 4, 'Same answers finds 36 in five places'); await pg.click('#bSame')
+        bad = await pg.evaluate("[...document.querySelectorAll('#sq button[data-a]')].filter(b => +b.textContent !== b.dataset.a * b.dataset.b).length"); check(bad == 0 and await count('#sq button[data-a]') == 144, 'all 144 products are right')
+        await pg.click('#tool [data-t=cov]'); await pg.click('#sq [data-c="7"]'); check(await count('#sq .cov') == 12, 'in Cover, tapping an edge number hides that whole table')
+        await pg.click('#bMix'); link = await pg.evaluate('location.href'); rows = await pg.evaluate("window.__test.st.rows.join()"); await pg.goto('about:blank'); await pg.goto(link); await pg.wait_for_timeout(300)
+        check(await count('#sq .cov') == 12 and await pg.evaluate("window.__test.st.rows.join()") == rows and await pg.evaluate("[...document.querySelectorAll('#sq button[data-a]')].every(b => +b.textContent === b.dataset.a * b.dataset.b)"), 'a mixed-up, part-covered square comes back from its link with every product still right')
+        await pg.click('#bClear'); await pg.click('#bAsk'); check('= ?' in await text('#readout') and await count('#sq .cov.sel') == 1, 'Ask me one covers a fact and asks it')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -384,7 +395,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 37, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 38, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))
