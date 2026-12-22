@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Area model (grid method) | Mr Campbell Maths</title>
+<meta name="description" content="A free area model for the grid method: split two numbers into parts, see each partial product as a rectangle drawn to scale, and add them up. Works for decimals and for expanding brackets too. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.am { grid-template-rows: minmax(0, 1fr) auto; }
+  .wrap { min-height: 0; min-width: 0; display: grid; place-items: center; padding: .5rem; overflow: hidden; }
+  .am-grid { display: grid; }
+  .am-grid .hd { display: grid; place-items: center; font-family: var(--display); color: var(--line); font-size: var(--hf, 1.4rem); white-space: nowrap; line-height: 1; }
+  .am-grid .hd.left { justify-items: end; padding-right: .5rem; }
+  .am-grid .hd.x { color: #4a5285; }
+  .am-grid .cell { border: .16rem solid var(--line); margin: -.08rem; background: #fff; font-family: var(--display); color: var(--line); display: grid; place-items: center; padding: 0; min-width: 0; overflow: hidden; white-space: nowrap; line-height: 1; cursor: pointer; }
+  .am-grid .cell.on { background: #d5f5ee; }
+  .am-grid .cell.fresh > span { animation: pop .3s; }
+  .am-grid .cell.on.neg { background: #ffe2dc; }
+  .am-grid .cell:not(.on) > span { visibility: hidden; }
+  .am-grid .cell:focus-visible { outline: .22rem solid var(--violet); outline-offset: -.3rem; }
+  .am-grid i, .readout i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-size: 1.06em; }
+  .am-grid sup, .readout sup { font-size: .6em; }
+  .readout { gap: .25em .4em; cursor: pointer; }
+  .readout .bl { display: inline-block; width: 2.2em; height: 1.05em; border: .09em dashed #0a0e2777; border-radius: .2em; vertical-align: -.15em; }
+  .readout .tot { color: #0b6b3a; }
+  .tray .inp.fac { width: 6.6rem; text-align: center; font-family: var(--display); font-size: 1.15rem; }
+  .tray .x { font-family: var(--display); font-size: 1.3rem; color: var(--line); }
+  @media (max-width: 46rem) { .tray .inp.fac { width: 5rem; } }
+  @media print { .am-grid .cell.fresh > span { animation: none; } .wrap { display: block; padding: 0 0 6mm; } .am-grid .cell { border: .5mm solid #000; background: #fff !important; } .readout { font-size: 16pt; cursor: default; } .readout .tot { color: #000; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage am">
+  <div class="paper desk">
+    <div class="wrap" id="wrap"><div class="am-grid" id="grid" aria-label="Area model"></div></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print">
+    <form class="grp" id="form">
+      <input class="inp fac" id="fa" autocomplete="off" spellcheck="false" inputmode="text" aria-label="First number or bracket"><span class="x">&times;</span>
+      <input class="inp fac" id="fb" autocomplete="off" spellcheck="false" inputmode="text" aria-label="Second number or bracket">
+      <button class="tb" type="submit" id="bDraw"></button>
+    </form>
+    <div class="grp">
+      <button class="btn btn-go" type="button" id="bNext">Next part</button>
+      <button class="tb" type="button" id="bAll"></button>
+    </div>
+    <div class="grp">
+      <select class="sel" id="level" aria-label="Kind of question"></select>
+      <button class="tb aqua" type="button" id="bNew"></button>
+      <button class="tb" type="button" id="bScale" aria-pressed="true"></button>
+    </div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM, MINUS = '\u2212', TIMES = '\u00d7';
+  const st = Object.assign({ a: '23', b: '47', scale: true, level: 1 }, MCM.store.get('areamodel', {}));
+  let A = [], B = [], cells = [], shown = new Set(), total = false, printing = false, fresh = -1;
+  const nice = v => +v.toFixed(6), rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1)), pick = a => a[rnd(0, a.length - 1)];
+  const num = v => { const [i, d] = String(nice(Math.abs(v))).split('.'); return (v < 0 ? MINUS : '') + i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (d ? '.' + d : ''); };
+  const term = t => t.p === 0 ? num(t.c) : (t.c === 1 ? '' : t.c === -1 ? MINUS : num(t.c)) + '<i>x</i>' + (t.p === 2 ? '<sup>2</sup>' : '');
+  const join = ts => ts.map((t, k) => k === 0 ? term(t) : (t.c < 0 ? ` ${MINUS} ` + term({ c: -t.c, p: t.p }) : ' + ' + term(t))).join('');
+  const collect = ts => { const by = {}; ts.forEach(t => by[t.p] = nice((by[t.p] || 0) + t.c)); const out = Object.keys(by).map(Number).sort((x, y) => y - x).filter(p => by[p] !== 0).map(p => ({ c: by[p], p })); return out.length ? out : [{ c: 0, p: 0 }]; };
+  /* "23" splits into 20 and 3; "10+10+3" or "2x-5" is used as typed */
+  function parse(text) {
+    const s = String(text).replace(/\s+/g, '').replace(/[\u2212\u2013]/g, '-').replace(/,/g, '').replace(/[()]/g, '').toLowerCase(); if (!s) return null;
+    const parts = s.match(/[+-]?[^+-]+/g); if (!parts || parts.join('') !== s) return null;
+    let terms = [], whole = false;
+    for (const p of parts) { const m = p.match(/^([+-]?)(\d*\.?\d*)(x?)$/); if (!m || (!m[2] && !m[3]) || m[2] === '.' || m[2].replace('.', '').length > 6) return null; const c = (m[1] === '-' ? -1 : 1) * (m[2] ? parseFloat(m[2]) : 1); if (!isFinite(c) || c === 0) return null; terms.push({ c, p: m[3] ? 1 : 0, src: m[2] }); }
+    if (terms.length === 1 && terms[0].p === 0 && terms[0].c > 0) {
+      const [i, d = ''] = terms[0].src.split('.'), out = []; whole = true;
+      [...i].forEach((ch, k) => { if (+ch) out.push({ c: +ch * 10 ** (i.length - 1 - k), p: 0 }); }); [...d].forEach((ch, k) => { if (+ch) out.push({ c: nice(+ch / 10 ** (k + 1)), p: 0 }); }); terms = out;
+    }
+    if (!terms.length || terms.length > 4) return null;
+    const ts = terms.map(t => ({ c: t.c, p: t.p })); ts.label = whole || ts.length === 1 ? (whole ? num(ts.reduce((x, t) => x + t.c, 0)) : term(ts[0])) : `(${join(ts)})`; ts.bracket = !whole && ts.length > 1; return ts;
+  }
+  function set(a, b, show) {
+    const pa = parse(a), pb = parse(b); if (!pa || !pb) return false;
+    A = pa; B = pb; st.a = String(a).trim(); st.b = String(b).trim(); cells = []; B.forEach(r => A.forEach(c => cells.push({ c: nice(r.c * c.c), p: r.p + c.p })));
+    shown = new Set(show ? cells.map((_, i) => i) : []); total = !!show; return true;
+  }
+  const canScale = () => [...A, ...B].every(t => t.p === 0 && t.c > 0), plain = s => s.replace(/<[^>]+>/g, '');
+  function fitDim(vals, avail, min, s) { let w = vals.map(v => Math.max(min, v * s)); const over = w.reduce((x, y) => x + y, 0) - avail; if (over > 0) { const big = w.map(x => x - min), tot = big.reduce((x, y) => x + y, 0); if (tot > 0) w = w.map((x, i) => x - Math.min(big[i], over * big[i] / tot)); } return w; }
+  function draw() {
+    const wrap = $('#wrap'), W = printing ? 660 : wrap.clientWidth - 16, H = printing ? 470 : wrap.clientHeight - 16, phone = W < 520;
+    const hf = Math.max(15, Math.min(H * .075, W * .045, 34)), la = A.map(term), lb = B.map(term), hdW = Math.max(...lb.map(s => plain(s).length)) * hf * .62 + 22, hdH = hf * 1.7, w = W - hdW, h = H - hdH;
+    let cw, rh; const scaled = st.scale && canScale();
+    if (scaled) { const s = Math.min(w / A.reduce((x, t) => x + t.c, 0), h / B.reduce((x, t) => x + t.c, 0)); cw = fitDim(A.map(t => t.c), w, printing ? 90 : phone ? 52 : 70, s); rh = fitDim(B.map(t => t.c), h, printing ? 64 : phone ? 36 : 44, s); }
+    else { cw = A.map(() => Math.min(w / A.length, 230)); rh = B.map(() => Math.min(h / B.length, 130)); }
+    const g = $('#grid'); g.style.setProperty('--hf', hf + 'px'); g.style.gridTemplateColumns = `${hdW}px ${cw.map(x => x + 'px').join(' ')}`; g.style.gridTemplateRows = `${hdH}px ${rh.map(x => x + 'px').join(' ')}`;
+    g.innerHTML = `<div class="hd x">${TIMES}</div>` + la.map(s => `<div class="hd"><span>${s}</span></div>`).join('') + B.map((_, r) => `<div class="hd left"><span>${lb[r]}</span></div>` + A.map((_, c) => { const i = r * A.length + c, t = term(cells[i]), fs = Math.max(11, Math.min(rh[r] * .5, cw[c] / (Math.max(2, plain(t).length) * .64), 46)); return `<button type="button" class="cell${shown.has(i) ? ' on' : ''}${i === fresh ? ' fresh' : ''}${cells[i].c < 0 ? ' neg' : ''}" data-i="${i}" style="font-size:${fs}px" aria-label="${plain(lb[r])} times ${plain(la[c])}${shown.has(i) ? ' is ' + plain(t) : ', hidden'}"><span>${t}</span></button>`; }).join('')).join('');
+    const algebra = [...A, ...B].some(t => t.p), head = algebra && (A.bracket || B.bracket) ? (A.bracket && !B.bracket ? B.label + A.label : A.label + B.label) : `${A.label} ${TIMES} ${B.label}`;
+    const mid = cells.map((t, i) => { const s = shown.has(i) ? term({ c: Math.abs(t.c), p: t.p }) : '<span class="bl"></span>'; return i === 0 ? (t.c < 0 && shown.has(i) ? MINUS : '') + s : (t.c < 0 ? ` ${MINUS} ` : ' + ') + s; }).join('');
+    $('#readout').innerHTML = `<span>${head}</span><span>=</span>` + (cells.length > 1 ? `<span>${mid}</span><span>=</span>` : '') + `<span class="tot">${total ? join(collect(cells)) : '<span class="bl"></span>'}</span>`;
+    fresh = -1; const left = cells.length - shown.size; $('#bNext').disabled = !left && total; $('#bNext').textContent = left ? 'Next part' : 'Show the total';
+    $('#bAll').innerHTML = icon(left || !total ? 'eye' : 'eyeoff') + `<span class="t">${left || !total ? 'Show all' : 'Hide all'}</span>`;
+    $('#bScale').setAttribute('aria-pressed', scaled); $('#bScale').disabled = !canScale(); $('#fa').value = st.a; $('#fb').value = st.b; $('#level').value = st.level;
+    MCM.store.set('areamodel', { a: st.a, b: st.b, scale: st.scale, level: st.level }); MCM.hash.set({ a: st.a, b: st.b, s: st.scale ? 1 : 0, v: total && !left ? 1 : 0 });
+  }
+  const LEVELS = [
+    ['2-digit \u00d7 1-digit', () => [rnd(1, 9) * 10 + rnd(1, 9), rnd(3, 9)]],
+    ['2-digit \u00d7 2-digit', () => [rnd(1, 9) * 10 + rnd(1, 9), rnd(1, 9) * 10 + rnd(1, 9)]],
+    ['3-digit \u00d7 1-digit', () => [rnd(1, 9) * 100 + rnd(1, 9) * 10 + rnd(1, 9), rnd(3, 9)]],
+    ['3-digit \u00d7 2-digit', () => [rnd(1, 9) * 100 + rnd(1, 9) * 10 + rnd(1, 9), rnd(1, 9) * 10 + rnd(1, 9)]],
+    ['Decimals', () => [rnd(1, 9) + '.' + rnd(1, 9), pick([rnd(2, 9), rnd(1, 6) + '.' + rnd(1, 9), rnd(1, 4) * 10 + rnd(1, 9)])]],
+    ['One bracket: 3(2x + 5)', () => [rnd(2, 9), pick(['', '', 2, 3, 4, 5]) + 'x' + pick(['+', '+', '-']) + rnd(1, 9)]],
+    ['Two brackets: (x + 3)(x + 5)', () => ['x+' + rnd(1, 9), 'x+' + rnd(1, 9)]],
+    ['Two brackets with negatives', () => { const s = pick([['+', '-'], ['-', '+'], ['-', '-']]); return ['x' + s[0] + rnd(1, 9), 'x' + s[1] + rnd(1, 9)]; }],
+    ['Two brackets: (2x + 3)(3x \u2212 4)', () => [rnd(2, 5) + 'x' + pick(['+', '-']) + rnd(1, 9), pick(['', 2, 3, 4]) + 'x' + pick(['+', '-']) + rnd(1, 9)]]
+  ];
+  $('#level').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${l[0]}</option>`).join('');
+  $('#grid').addEventListener('click', e => { const b = e.target.closest('.cell'); if (!b) return; const i = +b.dataset.i; if (shown.has(i)) { shown.delete(i); total = false; } else { shown.add(i); fresh = i; } draw(); });
+  $('#readout').addEventListener('click', () => { if (shown.size === cells.length) { total = !total; draw(); } else toast('Fill in every part of the grid first.'); });
+  $('#bNext').addEventListener('click', () => { const i = cells.findIndex((_, k) => !shown.has(k)); if (i >= 0) { shown.add(i); fresh = i; } else total = true; draw(); });
+  $('#bAll').addEventListener('click', () => { if (shown.size === cells.length && total) { shown = new Set(); total = false; } else { shown = new Set(cells.map((_, i) => i)); total = true; } draw(); });
+  $('#bDraw').innerHTML = icon('play') + '<span class="t">Draw</span>';
+  $('#form').addEventListener('submit', e => { e.preventDefault(); if (set($('#fa').value, $('#fb').value, false)) { draw(); document.activeElement.blur(); } else toast('Type a number such as 23 or 4.6, parts such as 10+10+3, or a bracket such as x+3 or 2x-5.'); });
+  $('#bNew').innerHTML = icon('refresh') + '<span class="t">New question</span>';
+  $('#bNew').addEventListener('click', () => { st.level = +$('#level').value; const [a, b] = LEVELS[st.level][1](); set(a, b, false); draw(); });
+  $('#level').addEventListener('change', () => $('#bNew').click());
+  $('#bScale').innerHTML = icon('grid') + '<span class="t">To scale</span>'; $('#bScale').addEventListener('click', () => { st.scale = !st.scale; draw(); });
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select, button') || document.querySelector('.sheet-bg')) return; if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); if (!$('#bNext').disabled) $('#bNext').click(); } });
+  if (window.ResizeObserver) new ResizeObserver(() => { if (!printing) draw(); }).observe($('#wrap'));
+  window.addEventListener('beforeprint', () => { printing = true; draw(); }); window.addEventListener('afterprint', () => { printing = false; draw(); });
+  MCM.bar({
+    title: 'Area model', print: true, link: () => location.href, linkWhat: 'this grid',
+    help: `<p>The grid method as a picture. Each number is split into parts along the sides of a rectangle, and every box is one small multiplication. The answer is all the boxes added together.</p>
+      <h3>Using it</h3><ul><li>Type two numbers and press <b>Draw</b>. A number such as 23 is split into 20 and 3 for you. To choose your own split, type it: <b>10+10+3</b>.</li><li>Press <b>Next part</b> (or the space bar) to fill in one box at a time, or tap any box. Ask the class for each one first.</li><li>The line underneath gathers the parts and then the total. Tap it to show or hide the total.</li><li><b>To scale</b> draws the boxes in proportion, so pupils can see that 20 ${TIMES} 40 is most of the answer. Very thin strips are widened a little so the number fits.</li><li><b>New question</b> makes one of the chosen kind.</li></ul>
+      <h3>Decimals and algebra</h3><ul><li>Decimals work the same way: 3.4 is split into 3 and 0.4.</li><li>Type a bracket such as <b>x+3</b> or <b>2x-5</b> to expand brackets on the same grid. Negative boxes are shaded differently and keep their minus sign.</li></ul>
+      <p>Print gives the grid as it is now in black and white, so hide the boxes first if you want pupils to fill them in. The link button copies a link to this exact grid.</p>`
+  });
+  const h0 = MCM.hash.get(); if (h0.s != null && h0.s !== '') st.scale = h0.s !== '0';
+  if (!(h0.a && h0.b && set(h0.a, h0.b, h0.v === '1')) && !set(st.a, st.b, true)) set('23', '47', true);
+  window.__test = { parse, set, get cells() { return cells; }, get A() { return A; }, get B() { return B; }, collect, join, term, LEVELS, st };
+  draw();
+}
+</script>
+</body>
+</html>

@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -258,6 +258,36 @@ async def main():
         await pg.click('#tabs [data-t=groups]'); await pg.click('#gmode [data-m=size]'); await pg.fill('#gn', '3'); await pg.click('#bMake')
         check(await count('.gcard') == 4 and await count('.gcard li') == 12, 'twelve pupils in groups of three makes four groups')
 
+        print('Area model, Equation balance, Loop cards')
+        await pg.goto(BASE + 'area-model/#a=23&b=47&s=1'); await pg.wait_for_timeout(300)
+        res = await pg.evaluate("""(()=>{ const t=window.__test, bad=[]; let n=0; const ev=(ts,x)=>ts.reduce((s,k)=>s+k.c*x**k.p,0);
+          for (let L=0;L<t.LEVELS.length;L++) for (let k=0;k<150;k++){ const [a,b]=t.LEVELS[L][1](); if(!t.set(a,b,true)){bad.push('parse '+a+' | '+b);continue;} n++;
+            for (const x of [0,1,2.5,-3]) { const lhs=ev(t.A,x)*ev(t.B,x); if (Math.abs(lhs-ev(t.collect(t.cells),x))>1e-6||Math.abs(lhs-ev(t.cells,x))>1e-6) { bad.push(a+' | '+b); break; } }
+            if (L<5 && Math.abs(Number(a)*Number(b)-Number(t.join(t.collect(t.cells)).replace(/,/g,'')))>1e-9) bad.push(a+'*'+b); }
+          t.set('23','47',false); return [n, bad.slice(0,5)]; })()""")
+        check(res[0] >= 1300 and not res[1], f'{res[0]} grids: the boxes always add up to the true product' + ('' if not res[1] else ': ' + str(res[1])))
+        await pg.goto(BASE + 'area-model/#a=23&b=47&s=1'); await pg.reload(); await pg.wait_for_timeout(300)
+        check(await count('.am-grid .cell') == 4 and await count('.am-grid .cell.on') == 0, '23 x 47 opens as four empty boxes'); await pg.click('#bNext'); await pg.click('#bNext')
+        check(await count('.am-grid .cell.on') == 2 and '800 + 120' in await text('#readout'), 'Next part fills in one box at a time')
+        await pg.click('#bAll'); check('1,081' in await text('#readout'), 'Show all gives 23 x 47 = 1,081')
+        await pg.fill('#fa', 'x+3'); await pg.fill('#fb', 'x-5'); await pg.click('#bDraw'); await pg.click('#bAll'); t = (await text('#readout')).replace('\n', ' ')
+        check('\u2212 2x \u2212 15' in t.replace('x2', 'x\u00b2'), 'brackets expand: (x + 3)(x - 5) ends in - 2x - 15'); check(await pg.locator('#bScale').is_disabled(), 'To scale switches off for algebra')
+        await pg.goto(BASE + 'balance/#e=3.2.1.10'); await pg.wait_for_timeout(400)
+        res = await pg.evaluate("""(()=>{ const t=window.__test, bad=[]; let n=0;
+          for (let L=0;L<t.LEVELS.length;L++) for (let k=0;k<150;k++){ const e=t.LEVELS[L][1](); if(!t.load(e)){bad.push('invalid');continue;} n++; const want=(e.d-e.b)/(e.a-e.c); let guard=0;
+            while(!t.solved() && guard++<80){ const q=t.eq; let ok; if(q.a>0&&q.c>0) ok=t.apply('x',-1); else { const bagL=q.a>0; ok=(bagL?q.b:q.d)>0 ? t.apply('1',-1) : t.apply('div',bagL?q.a:q.c); } const [l,r]=t.wt(); if(!ok||l!==r){ bad.push('step '+JSON.stringify(e)); break; } }
+            const q=t.eq; if(!t.solved()||(q.a?q.d:q.b)!==want) bad.push('unsolved '+JSON.stringify(e)); }
+          t.load({a:3,b:2,c:1,d:10}); return [n, bad.slice(0,5)]; })()""")
+        check(res[0] == 750 and not res[1], f'{res[0]} equations solve on the scales and stay level at every step' + ('' if not res[1] else ': ' + str(res[1])))
+        await pg.goto(BASE + 'balance/#e=3.2.1.10'); await pg.reload(); await pg.wait_for_timeout(400)
+        await pg.click('#who [data-w=L]'); await pg.click('#ops [data-t="1"][data-n="-1"]'); check('\u2260' in await text('#readout') and await count('.log li.off') == 1, 'taking from one side only tips the scales'); await pg.click('#bUndo'); await pg.click('#who [data-w=both]')
+        await pg.click('#ops [data-t="x"][data-n="-1"]'); await pg.click('#ops [data-t="1"][data-n="-1"]'); await pg.click('#ops [data-t="1"][data-n="-1"]'); await pg.click('#ops [data-t="div"][data-n="2"]')
+        check(await count('.log li') == 5 and await count('.log li.chk') == 1 and 'holds 4' in await text('#readout'), 'four moves solve 3x + 2 = x + 10, with the working and a check')
+        await pg.goto(BASE + 'loop-cards/#k=tables.2,fof.1&n=24&c=BCDFG'); await pg.wait_for_timeout(400)
+        ok = await pg.evaluate("(()=>{ const cs=[...document.querySelectorAll('.card')], s=window.__test.set, a=s.map(q=>QB.strip(q.a)); return cs.length===24 && new Set(a).size===24 && cs.every((c,i)=>c.querySelector('div b').textContent.replace(/\\s+/g,'')===QB.strip(s[(i+23)%24].a).replace(/\\s+/g,'')) })()")
+        check(ok and await count('.card .st') == 1, '24 loop cards join up in one loop with no answer used twice')
+        pdf = await pg.pdf(prefer_css_page_size=True); check(pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 4, 'the cards print eight to a page with a teacher\'s list')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -270,7 +300,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 27, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 30, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))

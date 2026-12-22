@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equation balance | Mr Campbell Maths</title>
+<meta name="description" content="Free balance scales for solving equations: do the same to both sides, watch the scales stay level, and see the working write itself line by line. Unknowns on one side or both. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.bal { grid-template-rows: minmax(0, 1fr) auto; }
+  .two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); gap: .6rem; min-height: 0; }
+  .wrap { min-height: 0; min-width: 0; display: grid; place-items: center; padding: .4rem; overflow: hidden; }
+  #scale { width: 100%; height: 100%; max-height: 100%; display: block; }
+  #scale .mv { transition: transform .55s cubic-bezier(.3, 1.5, .5, 1); }
+  #scale text { font-family: var(--display); fill: #141a3d; text-anchor: middle; }
+  #scale text.x { font-family: Georgia, 'Times New Roman', serif; font-style: italic; }
+  #scale .in { animation: pop .3s; transform-box: fill-box; transform-origin: center; }
+  .readout { flex-direction: column; gap: .1rem; }
+  .readout i, .log i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-size: 1.06em; }
+  .readout .eqn { font-size: clamp(1.6rem, 4.6vh, 3rem); }
+  .readout .say { font-family: var(--body); font-size: clamp(.9rem, 2vh, 1.15rem); font-weight: 700; color: #a34a00; min-height: 1.3em; }
+  .readout .say.ok { color: #0b6b3a; }
+  .side { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; overflow: hidden; }
+  .side h2 { font-family: var(--display); font-weight: 400; font-size: 1.15rem; padding: .5rem .8rem; border-bottom: .12rem solid #0a0e2722; }
+  .log { list-style: none; margin: 0; padding: .6rem .8rem; overflow: auto; display: grid; gap: .35rem; align-content: start; }
+  .log li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; align-items: baseline; font-family: var(--display); font-size: clamp(1.15rem, 3vh, 1.7rem); color: var(--line); line-height: 1.2; }
+  .log li .n { font-size: .78em; color: #4a5285; white-space: nowrap; }
+  .log li.off .e { color: #a34a00; }
+  .log li.chk { display: block; font-family: var(--body); font-size: .95rem; font-weight: 600; color: #0b6b3a; border-top: .12rem dashed #0a0e2733; padding-top: .45rem; margin-top: .2rem; line-height: 1.45; }
+  .ops .tb { min-width: 3.4rem; font-family: var(--display); font-size: 1.15rem; justify-content: center; }
+  .ops .tb i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; margin-left: .15em; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .two { grid-template-columns: 1fr; } .wrap { height: 15rem; } .log { max-height: 14rem; } .ops .tb { min-width: 2.9rem; } }
+  @media print { .two { display: block; } .wrap { height: 90mm; } #scale .mv { transition: none; } #scale .in { animation: none; } .side { margin-top: 6mm; } .log li { grid-template-columns: 60mm auto; justify-content: start; font-size: 16pt; } .log li.off .e, .log li.chk, .readout .say { color: #000; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage bal">
+  <div class="two">
+    <div class="paper desk">
+      <div class="wrap">
+        <svg id="scale" viewBox="-5 98 670 268" role="img" aria-labelledby="sdesc"><desc id="sdesc"></desc>
+          <path d="M330 120 L298 346 H362 Z" fill="#cfe3ff" stroke="#141a3d" stroke-width="5" stroke-linejoin="round"/><rect x="242" y="344" width="176" height="16" rx="8" fill="#141a3d"/>
+          <g id="panL" class="mv"><path d="M125 120 L8 268 M125 120 L242 268" fill="none" stroke="#141a3d" stroke-width="3"/><path d="M2 270 H248" stroke="#141a3d" stroke-width="9" stroke-linecap="round"/><g id="itL" transform="translate(125 265)"></g></g>
+          <g id="panR" class="mv"><path d="M535 120 L418 268 M535 120 L652 268" fill="none" stroke="#141a3d" stroke-width="3"/><path d="M412 270 H658" stroke="#141a3d" stroke-width="9" stroke-linecap="round"/><g id="itR" transform="translate(535 265)"></g></g>
+          <g id="beam" class="mv"><rect x="115" y="113" width="430" height="14" rx="7" fill="#141a3d"/><circle cx="125" cy="120" r="5" fill="#ffc93c"/><circle cx="535" cy="120" r="5" fill="#ffc93c"/></g>
+          <circle cx="330" cy="120" r="10" fill="#ffc93c" stroke="#141a3d" stroke-width="4"/>
+        </svg>
+      </div>
+      <div class="readout" id="readout" aria-live="polite"></div>
+    </div>
+    <section class="paper side"><h2>Working</h2><ol class="log" id="log"></ol></section>
+  </div>
+  <div class="paper tray no-print">
+    <div class="grp"><div class="seg" id="who"><button type="button" data-w="both">Both sides</button><button type="button" data-w="L">Left only</button><button type="button" data-w="R">Right only</button></div></div>
+    <div class="grp ops" id="ops">
+      <button class="tb" type="button" data-t="x" data-n="-1" aria-label="Take away one bag">&minus;<i>x</i></button><button class="tb" type="button" data-t="1" data-n="-1" aria-label="Take away 1">&minus;1</button>
+      <button class="tb" type="button" data-t="1" data-n="1" aria-label="Add 1">+1</button><button class="tb" type="button" data-t="x" data-n="1" aria-label="Add one bag">+<i>x</i></button>
+      <button class="tb go" type="button" data-t="div" data-n="2">&divide;2</button><button class="tb go" type="button" data-t="div" data-n="3">&divide;3</button><button class="tb go" type="button" data-t="div" data-n="4">&divide;4</button><button class="tb go" type="button" data-t="div" data-n="5">&divide;5</button><button class="tb go" type="button" data-t="div" data-n="6">&divide;6</button>
+    </div>
+    <div class="grp"><button class="tb" type="button" id="bUndo"></button><button class="tb" type="button" id="bAgain"></button></div>
+    <div class="grp"><select class="sel" id="level" aria-label="Kind of equation"></select><button class="tb aqua" type="button" id="bNew"></button><button class="tb" type="button" id="bOwn"></button></div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM, MINUS = '\u2212', X = '<i>x</i>';
+  const st = Object.assign({ level: 3 }, MCM.store.get('balance', {}));
+  let eq, x, start, log, who = 'both', undo = [], fresh = false;
+  const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+  const side = (n, k) => { const t = []; if (n) t.push((n === 1 ? '' : n) + X); if (k || !n) t.push(k); return t.join(' + '); };
+  const wt = (e = eq) => [e.a * x + e.b, e.c * x + e.d];
+  const line = () => { const [l, r] = wt(); return `${side(eq.a, eq.b)} ${l === r ? '=' : '\u2260'} ${side(eq.c, eq.d)}`; };
+  const solved = () => { const [l, r] = wt(); return l === r && ((eq.a === 1 && !eq.b && !eq.c) || (eq.c === 1 && !eq.d && !eq.a)); };
+  /* an equation works on the scales when everything is a whole number of things and the bag holds a whole number */
+  function valid(e) { if (![e.a, e.b, e.c, e.d].every(v => Number.isInteger(v) && v >= 0) || e.a > 6 || e.c > 6 || e.b > 20 || e.d > 20 || e.a === e.c) return 0; const v = (e.d - e.b) / (e.a - e.c); return Number.isInteger(v) && v >= 1 && v <= 20 ? v : 0; }
+  function load(e) { const v = valid(e); if (!v) return false; eq = { ...e }; start = { ...e }; x = v; undo = []; who = 'both'; log = [{ key: 'start', html: line(), note: '', ok: true }]; return true; }
+  const LEVELS = [
+    ['One step: x + 4 = 9', () => { const v = rnd(2, 12), b = rnd(1, Math.min(9, 20 - v)); return { a: 1, b, c: 0, d: v + b }; }],
+    ['One step: 3x = 12', () => { const a = rnd(2, 5), v = rnd(2, Math.floor(20 / a)); return { a, b: 0, c: 0, d: a * v }; }],
+    ['Two steps: 2x + 3 = 11', () => { for (;;) { const a = rnd(2, 4), v = rnd(2, 6), b = rnd(1, 8), d = a * v + b; if (d <= 20) return { a, b, c: 0, d }; } }],
+    ['x on both sides: 3x + 2 = x + 10', () => { for (;;) { const a = rnd(2, 5), c = rnd(1, a - 1), v = rnd(2, 6), b = rnd(0, 6), d = (a - c) * v + b; if (d <= 20) return { a, b, c, d }; } }],
+    ['x on both sides, either way round', () => { const e = LEVELS[3][1](); return Math.random() < .5 ? e : { a: e.c, b: e.d, c: e.a, d: e.b }; }]
+  ];
+  const note = l => (l.t === 'div' ? `\u00f7 ${l.n}` : `${l.n < 0 ? MINUS : '+'} ${l.t === 'x' ? (l.count === 1 ? '' : l.count) + X : l.count}`) + (l.who === 'both' ? '' : l.who === 'L' ? ', left only' : ', right only');
+  function can(t, n, e = eq) {
+    const L = who !== 'R', R = who !== 'L';
+    if (t === 'div') { const vals = [...(L ? [e.a, e.b] : []), ...(R ? [e.c, e.d] : [])]; return vals.some(v => v) && vals.every(v => v % n === 0); }
+    const ka = t === 'x' ? 'a' : 'b', kc = t === 'x' ? 'c' : 'd', max = t === 'x' ? 6 : 20;
+    return n < 0 ? !((L && !e[ka]) || (R && !e[kc])) : !((L && e[ka] >= max) || (R && e[kc] >= max));
+  }
+  function apply(t, n) {
+    const L = who !== 'R', R = who !== 'L', e = { ...eq }, where = who === 'both' ? 'both sides' : who === 'L' ? 'the left side' : 'the right side', what = t === 'x' ? 'bag' : 'one';
+    if (!can(t, n)) {
+      if (t === 'div') return toast(`Not everything on ${where} can be shared into ${n} equal groups.`);
+      if (n > 0) return toast('That pan is full.');
+      const ka = t === 'x' ? 'a' : 'b'; return toast(who === 'both' ? `There is no ${what} on the ${!e[ka] ? 'left' : 'right'} to take away, so you cannot take one from both sides.` : `There is no ${what} on ${where} to take away.`);
+    }
+    if (t === 'div') { if (L) { e.a /= n; e.b /= n; } if (R) { e.c /= n; e.d /= n; } }
+    else { const ka = t === 'x' ? 'a' : 'b', kc = t === 'x' ? 'c' : 'd'; if (L) e[ka] += n; if (R) e[kc] += n; }
+    undo.push({ eq, log: log.map(l => ({ ...l })) }); eq = e;
+    const key = t + (t === 'div' ? n : Math.sign(n)) + who, last = log[log.length - 1];
+    if (t !== 'div' && last.key === key) last.count++; else log.push({ key, count: 1, t, n, who });
+    const cur = log[log.length - 1], [l, r] = wt(); cur.html = line(); cur.note = note(cur); cur.ok = l === r; fresh = n > 0 && t !== 'div'; draw(); return true;
+  }
+  const bag = (px, py, label, cls) => `<g transform="translate(${px} ${py}) scale(1.15)"><g${cls}><path d="M13 9 Q20 13 27 9 L25 2 Q20 6 15 2 Z" fill="#e8b97a" stroke="#141a3d" stroke-width="2.5" stroke-linejoin="round"/><path d="M13 9 C2 17 0 31 4 39 Q8 45 20 45 Q32 45 36 39 C40 31 38 17 27 9 Q20 13 13 9 Z" fill="#ffd9a8" stroke="#141a3d" stroke-width="2.5" stroke-linejoin="round"/><text x="20" y="${label === 'x' ? 36 : 37}" font-size="${label === 'x' ? 22 : String(label).length > 1 ? 16 : 19}" class="${label === 'x' ? 'x' : ''}">${label}</text></g></g>`;
+  const one = (px, py, cls) => `<g transform="translate(${px} ${py}) scale(1.2)"><g${cls}><rect x="1" y="1" width="18" height="18" rx="4" fill="#ffc93c" stroke="#141a3d" stroke-width="2.2"/><text x="10" y="14.5" font-size="12">1</text></g></g>`;
+  function items(nb, n1, open, add) {
+    const bc = Math.min(3, nb), oc = Math.min(4, n1), gap = nb && n1 ? 8 : 0, x0 = -(bc * 47 + gap + oc * 25) / 2; let out = '';
+    for (let i = 0; i < nb; i++) out += bag(x0 + (i % 3) * 47, -54 * (Math.floor(i / 3) + 1), open ? x : 'x', add === 'x' && i === nb - 1 ? ' class="in"' : '');
+    for (let i = 0; i < n1; i++) out += one(x0 + bc * 47 + gap + (i % 4) * 25, -25 * (Math.floor(i / 4) + 1), add === '1' && i === n1 - 1 ? ' class="in"' : '');
+    return out;
+  }
+  const sub = (n, k) => { const t = []; if (n) t.push(n === 1 ? x : `${n} \u00d7 ${x}`); if (k || !n) t.push(k); return t.join(' + ') + (n ? ` = ${n * x + k}` : ''); };
+  function draw() {
+    const [l, r] = wt(), th = Math.max(-8, Math.min(8, (r - l) * 2)), rad = th * Math.PI / 180, done = solved(), last = log[log.length - 1], add = fresh ? last.t : ''; fresh = false;
+    $('#beam').style.transform = `translate(330px, 120px) rotate(${th}deg) translate(-330px, -120px)`;
+    $('#panL').style.transform = `translate(${(205 * (1 - Math.cos(rad))).toFixed(2)}px, ${(-205 * Math.sin(rad)).toFixed(2)}px)`; $('#panR').style.transform = `translate(${(-205 * (1 - Math.cos(rad))).toFixed(2)}px, ${(205 * Math.sin(rad)).toFixed(2)}px)`;
+    $('#itL').innerHTML = items(eq.a, eq.b, done, add && last.who !== 'R' ? add : ''); $('#itR').innerHTML = items(eq.c, eq.d, done, add && last.who !== 'L' ? add : '');
+    const words = (n, k) => [n ? `${n} bag${n > 1 ? 's' : ''}` : '', k || !n ? `${k} one${k === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
+    $('#sdesc').textContent = `Left pan: ${words(eq.a, eq.b)}. Right pan: ${words(eq.c, eq.d)}. ${l === r ? 'The scales are level.' : `The ${l > r ? 'left' : 'right'} side is heavier.`}`;
+    $('#readout').innerHTML = `<span class="eqn">${line()}</span><span class="say${l === r ? ' ok' : ''}">${done ? `Solved. Each bag holds ${x}.` : l === r ? (log.length === 1 ? 'The scales are level. What could you do to both sides?' : 'Still level.') : `Not level: the ${l > r ? 'left' : 'right'} side is heavier.`}</span>`;
+    $('#log').innerHTML = log.map(g => `<li class="${g.ok ? '' : 'off'}"><span class="e">${g.html}</span><span class="n">${g.note ? `(${g.note})` : ''}</span></li>`).join('') + (done ? `<li class="chk">Check in the first equation, ${side(start.a, start.b)} = ${side(start.c, start.d)}:<br>left side ${sub(start.a, start.b)}, right side ${sub(start.c, start.d)}. They match.</li>` : '');
+    $('#log').scrollTop = 1e6;
+    $$('#who button').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === who)); $$('#ops button').forEach(b => { if (b.dataset.t !== 'div') return; b.hidden = +b.dataset.n > Math.max(2, start.a, start.c); b.disabled = !can('div', +b.dataset.n); });
+    $('#bUndo').disabled = !undo.length; $('#bAgain').disabled = !undo.length; $('#level').value = st.level;
+    MCM.store.set('balance', { level: st.level }); MCM.hash.set({ e: [start.a, start.b, start.c, start.d].join('.') });
+  }
+  $('#ops').addEventListener('click', e => { const b = e.target.closest('button'); if (b) apply(b.dataset.t, +b.dataset.n); });
+  $('#who').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { who = b.dataset.w; draw(); } });
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bUndo', 'undo', 'Undo', () => { const u = undo.pop(); if (u) { eq = u.eq; log = u.log; draw(); } });
+  btn('bAgain', 'refresh', 'Start again', () => { load(start); draw(); });
+  btn('bNew', 'plus', 'New equation', () => { st.level = +$('#level').value; let e; do e = LEVELS[st.level][1](); while (start && e.a === start.a && e.b === start.b && e.c === start.c && e.d === start.d); load(e); draw(); });
+  $('#level').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${l[0]}</option>`).join(''); $('#level').addEventListener('change', () => $('#bNew').click());
+  btn('bOwn', 'q', 'Your own', () => {
+    const f = (id, v, max) => `<input class="inp num" id="${id}" type="number" min="0" max="${max}" value="${v}" style="width:4.2rem" aria-label="${id}">`;
+    const close = MCM.sheet('Your own equation', `<form id="own"><div class="row" style="justify-content:center;font-family:var(--display);font-size:1.5rem;gap:.4rem">${f('oa', start.a, 6)}<i style="font-family:Georgia,serif">x</i> + ${f('ob', start.b, 20)} = ${f('oc', start.c, 6)}<i style="font-family:Georgia,serif">x</i> + ${f('od', start.d, 20)}</div><p style="margin-top:.7rem">Use 0 for anything you do not want. Up to 6 bags and 20 ones fit on each pan, and the bag has to hold a whole number.</p><div class="row" style="margin-top:.6rem"><button class="tb go" type="submit">Put it on the scales</button></div></form>`);
+    $('#own').addEventListener('submit', ev => { ev.preventDefault(); const e = { a: +$('#oa').value, b: +$('#ob').value, c: +$('#oc').value, d: +$('#od').value }; if (load(e)) { close(); draw(); } else toast(e.a === e.c ? 'With the same number of bags on each side, the bag could hold anything or nothing. Change one of them.' : 'That equation does not give a whole number for the bag, or it will not fit on the pans. Try other numbers.'); });
+  });
+  MCM.bar({
+    title: 'Equation balance', print: true, link: () => location.href, linkWhat: 'this equation',
+    help: `<p>Every bag holds the same secret number of ones. The scales are level, so the two sides are equal. Find out what is in a bag by keeping the scales level until one bag sits alone.</p>
+      <h3>Using it</h3><ul><li>The buttons take away or add a bag (<b>${MINUS}x</b>, <b>+x</b>) or a one (<b>${MINUS}1</b>, <b>+1</b>). With <b>Both sides</b> chosen, the same thing happens to each pan and the scales stay level.</li><li>The <b>${'\u00f7'}</b> buttons share everything on the pans into equal groups and keep one group. They only light up when that is possible.</li><li>The <b>Working</b> panel writes each line of the solution as you go, with what was done beside it.</li><li>When one bag is left on its own, the bags open and the answer is checked in the first equation.</li></ul>
+      <h3>Why both sides?</h3><ul><li>Choose <b>Left only</b> or <b>Right only</b> and press a button. The scales tip and the equals sign becomes ${'\u2260'}. Ask the class what would put it right.</li><li>Try to take away something that is not there, and the tool explains why you cannot.</li></ul>
+      <p><b>New equation</b> makes one of the chosen kind and <b>Your own</b> lets you type one. Print gives the scales and the working. The link button copies a link to this equation.</p>`
+  });
+  const h0 = MCM.hash.get(), he = (h0.e || '').split('.').map(Number);
+  if (!(he.length === 4 && load({ a: he[0], b: he[1], c: he[2], d: he[3] }))) load(st.level === 3 ? { a: 3, b: 2, c: 1, d: 10 } : LEVELS[st.level] ? LEVELS[st.level][1]() : { a: 3, b: 2, c: 1, d: 10 });
+  window.__test = { LEVELS, load, apply, can, solved, valid, get eq() { return eq; }, get x() { return x; }, get log() { return log; }, setWho(w) { who = w; }, wt };
+  draw();
+}
+</script>
+</body>
+</html>

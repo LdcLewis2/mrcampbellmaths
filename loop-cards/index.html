@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop cards maker | Mr Campbell Maths</title>
+<meta name="description" content="Make a free set of maths loop cards (I have, who has) on any topic, sized to your class, with a teacher's answer list and a stopwatch to beat. Print eight to a page. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.lc { display: grid; gap: .7rem; align-content: start; max-width: 96rem; margin: 0 auto; width: 100%; }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .5rem .7rem; flex-wrap: wrap; }
+  .top .skills { flex: 1 1 14rem; min-width: 0; font-size: .9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .code { font-family: var(--display); font-size: 1.15rem; letter-spacing: .12em; width: 6.2rem; text-align: center; text-transform: uppercase; }
+  .watch { display: flex; align-items: center; gap: .6rem; padding: .45rem .8rem; flex-wrap: wrap; }
+  .watch .t { font-family: var(--display); font-size: 2rem; color: var(--line); min-width: 5.5rem; text-align: center; font-variant-numeric: tabular-nums; line-height: 1; }
+  .watch .best { font-weight: 700; color: #2b3270; }
+  .watch p { flex: 1 1 16rem; font-size: .9rem; font-weight: 600; color: #4a5285; line-height: 1.35; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: .7rem; }
+  .card { background: var(--paper); color: var(--line); border: .16rem solid var(--line); border-radius: .9rem; box-shadow: .22rem .22rem 0 #0a0e27; display: grid; grid-template-rows: 1fr 1fr; min-height: 11.5rem; overflow: hidden; position: relative; }
+  .card > div { display: grid; align-content: center; justify-items: center; text-align: center; padding: .45rem .7rem; gap: .1rem; min-width: 0; }
+  .card > div + div { border-top: .14rem dashed #0a0e2766; background: #fff; }
+  .card small { font-size: .78rem; font-weight: 700; color: #4a5285; text-transform: uppercase; letter-spacing: .04em; }
+  .card b { font-family: var(--display); font-weight: 400; line-height: 1.15; font-size: 1.9rem; max-width: 100%; overflow-wrap: anywhere; }
+  .card b.s2 { font-size: 1.4rem; } .card b.s3 { font-family: var(--body); font-weight: 700; font-size: 1.02rem; line-height: 1.25; }
+  .card .ins { font-size: .85rem; font-weight: 600; }
+  .card .no { position: absolute; left: .5rem; top: .35rem; font-size: .7rem; font-weight: 700; color: #4a5285; }
+  .card .st { position: absolute; right: .45rem; top: .35rem; font-size: .72rem; font-weight: 800; background: var(--yellow); border: .1rem solid var(--line); border-radius: 1rem; padding: .05rem .5rem; }
+  .card i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08em; }
+  .key { display: none; }
+  @media print {
+    @page { size: A4; margin: 9mm; }
+    .top, .watch { display: none !important; } .stage.lc { display: block; max-width: none; }
+    .cards { grid-template-columns: 1fr 1fr; gap: 0; }
+    .card { order: var(--po); break-inside: avoid; height: 69mm; min-height: 0; border: .3mm dashed #000; border-radius: 0; box-shadow: none; background: #fff; color: #000; margin: -.15mm; }
+    .card > div + div { border-top: .3mm solid #000; } .card small { color: #000; font-size: 8.5pt; } .card .no { display: none; } .card .st { background: #fff; border: .3mm solid #000; font-size: 8pt; }
+    .card b { font-size: 24pt; } .card b.s2 { font-size: 17pt; } .card b.s3 { font-size: 12pt; }
+    .key { display: block; break-before: page; color: #000; }
+    .key h2 { font-family: var(--display); font-weight: 400; font-size: 16pt; margin-bottom: 1mm; } .key p { font-size: 10pt; margin-bottom: 3mm; }
+    .key ol { columns: 2; column-gap: 8mm; padding-left: 7mm; font-size: 10.5pt; line-height: 1.5; } .key li { break-inside: avoid; } .key li b { font-family: var(--display); font-weight: 400; }
+  }
+</style>
+</head>
+<body class="tool">
+<header id="bar"></header>
+<main class="stage lc">
+  <div class="paper top no-print">
+    <button class="tb" type="button" id="bSkills"></button><span class="skills" id="sk"></span>
+    <span class="lab">Cards</span><select class="sel" id="n" aria-label="How many cards"></select>
+    <input class="inp code" id="code" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Code for this set">
+    <button class="tb" type="button" id="bNew"></button>
+  </div>
+  <div class="paper watch no-print">
+    <button class="btn btn-go" type="button" id="bGo">Start the clock</button><span class="t" id="clock">0:00.0</span><span class="best" id="best"></span>
+    <p>Deal out every card. Whoever has the Start card reads their question, the person with the answer says "I have..." and reads theirs, and so on until it comes back to the start. Then try to beat your time.</p>
+  </div>
+  <div class="cards" id="cards"></div>
+  <section class="key" id="key"></section>
+</main>
+<script src="../shared/questions.js?v=3"></script>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM;
+  const st = Object.assign({ skills: ['tables.2'], n: 24 }, MCM.store.get('loop', {})); st.skills = (st.skills || []).filter(id => QB.skill(id)); if (!st.skills.length) st.skills = ['tables.2']; st.code = MCM.code.random();
+  const h0 = MCM.hash.get(); if (h0.k) { const ks = h0.k.split(',').filter(id => QB.skill(id)); if (ks.length) st.skills = ks.slice(0, 6); } if (+h0.n >= 8 && +h0.n <= 36) st.n = +h0.n; if (h0.c && MCM.code.clean(h0.c).length === 5) st.code = MCM.code.clean(h0.c);
+  let set = [], order = [];
+  /* questions whose answers are all different, so the loop can only go one way round */
+  function build() {
+    const seenA = new Set(), seenQ = new Set(); set = [];
+    for (let i = 0; set.length < st.n && i < st.n * 40; i++) {
+      const id = st.skills[i % st.skills.length], k = QB.skill(id), q = QB.one(k.t, k.L, QB.rng(QB.seedFromText(`${st.code}|loop|${i}|${id}`))), a = QB.strip(q.a), t = QB.strip(q.q);
+      if (seenA.has(a) || seenQ.has(t) || /<svg/.test(q.q + q.a) || t.length > 70 || a.length > 28) continue; seenA.add(a); seenQ.add(t); set.push(q);
+    }
+    order = QB.rng(QB.seedFromText(st.code + '|print')).shuffle(set.map((_, i) => i));
+  }
+  const size = s => { const n = QB.strip(s).length; return n <= 12 ? '' : n <= 26 ? ' s2' : ' s3'; };
+  const plainIns = q => q.ins && !/^(work out|calculate)\.?$/i.test(QB.strip(q.ins)) ? q.ins : '';
+  function draw() {
+    const n = set.length, ok = n === st.n;
+    $('#sk').textContent = st.skills.map(id => MCM.skillName(id)).join(' \u2022 '); $('#code').value = st.code; $('#n').value = st.n;
+    $('#cards').innerHTML = ok ? set.map((q, i) => { const prev = set[(i + n - 1) % n], ins = plainIns(q); return `<article class="card q" style="--po:${order.indexOf(i)}"><span class="no">${i + 1} of ${n}</span>${i === 0 ? '<span class="st">\u2605 Start</span>' : ''}<div><small>I have</small><b class="${size(prev.a)}">${prev.a}</b></div><div><small>Who has${ins ? '' : ' the answer to'}</small>${ins ? `<span class="ins">${ins}</span>` : ''}<b class="${size(q.q)}">${q.q}</b></div></article>`; }).join('')
+      : `<div class="paper" style="padding:1rem;grid-column:1/-1"><b>These skills only gave ${n} different answers,</b> which is not enough for ${st.n} cards. Choose fewer cards, add another skill, or pick a harder level.</div>`;
+    $('#key').innerHTML = ok ? `<h2>Loop cards: teacher's list (${st.code})</h2><p>${esc(st.skills.map(id => MCM.skillName(id)).join(' \u2022 '))}. The cards in the order they should be read out, starting with the Start card.</p><ol>${set.map(q => `<li class="q">${plainIns(q) ? plainIns(q) + ' ' : ''}${q.q} &rarr; <b>${q.a}</b></li>`).join('')}</ol>` : '';
+    best(); MCM.store.set('loop', Object.assign(MCM.store.get('loop', {}), { skills: st.skills, n: st.n })); MCM.hash.set({ k: st.skills.join(','), n: st.n, c: st.code });
+  }
+  /* the stopwatch, and the best time for this set of cards on this computer */
+  let t0 = 0, tick = null; const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor(s * 10 % 10)}`, bestKey = () => st.code + st.n;
+  function best() { const b = (MCM.store.get('loop', {}).best || {})[bestKey()]; $('#best').textContent = b ? `Best: ${fmt(b)}` : ''; }
+  function stop(save) {
+    if (!tick) return; clearInterval(tick); tick = null; $('#bGo').textContent = 'Start the clock'; const s = (performance.now() - t0) / 1000; if (!save) { $('#clock').textContent = fmt(0); return; }
+    const all = MCM.store.get('loop', {}), bs = all.best || {}, old = bs[bestKey()]; if (s > 3 && (!old || s < old)) { const keys = Object.keys(bs); if (keys.length > 30) delete bs[keys[0]]; bs[bestKey()] = +s.toFixed(1); all.best = bs; MCM.store.set('loop', all); if (old) toast('A new best time!'); } best();
+  }
+  $('#bGo').addEventListener('click', () => { if (tick) return stop(true); t0 = performance.now(); $('#bGo').textContent = 'Stop'; tick = setInterval(() => { $('#clock').textContent = fmt((performance.now() - t0) / 1000); }, 100); });
+  $('#n').innerHTML = [8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36].map(v => `<option>${v}</option>`).join('');
+  $('#n').addEventListener('change', e => { st.n = +e.target.value; stop(false); build(); draw(); });
+  $('#bNew').innerHTML = icon('refresh') + '<span class="t">New set</span>'; $('#bNew').addEventListener('click', () => { st.code = MCM.code.random(); stop(false); build(); draw(); });
+  $('#code').addEventListener('change', e => { const c = MCM.code.clean(e.target.value); if (c.length === 5) { st.code = c; stop(false); build(); draw(); } else { e.target.value = st.code; toast('A code is five letters.'); } });
+  $('#bSkills').innerHTML = icon('grid') + '<span class="t">Skills</span>';
+  $('#bSkills').addEventListener('click', function open() {
+    const close = MCM.sheet('Skills for these cards', `<div style="display:grid;gap:.4rem">${st.skills.map((id, i) => `<div class="row" style="justify-content:space-between;border:.1rem solid #0a0e2733;border-radius:.6rem;padding:.3rem .6rem;background:#fff"><span>${MCM.medal(QB.skill(id).L)} ${esc(MCM.skillName(id))}</span>${st.skills.length > 1 ? `<button class="tb" type="button" data-rm="${i}" aria-label="Remove">${icon('x')}</button>` : ''}</div>`).join('')}</div><div class="row" style="margin-top:.7rem"><button class="tb go" type="button" id="ad">${icon('plus')} Add a skill</button></div><p style="margin-top:.6rem">Skills with short questions and one short answer make the best cards. Mixing two or three gives a wider spread of answers.</p>`);
+    $('.sheet').addEventListener('click', e => { const rm = e.target.closest('[data-rm]'); if (rm) { st.skills.splice(+rm.dataset.rm, 1); close(); build(); draw(); open(); } if (e.target.closest('#ad')) { close(); MCM.pickSkill({ title: 'Add a skill', onPick: id => { if (!st.skills.includes(id) && st.skills.length < 6) st.skills.push(id); build(); draw(); } }); } });
+  });
+  MCM.bar({
+    title: 'Loop cards', print: true, link: () => location.href, linkWhat: 'this exact set of cards',
+    help: `<p>Loop cards, also called follow-me cards or "I have, who has". Every card has an answer on top and a new question underneath, and the whole set joins up in one loop.</p>
+      <h3>Making a set</h3><ul><li>Choose the <b>Skills</b> and how many <b>Cards</b>. One card each works best, so match the number to your class. With a few spare, give some pupils two.</li><li><b>Print</b> gives the cards eight to a page with dotted lines to cut along, already shuffled, then a teacher's list in the right order.</li><li>The five-letter code brings back the same set, and the link button copies a link to it.</li></ul>
+      <h3>Playing</h3><ul><li>Deal out every card. The pupil with the <b>\u2605 Start</b> card reads out their question.</li><li>Whoever holds the answer says "I have..." and then reads their own question. Carry on until the loop comes back to the Start card.</li><li>Use the stopwatch and try to beat the class's best time. The best time for each set is remembered on this computer only.</li></ul>
+      <p>On screen the cards are shown in loop order, so this page is also your answer sheet. Keep it off the board while you play.</p>`
+  });
+  window.__test = { get set() { return set; }, get order() { return order; }, st, build, draw };
+  build(); draw();
+}
+</script>
+</body>
+</html>
