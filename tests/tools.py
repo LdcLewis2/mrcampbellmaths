@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -288,6 +288,20 @@ async def main():
         check(ok and await count('.card .st') == 1, '24 loop cards join up in one loop with no answer used twice')
         pdf = await pg.pdf(prefer_css_page_size=True); check(pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 4, 'the cards print eight to a page with a teacher\'s list')
 
+        print('Jigsaw maker')
+        await pg.goto(BASE + 'jigsaw/#k=tables.2,fof.1&s=t4&d=0&c=BCDFG'); await pg.wait_for_timeout(500)
+        res = await pg.evaluate("""(()=>{ const t=window.__test, bad=[]; let n=0;
+          for (const sh of ['t3','t4','hex']) for (const d of [false,true]) for (const sk of [['tables.2'],['neg.2','bidmas.1'],['fsimp.2','fof.1'],['solve.1','solve.2'],['expand.1','collect.1']]) { t.st.shape=sh; t.st.decoy=d; t.st.skills=sk; t.draw(); const j=t.jig, name=sh+' '+d+' '+sk.join('+'); if (j.short!=null) { bad.push(name+' short'); continue; } n++;
+            const edges={}; j.tris.forEach((tr,ti)=>tr.forEach((p,k)=>{ const q=tr[(k+1)%3], key=[p.join(','),q.join(',')].sort().join('|'); (edges[key]=edges[key]||[]).push(j.labs[ti][k]); }));
+            let inner=0; const all=[]; for (const k in edges) { const e=edges[k]; if (e.length===2) { inner++; if(!j.pairs.find(q=>(q.q===e[0]&&q.a===e[1])||(q.q===e[1]&&q.a===e[0]))) bad.push(name+' pair'); all.push(e[0],e[1]); } else { if (d ? !e[0] : e[0]) bad.push(name+' edge'); if (e[0]) all.push(e[0]); } }
+            const plain=all.map(s=>QB.strip(s).trim()); if (new Set(plain).size!==plain.length) bad.push(name+' repeat'); if (inner!=={t3:9,t4:18,hex:30}[sh] || j.tris.length!=={t3:9,t4:16,hex:24}[sh]) bad.push(name+' count');
+            if (![...j.slots].sort((a,b)=>a-b).every((v,i)=>v===i)) bad.push(name+' slots'); }
+          t.st.shape='t4'; t.st.decoy=false; t.st.skills=['tables.2','fof.1']; t.draw(); return [n, bad.slice(0,5)]; })()""")
+        check(res[0] == 30 and not res[1], f'{res[0]} jigsaws: every join is a question beside its own answer, nothing repeated' + ('' if not res[1] else ': ' + str(res[1])))
+        check(await count('.frame') == 2 and await count('.frame >> nth=0 >> .lb') == 36, 'the big triangle is one sheet of 16 pieces with 36 labels, plus a solution')
+        pdf = await pg.pdf(prefer_css_page_size=True); check(pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 2, 'it prints on exactly two pages')
+        await pg.select_option('#shape', 'hex'); await pg.wait_for_timeout(200); check(await count('.frame') == 3, 'the hexagon takes two sheets of pieces and a solution')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -300,7 +314,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 30, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 31, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))

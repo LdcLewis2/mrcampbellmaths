@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jigsaw maker | Mr Campbell Maths</title>
+<meta name="description" content="Make a free maths jigsaw: triangles with a question or an answer on every edge, to cut out and fit together. Any topic, three shapes, scrambled for printing with a solution for the teacher. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .maker { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); align-items: start; }
+  .ctl { padding: .9rem; display: grid; gap: .85rem; position: sticky; top: .7rem; }
+  .ctl .f { display: grid; gap: .3rem; }
+  .ctl small { color: #4a5285; font-weight: 600; line-height: 1.35; }
+  .skl { display: grid; gap: .3rem; }
+  .skl .it { display: flex; align-items: center; gap: .5rem; background: #fff; border: .1rem solid #0a0e2733; border-radius: .6rem; padding: .3rem .3rem .3rem .6rem; font-size: .88rem; line-height: 1.25; }
+  .skl .it span:nth-child(2) { flex: 1; }
+  .skl .it button { border: 0; background: none; color: #c62828; width: 2.2rem; height: 2.2rem; display: grid; place-items: center; flex: none; padding: 0; }
+  .skl .it button svg { width: 1.1rem; height: 1.1rem; }
+  .ctl .code { font-family: var(--display); font-size: 1.15rem; letter-spacing: .12em; width: 6.2rem; text-align: center; text-transform: uppercase; }
+  .pv { display: grid; gap: 1rem; justify-items: center; min-width: 0; }
+  .pv-note { color: var(--muted); font-size: .9rem; text-align: center; max-width: 40rem; }
+  .pv .warn { padding: 1rem; max-width: 34rem; }
+  .frame { position: relative; box-shadow: 0 .5rem 1.4rem #0008; background: #fff; }
+  .a4 { width: 210mm; height: 297mm; padding: 8mm 10mm; background: #fff; color: #000; font-family: var(--body); transform-origin: top left; position: absolute; left: 0; top: 0; overflow: hidden; }
+  .a4 h2 { font-family: var(--display); font-weight: 400; font-size: 14pt; line-height: 1.1; display: flex; justify-content: space-between; gap: 6mm; }
+  .a4 h2 span { font-family: var(--body); font-size: 8.5pt; font-weight: 600; align-self: flex-end; }
+  .a4 .how { font-size: 9pt; line-height: 1.3; margin: 1mm 0 3mm; }
+  .fig { position: relative; margin: 0 auto; }
+  .fig svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .fig .lb { position: absolute; white-space: nowrap; transform-origin: 50% 100%; font-weight: 600; line-height: 1.12; font-size: calc(var(--fz) * var(--k, 1)); }
+  .fig .lb i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08em; }
+  .a4 .pairs { columns: 3; column-gap: 6mm; font-size: 9pt; line-height: 1.5; margin-top: 5mm; padding-left: 6mm; }
+  .a4 .pairs li { break-inside: avoid; } .a4 .pairs b { font-weight: 700; }
+  .a4 .pairs i { font-family: Georgia, 'Times New Roman', serif; }
+  @media (max-width: 54rem) { .maker { grid-template-columns: 1fr; } .ctl { position: static; } }
+  @media print { @page { size: A4; margin: 0; } .ctl, .pv-note { display: none !important; } .stage, .pv { display: block; padding: 0; } .frame { box-shadow: none; width: auto !important; height: auto !important; } .a4 { transform: none !important; position: relative; break-after: page; } .frame:last-child .a4 { break-after: auto; } }
+</style>
+</head>
+<body class="tool">
+<header id="bar"></header>
+<main class="stage maker">
+  <section class="paper ctl no-print" aria-label="Jigsaw settings">
+    <div class="f"><span class="lab">Skills</span><div class="skl" id="skl"></div><button class="tb" type="button" id="bAdd"></button></div>
+    <div class="f"><label class="lab" for="shape">Shape</label><select class="sel" id="shape"><option value="t3">Small triangle: 9 pieces, 9 questions</option><option value="t4">Big triangle: 16 pieces, 18 questions</option><option value="hex">Hexagon: 24 pieces, 30 questions</option></select></div>
+    <div class="f"><label class="chk"><input type="checkbox" id="decoy"> Extra answers round the outside (harder)</label><small>Without these, the blank edges show pupils which pieces go round the outside.</small></div>
+    <div class="row"><button class="tb go" type="button" id="bPrint"></button><button class="tb" type="button" id="bNew"></button></div>
+    <div class="row"><span class="lab">Code</span><input class="inp code" id="code" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Code for this jigsaw"></div>
+  </section>
+  <section class="pv" id="pv" aria-label="Preview"></section>
+</main>
+<script src="../shared/questions.js?v=3"></script>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM, H = Math.sqrt(3) / 2;
+  const st = Object.assign({ skills: ['tables.2'], shape: 't4', decoy: false }, MCM.store.get('jigsaw', {})); st.skills = (st.skills || []).filter(id => QB.skill(id)); if (!st.skills.length) st.skills = ['tables.2']; st.code = MCM.code.random();
+  const h0 = MCM.hash.get(); if (h0.k) { const ks = h0.k.split(',').filter(id => QB.skill(id)); if (ks.length) st.skills = ks.slice(0, 6); } if (['t3', 't4', 'hex'].includes(h0.s)) st.shape = h0.s; if (h0.d != null && h0.d !== '') st.decoy = h0.d === '1'; if (h0.c && MCM.code.clean(h0.c).length === 5) st.code = MCM.code.clean(h0.c);
+  const NAMES = { t3: 'triangle', t4: 'triangle', hex: 'hexagon' }, DROP = /^(work out|calculate|simplify|simplify fully|solve|expand|expand and simplify|factorise fully|find the value of|find the missing number|work out\. give your answer in its simplest form)\.?$/i;
+  /* the small triangles of each shape, as corners on a triangular grid, all listed the same way round */
+  function shape(kind) {
+    const tris = [], both = (i, j, ok) => { const up = [[i, j], [i + 1, j], [i, j + 1]], dn = [[i + 1, j], [i + 1, j + 1], [i, j + 1]]; if (up.every(ok)) tris.push(up); if (dn.every(ok)) tris.push(dn); };
+    if (kind === 'hex') { for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) both(i, j, ([a, b]) => Math.max(Math.abs(a), Math.abs(b), Math.abs(a + b)) <= 2); }
+    else { const n = kind === 't3' ? 3 : 4; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) both(i, j, ([a, b]) => a >= 0 && b >= 0 && a + b <= n); }
+    return tris;
+  }
+  const xy = ([i, j]) => [i + j / 2, -j * H], ekey = (p, q) => [p.join(','), q.join(',')].sort().join('|');
+  let jig = null;
+  /* one question for every edge shared by two pieces: the question on one side, its answer on the other */
+  function build() {
+    const tris = shape(st.shape), edges = {}; tris.forEach((t, ti) => t.forEach((p, k) => { const key = ekey(p, t[(k + 1) % 3]); (edges[key] = edges[key] || []).push([ti, k]); }));
+    const inner = Object.keys(edges).sort().filter(k => edges[k].length === 2), outer = Object.keys(edges).sort().filter(k => edges[k].length === 1), need = inner.length + (st.decoy ? outer.length : 0);
+    const seen = new Set(), qs = [];
+    for (let i = 0; qs.length < need && i < need * 60; i++) {
+      const id = st.skills[i % st.skills.length], k = QB.skill(id), q = QB.one(k.t, k.L, QB.rng(QB.seedFromText(`${st.code}|jig|${i}|${id}`))), a = QB.strip(q.a).trim(), t = QB.strip(q.q).trim();
+      if (/<svg/.test(q.q + q.a) || t.length > 22 || a.length > 18 || (q.ins && !DROP.test(QB.strip(q.ins).trim())) || seen.has(a) || seen.has(t) || a === t) continue; seen.add(a); seen.add(t); qs.push(q);
+    }
+    if (qs.length < need) { jig = { short: qs.length, need }; return; }
+    const r = QB.rng(QB.seedFromText(st.code + '|lay')), labs = tris.map(() => [null, null, null]), pairs = qs.slice(0, inner.length);
+    r.shuffle(inner.slice()).forEach((k, n) => { const [x, y] = r.int(0, 1) ? edges[k] : edges[k].slice().reverse(); labs[x[0]][x[1]] = pairs[n].q; labs[y[0]][y[1]] = pairs[n].a; });
+    if (st.decoy) outer.forEach((k, n) => { const [ti, e] = edges[k][0], q = qs[inner.length + n]; labs[ti][e] = r.int(0, 1) ? q.q : q.a; });
+    /* where each piece is printed: a shuffled slot and a turn, so the cut-out sheet gives nothing away */
+    const slots = r.shuffle(tris.map((_, i) => i)), turns = tris.map(() => r.int(0, 2));
+    jig = { tris, labs, pairs, slots, turns, inner: inner.length };
+  }
+  const size = s => { const n = QB.strip(s).trim().length; return n <= 7 ? 13 : n <= 11 ? 11.5 : n <= 16 ? 10 : 8.5; };
+  /* one triangle with its three labels: each label sits just inside its edge, its feet towards the edge */
+  function piece(P, labs, k, inset) {
+    const C = [(P[0][0] + P[1][0] + P[2][0]) / 3, (P[0][1] + P[1][1] + P[2][1]) / 3]; let out = '';
+    for (let e = 0; e < 3; e++) { if (!labs[e]) continue; const A = P[e], B = P[(e + 1) % 3], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], dx = M[0] - C[0], dy = M[1] - C[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+      out += `<span class="lb q" style="left:${(M[0] - ux * inset).toFixed(2)}mm;top:${(M[1] - uy * inset).toFixed(2)}mm;--fz:${size(labs[e])}pt;--k:${k.toFixed(3)};transform:translate(-50%,-100%) rotate(${(Math.atan2(-ux, uy) * 180 / Math.PI).toFixed(1)}deg)">${labs[e]}</span>`; }
+    return out;
+  }
+  const poly = (P, w) => `<polygon points="${P.map(p => p.map(v => v.toFixed(2)).join(',')).join(' ')}" fill="none" stroke="#000" stroke-width="${w}" stroke-linejoin="round"/>`;
+  const fig = (w, h, lines, labels) => `<div class="fig" style="width:${w.toFixed(1)}mm;height:${h.toFixed(1)}mm"><svg viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}">${lines}</svg>${labels}</div>`;
+  function draw() {
+    build(); const pv = $('#pv'), names = st.skills.map(id => MCM.skillName(id)).join(' \u2022 ');
+    $('#skl').innerHTML = st.skills.map((id, i) => `<div class="it">${MCM.medal(QB.skill(id).L)}<span>${esc(MCM.skillName(id))}</span>${st.skills.length > 1 ? `<button type="button" data-rm="${i}" aria-label="Remove this skill">${icon('x')}</button>` : ''}</div>`).join('');
+    $('#shape').value = st.shape; $('#decoy').checked = st.decoy; $('#code').value = st.code;
+    MCM.store.set('jigsaw', { skills: st.skills, shape: st.shape, decoy: st.decoy }); MCM.hash.set({ k: st.skills.join(','), s: st.shape, d: st.decoy ? 1 : 0, c: st.code });
+    if (jig.short != null) { pv.innerHTML = `<div class="paper warn"><b>These skills only gave ${jig.short} questions short enough to fit along the edge of a piece,</b> and this jigsaw needs ${jig.need}. Add another skill, choose a smaller shape, or pick skills with short questions such as times tables, negative numbers, simplifying or solving.</div>`; return; }
+    const n = jig.tris.length, big = st.shape === 't3', s = big ? 90 : 75, h = s * H, K = big ? 3 : 4, perPage = K * (big ? 3 : 4), k0 = big ? 1.15 : 1, pages = [];
+    /* the pieces to cut out: rows of triangles pointing up and down in turn */
+    for (let p = 0; p * perPage < n; p++) {
+      let lines = '', labels = '', rows = 0;
+      for (let slot = p * perPage; slot < Math.min(n, (p + 1) * perPage); slot++) {
+        const at = slot - p * perPage, row = Math.floor(at / K), col = at % K, x0 = col * s / 2, y0 = row * h, up = (row + col) % 2 === 0; rows = row + 1;
+        const P = up ? [[x0, y0 + h], [x0 + s, y0 + h], [x0 + s / 2, y0]] : [[x0, y0], [x0 + s / 2, y0 + h], [x0 + s, y0]], pc = jig.slots[slot], t = jig.turns[slot], labs = [0, 1, 2].map(e => jig.labs[pc][(e + t) % 3]);
+        lines += poly(P, .35); labels += piece(P, labs, k0, 3.2);
+      }
+      pages.push(`<div class="frame"><div class="a4"><h2>Jigsaw<span>${esc(names)} \u2022 ${st.code}${n > perPage ? ` \u2022 sheet ${p + 1} of ${Math.ceil(n / perPage)}` : ''}</span></h2><p class="how">Cut out the ${n} triangles. Match every question to its answer, edge to edge, to build one big ${NAMES[st.shape]}. The writing always has its feet on the edge it belongs to.${st.decoy ? ' Some edges go round the outside and match nothing.' : ''}</p>${fig((K + 1) * s / 2, rows * h, lines, labels)}</div></div>`);
+    }
+    /* the finished shape for the teacher, smaller, with the list of pairs */
+    const pts = jig.tris.map(t => t.map(xy)), xs = pts.flat().map(p => p[0]), ys = pts.flat().map(p => p[1]), minX = Math.min(...xs), minY = Math.min(...ys), wU = Math.max(...xs) - minX, hU = Math.max(...ys) - minY, s2 = Math.min(184 / wU, 168 / hU, 62);
+    let lines = '', labels = ''; pts.forEach((t, i) => { const P = t.map(p => [(p[0] - minX) * s2, (p[1] - minY) * s2]); lines += poly(P, .3); labels += piece(P, jig.labs[i], k0 * s2 / s, 3.2 * s2 / s); });
+    pages.push(`<div class="frame"><div class="a4"><h2>Jigsaw solution<span>${esc(names)} \u2022 ${st.code}</span></h2><p class="how">The finished ${NAMES[st.shape]}, and the ${jig.inner} pairs that join it together.</p>${fig(wU * s2, hU * s2, lines, labels)}<ol class="pairs">${jig.pairs.map(q => `<li class="q">${q.q} &rarr; <b>${q.a}</b></li>`).join('')}</ol></div></div>`);
+    pv.innerHTML = `<p class="pv-note">The first ${pages.length > 2 ? pages.length - 1 + ' sheets are' : 'sheet is'} for pupils to cut up. The last sheet is your solution, so keep it back.</p>` + pages.join(''); scale();
+  }
+  function scale() { const avail = $('#pv').clientWidth; $$('.frame').forEach(f => { const a = f.firstElementChild, w = a.offsetWidth, h = a.offsetHeight, k = Math.min(1, avail / w); a.style.transform = `scale(${k})`; f.style.width = w * k + 'px'; f.style.height = h * k + 'px'; }); }
+  window.addEventListener('resize', scale);
+  $('#skl').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { st.skills.splice(+b.dataset.rm, 1); draw(); } });
+  $('#bAdd').innerHTML = icon('plus') + '<span>Add a skill</span>'; $('#bAdd').addEventListener('click', () => { if (st.skills.length >= 6) return toast('Six skills is the most.'); MCM.pickSkill({ title: 'Add a skill', onPick: id => { if (!st.skills.includes(id)) st.skills.push(id); draw(); } }); });
+  $('#shape').addEventListener('change', e => { st.shape = e.target.value; draw(); }); $('#decoy').addEventListener('change', e => { st.decoy = e.target.checked; draw(); });
+  $('#bPrint').innerHTML = icon('print') + '<span>Print</span>'; $('#bPrint').addEventListener('click', () => window.print());
+  $('#bNew').innerHTML = icon('refresh') + '<span>New jigsaw</span>'; $('#bNew').addEventListener('click', () => { st.code = MCM.code.random(); draw(); });
+  $('#code').addEventListener('change', e => { const c = MCM.code.clean(e.target.value); if (c.length === 5) { st.code = c; draw(); } else { e.target.value = st.code; toast('A code is five letters.'); } });
+  MCM.bar({
+    title: 'Jigsaw maker', print: true, link: () => location.href, linkWhat: 'this exact jigsaw',
+    help: `<p>A jigsaw of triangles. Wherever two pieces touch, one has a question on its edge and the other has the answer. Pupils cut the pieces out and fit them together, which gives a lot of practice and lets them check themselves: if the shape will not close up, something is wrong.</p>
+      <h3>Making one</h3><ul><li>Choose the <b>Skills</b> and the <b>Shape</b>. The small triangle suits a starter and the hexagon fills a lesson.</li><li><b>Extra answers round the outside</b> puts questions and answers on the outer edges too. They match nothing, so pupils cannot spot the edge pieces by their blank sides.</li><li><b>Print</b> gives the pieces already muddled up and turned round, then a solution sheet for you. Printing on card helps, and one jigsaw between two works well.</li><li>The writing on a piece always has its feet on the edge it belongs to, so a 6 cannot be mistaken for a 9.</li><li>The five-letter code brings back the same jigsaw, and the link button copies a link to it.</li></ul>
+      <h3>Which skills work</h3><ul><li>Each question has to fit along the edge of a piece, so short ones work best: times tables, negative numbers, powers, fractions of amounts, simplifying, expanding, solving equations.</li><li>The instruction (work out, simplify, solve) is left off the pieces. Tell the class what kind of matching they are doing.</li></ul>`
+  });
+  window.__test = { get jig() { return jig; }, st, draw, shape };
+  draw();
+}
+</script>
+</body>
+</html>
