@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Averages explorer | Mr Campbell Maths</title>
+<meta name="description" content="Free mean, median, mode and range explorer: change the numbers and watch each average respond, put them in order to find the median, share towers out equally to see the mean, and try challenges such as making a set with a given mean. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.avgs { grid-template-rows: minmax(0, 1fr) auto; }
+  .desk { grid-template-rows: minmax(0, 1fr) auto auto; }
+  .wrap { min-height: 0; min-width: 0; padding: .4rem .4rem 0; overflow: hidden; }
+  #tow { width: 100%; height: 100%; display: block; }
+  #tow text { font-family: var(--body); font-weight: 700; fill: #141a3d; text-anchor: middle; }
+  .cards { display: flex; justify-content: center; gap: .4rem; flex-wrap: wrap; padding: .4rem .5rem .5rem; }
+  .cards button { min-width: 3.3rem; height: 3.6rem; border: .14rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); font-family: var(--display); font-size: 1.7rem; box-shadow: 0 .2rem 0 var(--line); padding: 0 .4rem; }
+  .cards button.sel { background: var(--yellow); } .cards button.mid { outline: .22rem dashed #7b2fd6; outline-offset: .12rem; }
+  .desk .readout { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; padding: .5rem; align-items: stretch; }
+  .chip { border: .12rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); padding: .3rem .4rem; display: grid; gap: .05rem; align-content: center; justify-items: center; min-width: 0; cursor: pointer; font-family: var(--display); font-size: clamp(1.1rem, 3vh, 1.9rem); line-height: 1.15; text-align: center; min-height: 3.6rem; }
+  .chip small { font-family: var(--body); font-size: .68rem; font-weight: 700; color: #4a5285; text-transform: uppercase; letter-spacing: .04em; } .chip em { font-family: var(--body); font-style: normal; font-size: .5em; font-weight: 600; color: #4a5285; line-height: 1.25; }
+  .chip b { font-weight: 400; } .chip.off b, .chip.off em { visibility: hidden; } .chip.off { background: repeating-linear-gradient(135deg, #f2f2f6 0 .5rem, #e6e6ee .5rem 1rem); }
+  .note { grid-column: 1 / -1; font-family: var(--body); font-size: clamp(.95rem, 2.2vh, 1.25rem); font-weight: 700; color: #a34a00; text-align: center; }
+  .note .ok { color: #0b6b3a; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .wrap { height: 13rem; } .desk .readout { grid-template-columns: 1fr 1fr; } }
+  @media print { .wrap { height: 80mm; } .cards button { box-shadow: none; border: .3mm solid #000; } .cards button.sel { background: #fff; } .chip { border: .3mm solid #000; } .chip.off { background: #fff; } .note, .note .ok { color: #000; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage avgs">
+  <div class="paper desk">
+    <div class="wrap"><svg id="tow" role="img" aria-label="Towers of cubes, one for each number"></svg></div>
+    <div class="cards" id="cards"></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print">
+    <div class="grp"><button class="tb" type="button" id="bLess"></button><button class="tb go" type="button" id="bMore"></button><button class="tb" type="button" id="bAdd"></button><button class="tb" type="button" id="bDel"></button></div>
+    <div class="grp"><button class="tb" type="button" id="bSort"></button><button class="tb" type="button" id="bShare" aria-pressed="false"></button></div>
+    <div class="grp"><button class="tb aqua" type="button" id="bNew"></button><button class="tb aqua" type="button" id="bTask"></button><button class="tb" type="button" id="bShow"></button></div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM, MAX = 20;
+  const st = { v: [3, 7, 4, 9, 7], sel: null, share: false, show: { mean: true, median: true, mode: true, range: true }, task: null };
+  const h0 = MCM.hash.get(), hv = (h0.v || '').split('.').map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= MAX); if (hv.length >= 2 && hv.length <= 11) st.v = hv; if (h0.q === '1') st.show = { mean: false, median: false, mode: false, range: false };
+  const sum = v => v.reduce((a, b) => a + b, 0), dp = x => String(+x.toFixed(2));
+  const stats = v => { const s = v.slice().sort((a, b) => a - b), n = s.length, c = {}; s.forEach(x => { c[x] = (c[x] || 0) + 1; }); const top = Math.max(...Object.values(c)), modes = top > 1 ? Object.keys(c).filter(k => c[k] === top).map(Number) : []; return { mean: sum(s) / n, median: n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2, modes: modes.length > 1 && modes.length === Object.keys(c).length ? [] : modes, range: s[n - 1] - s[0], sorted: s, n }; };
+  const sortedNow = () => st.v.every((x, i) => !i || st.v[i - 1] <= x);
+  function draw() {
+    const v = st.v, n = v.length, S = stats(v), top = Math.max(6, ...v) + 1, CW = 70, W = Math.max(5, n) * CW + 60, H = 300, u = (H - 44) / top, off = (W - n * CW) / 2, base = H - 26; let s = '';
+    for (let k = 0; k <= top; k++) if (k % (top > 12 ? 2 : 1) === 0) s += `<path d="M${off - 14} ${(base - k * u).toFixed(1)}H${W - off + 14}" stroke="#141a3d" stroke-opacity="${k ? .13 : 1}" stroke-width="${k ? 1 : 2.5}"/><text x="${off - 24}" y="${(base - k * u + 4).toFixed(1)}" font-size="12">${k}</text>`;
+    v.forEach((x, i) => { const cx = off + i * CW + CW / 2, h = st.share ? S.mean : x, bw = 42;
+      /* each number as a tower of cubes; shared out equally, every tower is as tall as the mean */
+      for (let k = 0; k < Math.ceil(h - 1e-9); k++) { const hh = Math.min(1, h - k) * u; s += `<rect x="${cx - bw / 2}" y="${(base - k * u - hh).toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" fill="${st.share ? '#7fe3d0' : st.sel === i ? '#ffc93c' : '#8fc0ff'}" stroke="#141a3d" stroke-width="1.8"/>`; }
+      s += `<text x="${cx}" y="${base + 18}" font-size="14">${st.share ? dp(S.mean) : x}</text>`; });
+    if (st.show.mean || st.share) s += `<path d="M${off - 14} ${(base - S.mean * u).toFixed(1)}H${W - off + 14}" stroke="#b3261e" stroke-width="2.5" stroke-dasharray="9 6"/><text x="${W - off + 34}" y="${(base - S.mean * u + 4).toFixed(1)}" font-size="12" style="fill:#b3261e">mean</text>`;
+    $('#tow').setAttribute('viewBox', `0 0 ${W} ${H}`); $('#tow').innerHTML = s;
+    const mids = sortedNow() && st.show.median ? (n % 2 ? [(n - 1) / 2] : [n / 2 - 1, n / 2]) : [];
+    $('#cards').innerHTML = v.map((x, i) => `<button type="button" class="${st.sel === i ? 'sel ' : ''}${mids.includes(i) ? 'mid' : ''}" data-i="${i}" aria-pressed="${st.sel === i}" aria-label="${x}${mids.includes(i) ? ', a middle value' : ''}">${x}</button>`).join('');
+    const chip = (k, label, val, how) => `<button type="button" class="chip${st.show[k] ? '' : ' off'}" data-k="${k}" aria-pressed="${st.show[k]}" aria-label="${label}${st.show[k] ? ': ' + val : ', hidden. Tap to show'}"><small>${label}</small><b>${val}</b><em>${how}</em></button>`;
+    const exact = Math.abs(S.mean * 100 - Math.round(S.mean * 100)) < 1e-9;
+    let html = chip('mean', 'Mean', (exact ? '' : '\u2248 ') + dp(S.mean), `${sum(v)} \u00f7 ${n}${exact ? '' : ' (2 d.p.)'}`) + chip('median', 'Median', dp(S.median), sortedNow() ? (n % 2 ? 'the middle one' : `halfway between ${S.sorted[n / 2 - 1]} and ${S.sorted[n / 2]}`) : 'put them in order first') + chip('mode', 'Mode', S.modes.length ? S.modes.join(' and ') : 'none', S.modes.length ? 'the most common' : 'no number comes up most') + chip('range', 'Range', S.range, `${S.sorted[n - 1]} \u2212 ${S.sorted[0]}`);
+    if (st.task) { const T = st.task, ok = { mean: Math.abs(S.mean - T.mean) < 1e-9, median: S.median === T.median, mode: S.modes.length === 1 && S.modes[0] === T.mode, range: S.range === T.range }, parts = T.keys.map(k => `<span class="${ok[k] ? 'ok' : ''}">${k === 'mean' ? 'a mean of ' : k === 'median' ? 'a median of ' : k === 'mode' ? 'a mode of ' : 'a range of '}${T[k]}${ok[k] ? ' \u2713' : ''}</span>`), all = T.keys.every(k => ok[k]) && n === T.n;
+      html += `<div class="note">Make ${T.n} numbers with ${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]}.${n !== T.n ? ` You have ${n} numbers.` : ''}${all ? ' <span class="ok">Done! Is there another way?</span>' : ''}</div>`; }
+    $('#readout').innerHTML = html;
+    $('#bLess').disabled = $('#bMore').disabled = st.sel == null; $('#bDel').disabled = st.sel == null || n <= 2; $('#bAdd').disabled = n >= 11; $('#bShare').setAttribute('aria-pressed', st.share);
+    const any = Object.values(st.show).some(Boolean); $('#bShow').innerHTML = icon(any ? 'eyeoff' : 'eye') + `<span class="t">${any ? 'Hide the answers' : 'Show the answers'}</span>`;
+    MCM.hash.set({ v: v.join('.') });
+  }
+  $('#cards').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.sel = st.sel === +b.dataset.i ? null : +b.dataset.i; draw(); } });
+  $('#readout').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { st.show[c.dataset.k] = !st.show[c.dataset.k]; draw(); } });
+  const bump = d => { if (st.sel == null) return; const x = st.v[st.sel] + d; if (x < 0 || x > MAX) return toast(`Numbers here go from 0 to ${MAX}.`); st.v[st.sel] = x; st.share = false; draw(); };
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bLess', 'minus', 'One less', () => bump(-1)); btn('bMore', 'plus', 'One more', () => bump(1));
+  btn('bAdd', 'copy', 'Add a number', () => { st.v.push(Math.round(stats(st.v).median)); st.sel = st.v.length - 1; st.share = false; draw(); });
+  btn('bDel', 'bin', 'Remove', () => { st.v.splice(st.sel, 1); st.sel = null; st.share = false; draw(); });
+  btn('bSort', 'tidy', 'Put in order', () => { const keep = st.sel == null ? null : st.v[st.sel]; st.v.sort((a, b) => a - b); st.sel = keep == null ? null : st.v.indexOf(keep); draw(); });
+  btn('bShare', 'pairs', 'Share out equally', () => { st.share = !st.share; draw(); });
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select') || document.querySelector('.sheet-bg') || st.sel == null) return; const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); bump(d); } });
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  /* a fresh set: usually five or seven numbers with a whole-number mean, so the first questions are friendly */
+  const fresh = () => { for (let t = 0; t < 400; t++) { const n = [5, 5, 7, 6][rnd(0, 3)], v = Array.from({ length: n }, () => rnd(1, 12)), S = stats(v); if (Number.isInteger(S.mean) && S.modes.length <= 1 && v.join() !== st.v.join()) return v; } return [2, 4, 4, 6, 9]; };
+  btn('bNew', 'refresh', 'New numbers', () => { st.v = fresh(); st.sel = null; st.share = false; st.task = null; draw(); });
+  btn('bTask', 'q', 'Challenge', () => { let v, S; do { v = Array.from({ length: 5 }, () => rnd(1, 10)); S = stats(v); } while (!Number.isInteger(S.mean) || S.modes.length !== 1 || S.range < 2); const keys = [['mean', 'median'], ['mean', 'range'], ['mean', 'mode'], ['median', 'range'], ['mean', 'median', 'range'], ['mean', 'mode', 'range']][rnd(0, 5)]; st.task = { n: 5, keys, mean: S.mean, median: S.median, mode: S.modes[0], range: S.range }; st.v = [5, 5, 5, 5, 5]; st.sel = 0; st.share = false; st.show = { mean: true, median: true, mode: true, range: true }; draw(); });
+  $('#bShow').addEventListener('click', () => { const any = Object.values(st.show).some(Boolean); st.show = { mean: !any, median: !any, mode: !any, range: !any }; draw(); });
+  MCM.bar({
+    title: 'Averages explorer', print: true, link: () => location.href + (Object.values(st.show).some(Boolean) ? '' : '&q=1'), linkWhat: 'these numbers',
+    help: `<p>A small set of numbers shown as cards and as towers of cubes, with the mean, median, mode and range underneath.</p>
+      <h3>Changing the numbers</h3><ul><li><b>Tap a card</b> to choose it, then use <b>One more</b> and <b>One less</b> (or the up and down arrow keys). Watch which of the four answers change and which stay put.</li><li><b>Add a number</b> and <b>Remove</b> change how many there are. Make one number much bigger and ask which average is still a fair summary.</li></ul>
+      <h3>Seeing the averages</h3><ul><li><b>Put in order</b> lines the cards up, and the middle one (or middle two) gets a dashed ring for the median.</li><li><b>Share out equally</b> levels the towers so every one has the same: that height is the mean. The dashed red line marks it.</li><li><b>Tap a box</b> to hide or show an answer, or hide them all and ask the class first. Each box says how it was worked out.</li></ul>
+      <h3>Challenge</h3><ul><li><b>Challenge</b> asks for five numbers with, say, a mean of 6 and a range of 4. A tick appears beside each part as it comes true. There is usually more than one answer.</li></ul>
+      <p>Numbers go from 0 to 20. The link button copies a link to these exact numbers, and print gives the towers and cards in black and white.</p>`
+  });
+  window.__test = { st, stats, draw, fresh };
+  draw();
+}
+</script>
+</body>
+</html>

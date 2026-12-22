@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/', 'factor-tree/', 'chart-maker/', 'venn/', 'column-methods/', 'line-graphs/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/', 'factor-tree/', 'chart-maker/', 'venn/', 'column-methods/', 'line-graphs/', 'averages/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -517,6 +517,19 @@ async def main():
         await pg.evaluate("(()=>{const t=window.__test; t.st.L[1]={m2:3,c:4}; t.draw();})()"); check('Parallel' in await chips(), 'equal gradients are called parallel'); await pg.click('#bTwo')
         await pg.click('#bMyst'); check(await count('.chip.off') == 3 and 'Gradient ? Intercept ?' in (await text('#la')).replace('\n', ' '), 'Mystery line hides the equation, and the buttons do not give it away')
 
+        print('Averages explorer')
+        await pg.goto(BASE + 'averages/'); await pg.wait_for_timeout(400)
+        res = await pg.evaluate("""(()=>{ const t=window.__test, J=v=>{ const s=t.stats(v); return (+s.mean.toFixed(3))+'/'+s.median+'/'+(s.modes.join('&')||'none')+'/'+s.range; }; return [[3,7,4,9,7],[5,5,5,5,5],[1,2,3,4],[2,2,3,3],[2,2,3,3,4],[10,0],[1,1,2,2,3,3]].map(J).join(' '); })()""")
+        check(res == '6/7/7/6 5/5/5/0 2.5/2.5/none/3 2.5/2.5/none/1 2.8/3/2&3/2 5/5/none/10 2/2/none/2', 'mean, median, mode and range are right, including no mode and two modes')
+        chips = lambda: pg.evaluate("[...document.querySelectorAll('#readout .chip, #readout .note')].map(c=>c.innerText.replace(/\\s+/g,' ').trim()).join(' | ')")
+        t = await chips(); check('MEAN 6 30 \u00f7 5' in t and 'RANGE 6 9 \u2212 3' in t and 'put them in order first' in t, 'the boxes show each answer and how it was worked out')
+        await pg.click('#bSort'); check(await pg.evaluate("window.__test.st.v.join()") == '3,4,7,7,9' and await count('#cards .mid') == 1, 'Put in order sorts the cards and rings the middle one')
+        await pg.click('#cards [data-i="4"]')
+        for _ in range(8): await pg.click('#bMore')
+        t = await chips(); check('MEAN 7.6 38 \u00f7 5' in t and 'MEDIAN 7' in t and 'RANGE 14' in t, 'making the biggest number bigger moves the mean and the range but not the median')
+        await pg.click('#bShare'); check(await pg.evaluate("[...document.querySelectorAll('#tow text')].filter(x=>x.textContent==='7.6').length") == 5, 'Share out equally levels every tower at the mean')
+        await pg.click('#bTask'); ok = await pg.evaluate("""(()=>{ const t=window.__test, T=t.st.task; for(let a=1;a<=10;a++)for(let b=a;b<=10;b++)for(let c=b;c<=10;c++)for(let d=c;d<=10;d++)for(let e=d;e<=10;e++){ const S=t.stats([a,b,c,d,e]), ok={mean:S.mean===T.mean, median:S.median===T.median, mode:S.modes.length===1&&S.modes[0]===T.mode, range:S.range===T.range}; if(T.keys.every(k=>ok[k])) { t.st.v=[a,b,c,d,e]; t.draw(); return true; } } return false; })()"""); check(ok and 'Done!' in await text('.note'), 'a challenge can be solved and is recognised when it is')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -529,7 +542,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 46, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 47, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))
