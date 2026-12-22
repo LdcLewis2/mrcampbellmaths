@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factor tree | Mr Campbell Maths</title>
+<meta name="description" content="A free interactive factor tree: split a number into factor pairs until every branch ends in a prime, then see it as a product of prime factors in index form. Two trees side by side give the HCF and LCM. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.ft { grid-template-rows: minmax(0, 1fr) auto; }
+  .trees { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .3rem; padding: .4rem; min-height: 0; }
+  .trees svg { width: 100%; height: 100%; display: block; min-height: 0; }
+  .trees text { font-family: var(--display); fill: #141a3d; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .trees .nd { cursor: pointer; } .trees .nd:focus-visible circle, .trees .nd:focus-visible rect { stroke: #7b2fd6; stroke-width: 5; }
+  .readout { flex-direction: column; gap: .15rem; min-height: 3.4rem; font-size: clamp(1.1rem, 2.9vh, 2rem); }
+  .readout sup { font-size: .6em; } .readout .line { display: flex; gap: .2em .5em; flex-wrap: wrap; justify-content: center; }
+  .readout .hl { font-family: var(--body); font-size: .62em; font-weight: 700; color: #0b6b3a; }
+  .tray .inp.n { width: 5.2rem; text-align: center; font-family: var(--display); font-size: 1.15rem; }
+  .pairs { display: flex; flex-wrap: wrap; gap: .5rem; } .pairs .tb { font-family: var(--display); font-size: 1.25rem; min-width: 6rem; justify-content: center; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .trees { grid-auto-flow: row; } .trees svg { height: 19rem; } }
+  @media print { .trees svg { height: 120mm; } .readout .hl { color: #000; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage ft">
+  <div class="paper desk">
+    <div class="trees" id="trees"></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print">
+    <form class="grp" id="form"><input class="inp n" id="n0" inputmode="numeric" autocomplete="off" aria-label="First number"><input class="inp n" id="n1" inputmode="numeric" autocomplete="off" aria-label="Second number" hidden><button class="tb" type="submit" id="bGo"></button></form>
+    <div class="grp"><select class="sel" id="level" aria-label="Size of number"><option value="60">Up to 60</option><option value="150">Up to 150</option><option value="400">Up to 400</option><option value="1000">Up to 1,000</option></select><button class="tb aqua" type="button" id="bNew"></button></div>
+    <div class="grp"><button class="tb" type="button" id="bTwo" aria-pressed="false"></button><button class="tb" type="button" id="bAuto" aria-pressed="true"></button><button class="tb" type="button" id="bAgain"></button></div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM, X = '\u00d7';
+  const st = Object.assign({ level: 150, auto: true }, MCM.store.get('factortree', {}), { two: false, t: [{ v: 360, kids: null }, { v: 84, kids: null }] });
+  const isPrime = n => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
+  const pairs = n => { const out = []; for (let a = 2; a * a <= n; a++) if (n % a === 0) out.push([a, n / a]); return out; };
+  const leaves = t => t.kids ? [...leaves(t.kids[0]), ...leaves(t.kids[1])] : [t], done = t => leaves(t).every(l => isPrime(l.v));
+  const enc = t => t.v + (t.kids ? `(${enc(t.kids[0])},${enc(t.kids[1])})` : '');
+  function dec(s) { let i = 0; const node = () => { const m = /^\d+/.exec(s.slice(i)); if (!m) throw 0; i += m[0].length; const t = { v: +m[0], kids: null }; if (s[i] === '(') { i++; const a = node(); if (s[i++] !== ',') throw 0; const b = node(); if (s[i++] !== ')') throw 0; if (a.v * b.v !== t.v || a.v < 2 || b.v < 2) throw 0; t.kids = [a, b]; } return t; }; try { const t = node(); return i === s.length && t.v >= 2 && t.v <= 9999 ? t : null; } catch (e) { return null; } }
+  const h0 = MCM.hash.get(); (h0.t || '').split('_').slice(0, 2).forEach((s, i) => { const t = dec(s); if (t) { st.t[i] = t; if (i === 1) st.two = true; } });
+  /* lay a tree out: every leaf gets a column, and a parent sits midway above its two branches */
+  function layout(t) { let col = 0, depth = 0; const walk = (n, d) => { n.d = d; depth = Math.max(depth, d); if (n.kids) { walk(n.kids[0], d + 1); walk(n.kids[1], d + 1); n.x = (n.kids[0].x + n.kids[1].x) / 2; } else n.x = col++; }; walk(t, 0); return { cols: col, depth }; }
+  function svg(t, ti) {
+    const { cols, depth } = layout(t), CW = 64, RH = 78, W = Math.max(3, cols) * CW, H = (Math.max(depth, 2) + 1) * RH, off = (Math.max(3, cols) - cols) * CW / 2, X0 = n => off + (n.x + .5) * CW, Y0 = n => (n.d + .5) * RH; let lines = '', nodes = '';
+    const walk = (n, path) => { const x = X0(n), y = Y0(n), prime = isPrime(n.v), mark = prime && (st.auto || n.ok), w = Math.max(44, String(n.v).length * 13 + 20);
+      if (n.kids) n.kids.forEach((k, j) => { lines += `<path d="M${x} ${y}L${X0(k)} ${Y0(k)}" stroke="#141a3d" stroke-width="3"/>`; walk(k, path + j); });
+      nodes += `<g class="nd" data-t="${ti}" data-p="${path}" tabindex="0" role="button" aria-label="${n.v}${mark ? ', prime' : n.kids ? ', split into ' + n.kids[0].v + ' times ' + n.kids[1].v : ''}">` + (mark ? `<circle cx="${x}" cy="${y}" r="23" fill="#ffc93c" stroke="#141a3d" stroke-width="3.5"/>` : `<rect x="${x - w / 2}" y="${y - 20}" width="${w}" height="40" rx="12" fill="${n.kids ? '#e9edf7' : '#fff'}" stroke="#141a3d" stroke-width="3" ${!n.kids && !prime ? 'stroke-dasharray="6 4"' : ''}/>`) + `<text x="${x}" y="${y + 1}" font-size="${String(n.v).length > 3 ? 18 : 21}">${n.v}</text></g>`; };
+    walk(t, '');
+    return `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Factor tree for ${t.v}">${lines}${nodes}</svg>`;
+  }
+  const counts = t => { const c = {}; leaves(t).forEach(l => { c[l.v] = (c[l.v] || 0) + 1; }); return c; };
+  const index = c => Object.keys(c).map(Number).sort((a, b) => a - b).map(p => p + (c[p] > 1 ? `<sup>${c[p]}</sup>` : '')).join(` ${X} `) || '1';
+  function draw() {
+    const ts = st.two ? st.t : [st.t[0]];
+    $('#trees').innerHTML = ts.map(svg).join('');
+    const ro = $('#readout'), all = ts.every(done), line = t => done(t) && (st.auto || leaves(t).every(l => l.ok)) ? `<span class="line"><span>${t.v} = ${leaves(t).map(l => l.v).sort((a, b) => a - b).join(` ${X} `)}</span>${leaves(t).length > 1 ? `<span>= <b>${index(counts(t))}</b></span>` : '<span>(a prime number)</span>'}</span>` : '';
+    let html = ts.map(line).join('');
+    if (st.two && html && ts.every(t => line(t))) { const a = counts(ts[0]), b = counts(ts[1]), sh = {}, un = {}; new Set([...Object.keys(a), ...Object.keys(b)]).forEach(p => { const lo = Math.min(a[p] || 0, b[p] || 0), hi = Math.max(a[p] || 0, b[p] || 0); if (lo) sh[p] = lo; un[p] = hi; }); const val = c => Object.keys(c).reduce((s, p) => s * p ** c[p], 1);
+      html += `<span class="hl">Shared prime factors: ${Object.keys(sh).length ? index(sh) : 'none'}, so the HCF is ${val(sh)}. The LCM is ${index(un)} = ${val(un).toLocaleString('en-GB')}.</span>`; }
+    ro.innerHTML = html || `<small>${!all ? 'Tap a number in a dashed box to split it into a factor pair. Keep going until every branch ends in a prime.' : 'Every branch has ended. Tap each prime to circle it.'}</small>`;
+    $('#n0').value = st.t[0].v; $('#n1').value = st.t[1].v; $('#n1').hidden = !st.two; $('#level').value = st.level; $('#bTwo').setAttribute('aria-pressed', st.two); $('#bAuto').setAttribute('aria-pressed', st.auto);
+    MCM.store.set('factortree', { level: st.level, auto: st.auto }); MCM.hash.set({ t: ts.map(enc).join('_') });
+  }
+  const find = (ti, path) => path.split('').reduce((n, j) => n.kids[+j], st.t[ti]);
+  function tapNode(g) {
+    const ti = +g.dataset.t, n = find(ti, g.dataset.p);
+    if (n.kids) { n.kids = null; return draw(); }                                   // tap a number that has been split to undo the split
+    if (isPrime(n.v)) { if (st.auto) return toast(`${n.v} is prime, so this branch stops here.`); n.ok = !n.ok; return draw(); }
+    const ps = pairs(n.v), close = MCM.sheet(`Split ${n.v} into two factors`, `<div class="pairs">${ps.map((p, i) => `<button class="tb" type="button" data-i="${i}">${p[0]} ${X} ${p[1]}</button>`).join('')}</div><p style="margin-top:.7rem">Any pair works. Different trees for the same number always end in the same primes.</p>`);
+    $('.pairs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const p = ps[+b.dataset.i]; n.kids = [{ v: p[0], kids: null }, { v: p[1], kids: null }]; close(); draw(); });
+  }
+  $('#trees').addEventListener('click', e => { const g = e.target.closest('.nd'); if (g) tapNode(g); });
+  $('#trees').addEventListener('keydown', e => { const g = e.target.closest('.nd'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tapNode(g); } });
+  const read = id => { const v = parseInt(String($('#' + id).value).replace(/[^\d]/g, ''), 10); return v >= 2 && v <= 9999 ? v : null; };
+  $('#form').addEventListener('submit', e => { e.preventDefault(); const a = read('n0'), b = st.two ? read('n1') : st.t[1].v; if (!a || !b) return toast('Type a whole number from 2 to 9,999.'); if (a !== st.t[0].v || st.t[0].kids) st.t[0] = { v: a, kids: null }; if (st.two && (b !== st.t[1].v || st.t[1].kids)) st.t[1] = { v: b, kids: null }; draw(); document.activeElement.blur(); });
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  /* a number worth splitting: not prime, with at least three prime factors once the numbers are big enough */
+  const pick = (max, not) => { const nf = n => { let c = 0; for (let p = 2; n > 1; p++) while (n % p === 0) { n /= p; c++; } return c; }; for (let i = 0; i < 400; i++) { const n = 8 + Math.floor(Math.random() * (max - 7)); if (n !== not && nf(n) >= (max > 60 ? 3 : 2) && ![...Array(8)].some((_, k) => n % [11, 13, 17, 19, 23, 29, 31, 37][k] === 0 && max > 60 && n > 200)) return n; } return 36; };
+  btn('bGo', 'play', 'Start', () => {}); $('#bGo').type = 'submit';
+  btn('bNew', 'refresh', 'New number', () => { st.level = +$('#level').value; st.t[0] = { v: pick(st.level, st.t[0].v), kids: null }; if (st.two) st.t[1] = { v: pick(st.level, st.t[0].v), kids: null }; draw(); });
+  $('#level').addEventListener('change', () => $('#bNew').click());
+  btn('bTwo', 'copy', 'Two numbers', () => { st.two = !st.two; draw(); });
+  btn('bAuto', 'star', 'Circle primes for me', () => { st.auto = !st.auto; draw(); });
+  btn('bAgain', 'undo', 'Start again', () => { st.t.forEach(t => { t.kids = null; delete t.ok; }); draw(); });
+  MCM.bar({
+    title: 'Factor tree', print: true, link: () => location.href, linkWhat: 'this tree',
+    help: `<p>Break a number down into its prime factors, one factor pair at a time.</p>
+      <h3>Building the tree</h3><ul><li><b>Tap a number in a dashed box</b> and choose a factor pair to split it into. Keep going until every branch ends in a prime, which is circled in yellow.</li><li><b>Tap a number you have already split</b> to take the split back and try a different pair. However you split it, the primes at the ends come out the same.</li><li>When the tree is finished, the strip underneath writes the number as a product of its prime factors and then in index form.</li><li>Switch off <b>Circle primes for me</b> and pupils have to decide which numbers are prime and tap them.</li></ul>
+      <h3>Two numbers</h3><ul><li><b>Two numbers</b> puts two trees side by side. When both are finished it picks out the prime factors they share, which gives the highest common factor, and builds the lowest common multiple.</li></ul>
+      <p>Type your own numbers and press Start, or use <b>New number</b>. Print gives the tree in black and white, finished or not, and the link button copies a link to this exact tree.</p>`
+  });
+  window.__test = { st, draw, done, leaves, counts, pairs, isPrime, enc, dec };
+  draw();
+}
+</script>
+</body>
+</html>

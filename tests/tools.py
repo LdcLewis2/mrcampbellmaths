@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/', 'factor-tree/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -431,6 +431,21 @@ async def main():
         await pg.evaluate("(()=>{const t=window.__test; t.setOut(t.fewest(t.task.target));})()"); await pg.wait_for_timeout(400); check('Got it' in await text('#readout') and 'fewest' in await text('#readout'), 'making the amount gives a tick and says it is the fewest')
         await pg.click('#bChange'); await pg.wait_for_timeout(150); tk = await pg.evaluate("window.__test.task"); m = re.search(r'costs \u00a3(\d+\.\d\d)\. You pay with \u00a3(\d+\.\d\d)', tk['text']); check(m is not None and round((float(m.group(2)) - float(m.group(1))) * 100) == tk['target'], 'Change to give asks for the right change')
 
+        print('Factor tree')
+        await pg.goto(BASE + 'factor-tree/'); await pg.wait_for_timeout(400)
+        res = await pg.evaluate("""(()=>{ const t=window.__test, bad=[]; let n=0; const grow=node=>{ if(t.isPrime(node.v)) return; const ps=t.pairs(node.v), p=ps[Math.floor(Math.random()*ps.length)]; node.kids=[{v:p[0],kids:null},{v:p[1],kids:null}]; node.kids.forEach(grow); }, gcd=(a,b)=>b?gcd(b,a%b):a;
+          for (let k=0;k<200;k++){ const a=2+Math.floor(Math.random()*9998), b2=2+Math.floor(Math.random()*998); t.st.two=true; t.st.t[0]={v:a,kids:null}; t.st.t[1]={v:b2,kids:null}; grow(t.st.t[0]); grow(t.st.t[1]); t.draw(); n++;
+            if(!t.done(t.st.t[0])||t.leaves(t.st.t[0]).reduce((s,l)=>s*l.v,1)!==a) bad.push('tree '+a); const back=t.dec(t.enc(t.st.t[0])); if(!back||t.enc(back)!==t.enc(t.st.t[0])) bad.push('link '+a);
+            const txt=document.querySelector('#readout .hl').textContent, m=txt.match(/HCF is ([\\d,]+)\\..*= ([\\d,]+)\\.$/); if(!m||+m[1].replace(/,/g,'')!==gcd(a,b2)||+m[2].replace(/,/g,'')!==a/gcd(a,b2)*b2) bad.push('hcf '+a+','+b2); }
+          t.st.two=false; t.st.t[0]={v:360,kids:null}; t.draw(); return [n, bad.slice(0,4)]; })()""")
+        check(res[0] == 200 and not res[1], f'{res[0]} random trees end in primes that multiply back, with the right HCF and LCM' + ('' if not res[1] else ': ' + str(res[1])))
+        await pg.click('.nd[data-p=""]'); await pg.wait_for_timeout(120); check(await count('.pairs button') == 11, '360 offers its eleven factor pairs'); await pg.click('.pairs [data-i="4"]'); await pg.wait_for_timeout(120)
+        check(await pg.evaluate("window.__test.enc(window.__test.st.t[0])") == '360(6,60)' and await count('.nd') == 3, 'choosing 6 x 60 grows two branches')
+        await pg.click('.nd[data-p="0"]'); await pg.wait_for_timeout(120); await pg.click('.pairs [data-i="0"]'); await pg.wait_for_timeout(120); check(await count('.nd circle') == 2, 'primes are circled as they appear')
+        await pg.click('.nd[data-p=""]'); await pg.wait_for_timeout(120); check(await count('.nd') == 1, 'tapping a split number takes the split back')
+        await pg.goto(BASE + 'factor-tree/#t=84(2,42(2,21(3,7)))_126(2,63(3,21(3,7)))'); await pg.reload(); await pg.wait_for_timeout(300); t = (await text('#readout')).replace('\n', ' ')
+        check('HCF is 42' in t and '= 252' in t and '84 = 2 \u00d7 2 \u00d7 3 \u00d7 7' in t, 'a link opens two finished trees: HCF of 84 and 126 is 42 and LCM is 252')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -443,7 +458,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 41, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 42, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))
