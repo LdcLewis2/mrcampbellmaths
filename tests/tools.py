@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/', 'factor-tree/', 'chart-maker/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/', 'factor-tree/', 'chart-maker/', 'venn/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -468,6 +468,23 @@ async def main():
         await pg.click('#type [data-t=bar]'); await pg.fill('#rows [data-i="0"][data-k="1"]', '14'); await pg.wait_for_timeout(100); check(await pg.evaluate("window.__test.data()[0][1]") == 14, 'typing a new number redraws the chart')
         await pg.click('#qs [data-q="0"]'); check(await count('#qs li button:not(.off)') == 1, 'tapping a dashed box shows that answer only')
 
+        print('Venn diagram sorter')
+        await pg.goto(BASE + 'venn/#a=2&b=0&n=3.4.6.7.9.10.12.15.18.20.25.27'); await pg.wait_for_timeout(400)
+        async def vclick(r):
+            x, y = {'a': (200, 275), 'ab': (450, 275), 'b': (700, 275), 'o': (450, 505)}[r]
+            pt = await pg.evaluate(f"(()=>{{const m=document.querySelector('#venn').getScreenCTM(); const p=new DOMPoint({x},{y}).matrixTransform(m); return [p.x,p.y]}})()"); await pg.mouse.click(pt[0], pt[1])
+        nums = await pg.evaluate("window.__test.st.nums.map(n=>[n.v, window.__test.where(n.v)])")
+        check(nums == [[3, 'a'], [4, 'b'], [6, 'ab'], [7, 'o'], [9, 'a'], [10, 'b'], [12, 'ab'], [15, 'a'], [18, 'ab'], [20, 'b'], [25, 'o'], [27, 'a']], 'multiples of 3 and even numbers sort 12 numbers into the right four regions')
+        for k, (v, w) in enumerate(nums):
+            await pg.click(f'#waiting .chip[data-i="{k}"]'); await vclick(w if k else 'o')
+        await pg.click('#bCheck'); check(await count('#venn .chip.bad') == 1 and await count('#venn .chip.good') == 11 and '11 of 12' in await text('#readout'), 'Check finds the one number put in the wrong place')
+        await pg.click('#venn .chip.bad'); await vclick('a'); check('All correct' in await text('#readout'), 'moving it to the right place makes all twelve correct')
+        await pg.click('#bMyst'); await pg.wait_for_timeout(150); check(await count('#venn .chip') == 6 and await count('#waiting .chip') == 6 and await pg.evaluate("[...document.querySelectorAll('#venn text')].slice(0,2).map(t=>t.textContent).join('')") == '??', 'Mystery rules hides both labels and places half the numbers')
+        check(await pg.evaluate("document.querySelector('#pa').selectedOptions[0].textContent + document.querySelector('#pb').selectedOptions[0].textContent") == 'Hidden ruleHidden rule', 'and the two lists do not give the rules away')
+        cur = await pg.evaluate("window.__test.st.nums.map((n,i)=>[i,n.at,window.__test.where(n.v)]).filter(x=>!x[1])[0]"); wrong = [r for r in ['a', 'ab', 'b', 'o'] if r != cur[2]][0]
+        await pg.click(f'#waiting .chip[data-i="{cur[0]}"]'); await vclick(wrong); await pg.wait_for_timeout(100); check(await count('#waiting .chip') == 6 and 'does not belong' in await text('.toast'), 'a wrong guess is refused'); await vclick(cur[2]); check(await count('#waiting .chip') == 5, 'and the right place is accepted')
+        bad = await pg.evaluate("(()=>{const t=window.__test; let bad=0; for(let a=0;a<t.PROPS.length;a++) for(let b=0;b<t.PROPS.length;b++){ if(a===b) continue; t.st.a=a; t.st.b=b; t.deal(); if(new Set(t.st.nums.map(n=>n.v)).size!==12) bad++; } return bad})()"); check(bad == 0, 'every pair of rules deals twelve different numbers')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -480,7 +497,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 43, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 44, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venn diagram sorter | Mr Campbell Maths</title>
+<meta name="description" content="A free Venn diagram for sorting numbers: multiples, factors, primes, squares, odds and evens. Sort and check, or hide the labels and let the class work out the mystery rules. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.vn { grid-template-rows: minmax(0, 1fr) auto; }
+  .wrap { min-height: 0; min-width: 0; padding: .3rem; overflow: hidden; }
+  #venn { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .vsvg text { font-family: var(--display); fill: #141a3d; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .vsvg .reg { cursor: pointer; } .vsvg .chip { cursor: pointer; }
+  .vsvg .chip.sel rect { stroke: #7b2fd6; stroke-width: 5; fill: #f1e6ff; }
+  .vsvg .chip.bad rect { stroke: #c62828; stroke-width: 5; stroke-dasharray: 7 4; }
+  .vsvg .chip.good rect { fill: #d9f7e6; }
+  .readout { min-height: 2.8rem; font-size: clamp(1.05rem, 2.6vh, 1.7rem); }
+  .tray .sel { max-width: 13rem; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .wrap { height: 21rem; } }
+  @media print { .wrap { height: 130mm; } .vsvg .chip.sel rect { stroke: #141a3d; stroke-width: 3; fill: #fff; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage vn">
+  <div class="paper desk">
+    <div class="wrap"><svg id="venn" class="vsvg" viewBox="0 0 900 520" role="group" aria-label="Venn diagram"></svg></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print">
+    <div class="grp"><select class="sel" id="pa" aria-label="Rule for the left circle"></select><select class="sel" id="pb" aria-label="Rule for the right circle"></select></div>
+    <div class="grp"><button class="tb go" type="button" id="bCheck"></button><button class="tb" type="button" id="bShow"></button><button class="tb" type="button" id="bNew"></button></div>
+    <div class="grp"><button class="tb aqua" type="button" id="bMyst"></button><button class="tb" type="button" id="bLabels" aria-pressed="false"></button></div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM;
+  const isPrime = n => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
+  const mult = k => [`Multiples of ${k}`, n => n % k === 0], fact = k => [`Factors of ${k}`, n => k % n === 0];
+  const PROPS = [['Even numbers', n => n % 2 === 0], ['Odd numbers', n => n % 2 === 1], mult(3), mult(4), mult(5), mult(6), mult(7), mult(8), mult(9), mult(10), ['Prime numbers', isPrime], ['Square numbers', n => Number.isInteger(Math.sqrt(n))], fact(24), fact(30), fact(36), fact(60), ['Less than 20', n => n < 20], ['More than 30', n => n > 30], ['Two-digit numbers', n => n >= 10 && n <= 99], ['Digits add up to 9', n => String(n).split('').reduce((s, d) => s + +d, 0) === 9]];
+  const st = { a: 2, b: 0, nums: [], sel: null, hide: false, checked: false, myst: false };
+  const where = v => { const A = PROPS[st.a][1](v), B = PROPS[st.b][1](v); return A && B ? 'ab' : A ? 'a' : B ? 'b' : 'o'; };
+  /* twelve numbers that land in as many different regions as these two rules allow */
+  function deal() {
+    let best = null, score = -1; for (let t = 0; t < 120; t++) { const set = new Set(); while (set.size < 12) set.add(1 + Math.floor(Math.random() * 60)); const vs = [...set], regs = { a: 0, ab: 0, b: 0, o: 0 }; vs.forEach(v => regs[where(v)]++); const s = Object.values(regs).filter(Boolean).length * 10 - Math.max(...Object.values(regs)); if (s > score) { score = s; best = vs; } }
+    st.nums = best.sort((x, y) => x - y).map(v => ({ v, at: null })); st.sel = null; st.checked = false;
+  }
+  const h0 = MCM.hash.get(); if (PROPS[+h0.a] && h0.a !== '') st.a = +h0.a; if (PROPS[+h0.b] && h0.b !== '') st.b = +h0.b; if (h0.h === '1') { st.hide = true; st.myst = true; }
+  const hn = (h0.n || '').split('.').map(Number).filter(v => Number.isInteger(v) && v >= 1 && v <= 999); if (hn.length >= 4 && hn.length <= 14) st.nums = [...new Set(hn)].map(v => ({ v, at: null })); else deal();
+  if (st.myst) st.nums.forEach((n, i) => { if (i % 2 === 0) n.at = where(n.v); });
+  /* where the numbers sit inside each region, filled in this order */
+  const SLOT = { a: [[210, 175], [165, 250], [235, 255], [190, 325], [255, 340], [150, 180], [260, 190], [205, 400], [140, 330], [270, 410]], ab: [[450, 190], [450, 260], [450, 330], [420, 400], [480, 400], [450, 125]], b: [[690, 175], [735, 250], [665, 255], [710, 325], [645, 340], [750, 180], [640, 190], [695, 400], [760, 330], [630, 410]], o: [[60, 60], [840, 60], [60, 460], [840, 460], [450, 30], [60, 130], [840, 130], [60, 390], [840, 390], [450, 500], [130, 40], [770, 40]] };
+  function draw() {
+    const lab = i => st.hide ? '?' : PROPS[i][0]; let s = `<rect class="reg" data-r="o" x="4" y="4" width="892" height="512" rx="18" fill="#fff" stroke="#141a3d" stroke-width="4"/>`;
+    s += `<circle class="reg" data-r="a" cx="330" cy="275" r="205" fill="#8fc0ff" fill-opacity=".38" stroke="#141a3d" stroke-width="4"/><circle class="reg" data-r="b" cx="570" cy="275" r="205" fill="#ffc93c" fill-opacity=".38" stroke="#141a3d" stroke-width="4"/>`;
+    s += `<text x="250" y="48" font-size="24">${lab(st.a)}</text><text x="650" y="48" font-size="24">${lab(st.b)}</text>`;
+    const used = { a: 0, ab: 0, b: 0, o: 0 }, wait = st.nums.filter(n => !n.at);
+    const chip = (n, x, y, i) => `<g class="chip${st.sel === i ? ' sel' : ''}${st.checked && n.at ? (n.at === where(n.v) ? ' good' : ' bad') : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${n.v}${n.at ? ', placed' : ', waiting'}"><rect x="${x - 27}" y="${y - 21}" width="54" height="42" rx="12" fill="#fff" stroke="#141a3d" stroke-width="3"/><text x="${x}" y="${y + 1}" font-size="24">${n.v}</text></g>`;
+    st.nums.forEach((n, i) => { if (!n.at) return; const p = SLOT[n.at][used[n.at]++ % SLOT[n.at].length]; s += chip(n, p[0], p[1], i); });
+    $('#venn').innerHTML = s;
+    /* numbers still to place wait in the strip underneath */
+    const ro = $('#readout'), right = st.nums.filter(n => n.at && n.at === where(n.v)).length, placed = st.nums.filter(n => n.at).length;
+    if (wait.length) ro.innerHTML = `<svg viewBox="0 0 ${wait.length * 62 + 8} 50" class="vsvg" style="height:2.7em;max-width:100%" id="waiting">${st.nums.map((n, i) => n.at ? '' : chip(n, 0, 0, i)).filter(Boolean).map((c, k) => `<g transform="translate(${35 + k * 62} 25)">${c}</g>`).join('')}</svg>` + (st.sel == null ? `<small>${placed ? '' : 'Tap a number, then tap where it belongs.'}</small>` : '<small>Now tap where it belongs.</small>');
+    else ro.innerHTML = st.checked ? `<span>${right === st.nums.length ? 'All correct!' : `${right} of ${st.nums.length} in the right place`}</span>${right === st.nums.length ? '' : '<small>Tap a dashed one, then tap its proper place.</small>'}` : `<span>All placed.</span><small>Press Check.</small>`;
+    $('#pa').value = st.hide ? 'x' : st.a; $('#pb').value = st.hide ? 'x' : st.b; $('#pa').disabled = $('#pb').disabled = st.hide; $('#bLabels').setAttribute('aria-pressed', st.hide);
+    $('#bLabels').innerHTML = icon(st.hide ? 'eye' : 'eyeoff') + `<span class="t">${st.hide ? 'Show the rules' : 'Hide the rules'}</span>`;
+    MCM.hash.set({ a: st.a, b: st.b, n: st.nums.map(n => n.v).join('.'), h: st.hide ? 1 : '' });
+  }
+  function region(e) { const m = $('#venn').getScreenCTM(); if (!m) return null; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()), inA = Math.hypot(p.x - 330, p.y - 275) <= 205, inB = Math.hypot(p.x - 570, p.y - 275) <= 205; return inA && inB ? 'ab' : inA ? 'a' : inB ? 'b' : 'o'; }
+  function tap(e) {
+    const c = e.target.closest('.chip');
+    /* with a number already picked up, tapping a placed number means "put it here too", not "pick that one up instead" */
+    if (c && !(st.sel != null && st.sel !== +c.dataset.i && e.target.closest('#venn'))) { const i = +c.dataset.i; st.sel = st.sel === i ? null : i; return draw(); }
+    if (st.sel == null || !e.target.closest('#venn')) return; const n = st.nums[st.sel], r = region(e); if (!r) return;
+    if (st.myst && r !== where(n.v)) { toast(`${n.v} does not belong there. Try somewhere else.`); return; }                         // with mystery rules, a wrong place is refused so the class can reason from it
+    n.at = r; st.sel = null; draw();
+  }
+  $('#venn').addEventListener('click', tap); $('#readout').addEventListener('click', tap);
+  document.addEventListener('keydown', e => { const c = e.target.closest && e.target.closest('.chip'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); st.sel = +c.dataset.i; draw(); } });
+  const opts = PROPS.map((p, i) => `<option value="${i}">${p[0]}</option>`).join('') + '<option value="x" hidden>Hidden rule</option>'; $('#pa').innerHTML = opts; $('#pb').innerHTML = opts;
+  const change = () => { const a = +$('#pa').value, b = +$('#pb').value; if (a === b) { toast('Choose two different rules.'); return draw(); } st.a = a; st.b = b; st.myst = false; deal(); draw(); };
+  $('#pa').addEventListener('change', change); $('#pb').addEventListener('change', change);
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bCheck', 'play', 'Check', () => { if (!st.nums.some(n => n.at)) return toast('Place some numbers first.'); st.checked = true; st.sel = null; draw(); });
+  btn('bShow', 'eye', 'Show answers', () => { st.nums.forEach(n => { n.at = where(n.v); }); st.checked = true; st.sel = null; draw(); });
+  btn('bNew', 'refresh', 'New numbers', () => { deal(); if (st.myst) st.nums.forEach((n, i) => { if (i % 2 === 0) n.at = where(n.v); }); draw(); });
+  btn('bMyst', 'q', 'Mystery rules', () => { let a, b; do { a = Math.floor(Math.random() * 12); b = Math.floor(Math.random() * PROPS.length); } while (a === b || (a < 2 && b < 2)); st.a = a; st.b = b; st.hide = true; st.myst = true; deal(); st.nums.forEach((n, i) => { if (i % 2 === 0) n.at = where(n.v); }); draw(); });
+  $('#bLabels').addEventListener('click', () => { st.hide = !st.hide; if (!st.hide) st.myst = false; draw(); });
+  MCM.bar({
+    title: 'Venn diagram sorter', print: true, link: () => location.href, linkWhat: 'this diagram',
+    help: `<p>Sort twelve numbers into a Venn diagram with two rules. A number that fits both goes in the overlap, and a number that fits neither goes outside the circles.</p>
+      <h3>Sorting</h3><ul><li>Choose a rule for each circle from the two lists.</li><li><b>Tap a number</b> in the strip, then <b>tap where it belongs</b>. Tap a placed number to pick it up again.</li><li><b>Check</b> marks any in the wrong place with a dashed red edge. <b>Show answers</b> puts every number where it should be.</li><li><b>New numbers</b> deals twelve more for the same rules.</li></ul>
+      <h3>Mystery rules</h3><ul><li><b>Mystery rules</b> hides the two labels and places half the numbers for you. The class places the rest: a number will only stay where it truly belongs, so every try tells them something.</li><li>When they think they know both rules, press <b>Show the rules</b>.</li><li>You can also set your own two rules, press <b>Hide the rules</b> and place numbers yourself.</li></ul>
+      <p>Print gives the diagram as it is now. The link button copies a link with the same rules and numbers.</p>`
+  });
+  window.__test = { st, where, PROPS, deal, draw };
+  draw();
+}
+</script>
+</body>
+</html>
