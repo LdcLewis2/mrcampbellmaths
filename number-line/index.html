@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Number line | Mr Campbell Maths</title>
+<meta name="description" content="A free interactive number line for whole numbers, negatives, decimals and fractions: draw jumps, mark points, hide the numbers, zoom in to tenths and hundredths, and set a mystery arrow for reading scales. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.nl { grid-template-rows: minmax(0, 1fr) auto; }
+  .wrap { min-height: 0; min-width: 0; overflow: hidden; }
+  #line { width: 100%; height: 100%; display: block; touch-action: manipulation; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  #line text { font-family: var(--display); fill: #141a3d; text-anchor: middle; }
+  #line .tl { color: #141a3d; } #line .tl.on { color: #7b2fd6; } #line .tl.on text, #line text.tl.on { fill: #7b2fd6; }
+  #line .fw { color: #0b6b5c; } #line .bk { color: #b3261e; } #line .fw text, #line text.fw { fill: #0b6b5c; } #line .bk text, #line text.bk { fill: #b3261e; }
+  #line .hot { cursor: pointer; }
+  .readout { min-height: 3rem; }
+  .readout .frac { font-size: .7em; }
+  .tray .inp.jump { width: 4.6rem; text-align: center; font-family: var(--display); font-size: 1.1rem; }
+  .own { display: grid; gap: .7rem; } .own .row { gap: .6rem; } .own .inp { width: 6.5rem; text-align: center; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .wrap { height: 16rem; } }
+  @media print { @page { size: A4 landscape; margin: 12mm; } .wrap { height: 90mm; } .readout { justify-content: flex-start; } .readout small { display: none; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage nl">
+  <div class="paper desk">
+    <div class="wrap" id="wrap"><svg id="line" role="img" aria-label="Number line"></svg></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print">
+    <div class="grp"><select class="sel" id="preset" aria-label="Which number line"></select><button class="tb" type="button" id="bOwn"></button></div>
+    <div class="grp"><div class="seg" id="mode"><button type="button" data-m="jump">Jump</button><button type="button" data-m="mark">Mark</button><button type="button" data-m="zoom">Zoom in</button></div></div>
+    <div class="grp" id="jg"><span class="lab">Jumps of</span><input class="inp jump" id="size" autocomplete="off" spellcheck="false" aria-label="Size of each jump"><button class="tb" type="button" id="bBack"></button><button class="tb go" type="button" id="bFwd"></button></div>
+    <div class="grp"><button class="tb aqua" type="button" id="bMyst"></button><button class="tb" type="button" id="bHide" aria-pressed="false"></button><button class="tb" type="button" id="bUndo"></button><button class="tb red" type="button" id="bClear"></button></div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM, MINUS = '\u2212';
+  /* tick i stands for the number (A + i x num) / den, so everything stays in whole numbers */
+  const PRESETS = [['0 to 10', 0, 10, 1, 1, 0, 1], ['0 to 20', 0, 20, 1, 1, 0, 1], ['0 to 100', 0, 100, 1, 1, 0, 10], ['0 to 1,000', 0, 100, 10, 1, 0, 10], ['\u221210 to 10', -10, 20, 1, 1, 0, 1], ['\u221220 to 20', -20, 40, 1, 1, 0, 5], ['0 to 1 in tenths', 0, 10, 1, 10, 0, 1], ['0 to 1 in hundredths', 0, 100, 1, 100, 0, 10], ['0 to 2 in quarters', 0, 8, 1, 4, 1, 1], ['0 to 1 in fifths', 0, 5, 1, 5, 1, 1], ['0 to 1 in eighths', 0, 8, 1, 8, 1, 1], ['0 to 3 in thirds', 0, 9, 1, 3, 1, 1]];
+  const fromPreset = p => ({ A: p[1], N: p[2], num: p[3], den: p[4], frac: !!p[5], every: p[6] });
+  let st = Object.assign(fromPreset(PRESETS[0]), { hide: false, mode: 'jump', path: [], marks: [], myst: null, mystShown: false, size: '1' }), hist = [];
+  const h0 = MCM.hash.get(), hl = (h0.l || '').split('.').map(Number);
+  if (hl.length === 6 && hl.every(Number.isInteger) && hl[1] >= 2 && hl[1] <= 200 && hl[2] >= 1 && hl[3] >= 1 && hl[5] >= 1) { Object.assign(st, { A: hl[0], N: hl[1], num: hl[2], den: hl[3], frac: !!hl[4], every: hl[5] }); const ok = v => Number.isInteger(v) && v >= 0 && v <= st.N; st.path = (h0.j || '').split('.').filter(Boolean).map(Number).filter(ok); st.marks = (h0.m || '').split('.').filter(Boolean).map(Number).filter(ok); st.hide = h0.h === '1'; }
+  const K = i => st.A + i * st.num, save = () => { hist.push(JSON.stringify(st)); if (hist.length > 80) hist.shift(); };
+  const dps = () => String(st.den).length - 1, isDec = () => /^10*$/.test(String(st.den));
+  /* a number k/den as plain text (decimals) or as parts of a mixed number (fractions) */
+  const parts = k => { const a = Math.abs(k); return { neg: k < 0, whole: Math.floor(a / st.den), rem: a % st.den }; };
+  const plain = k => { if (k % st.den === 0) return (k < 0 ? MINUS : '') + Math.abs(k / st.den).toLocaleString('en-GB'); const s = (Math.abs(k) / st.den).toFixed(isDec() ? dps() : 3).replace(/0+$/, ''); return (k < 0 ? MINUS : '') + s; };
+  const html = k => { const p = parts(k); return !st.frac || !p.rem ? plain(k) : `${p.neg ? MINUS : ''}${p.whole || ''}<span class="frac"><span>${p.rem}</span><span>${st.den}</span></span>`; };
+  const width = (k, fs) => { const p = parts(k); return !st.frac || !p.rem ? plain(k).length * fs * .6 : ((p.neg ? .6 : 0) + (p.whole ? String(p.whole).length * .6 + .15 : 0)) * fs + Math.max(String(p.rem).length, String(st.den).length) * fs * .48 + fs * .25; };
+  function svgLab(k, x, y, fs, cls) {
+    const p = parts(k); if (!st.frac || !p.rem) return `<text x="${x.toFixed(1)}" y="${y}" font-size="${fs}" class="${cls}">${plain(k)}</text>`;
+    const sW = ((p.neg ? .6 : 0) + (p.whole ? String(p.whole).length * .6 + .15 : 0)) * fs, fW = Math.max(String(p.rem).length, String(st.den).length) * fs * .48 + fs * .25, x0 = x - (sW + fW) / 2, f2 = fs * .8, ym = y - fs * .32;
+    return `<g class="${cls}">${sW ? `<text x="${(x0 + sW / 2 - fs * .06).toFixed(1)}" y="${y}" font-size="${fs}">${p.neg ? MINUS : ''}${p.whole || ''}</text>` : ''}<text x="${(x0 + sW + fW / 2).toFixed(1)}" y="${(ym - fs * .12).toFixed(1)}" font-size="${f2}">${p.rem}</text><path d="M${(x0 + sW + 2).toFixed(1)} ${ym.toFixed(1)}h${(fW - 4).toFixed(1)}" stroke="currentColor" stroke-width="${Math.max(1.5, fs * .08)}"/><text x="${(x0 + sW + fW / 2).toFixed(1)}" y="${(ym + fs * .78).toFixed(1)}" font-size="${f2}">${st.den}</text></g>`;
+  }
+  let geo = null;
+  function draw() {
+    const wrap = $('#wrap'), W = Math.max(320, wrap.clientWidth), H = Math.max(180, wrap.clientHeight), fs = Math.max(14, Math.min(W / 42, H / 9, 32)), padX = Math.max(26, fs * 1.6), x0 = padX, x1 = W - padX, dx = (x1 - x0) / st.N, yL = Math.round(H * .66), X = i => x0 + i * dx;
+    geo = { x0, dx };
+    /* label as many ticks as fit without bumping into each other */
+    const wMax = Math.max(width(K(0), fs), width(K(st.N), fs), width(K(st.N - st.every), fs)) + fs * .7; let ev = st.every; for (const m of [1, 2, 5, 10, 20, 50, 100]) { ev = st.every * m; if (dx * ev >= wMax) break; }
+    const cur = st.path.length ? st.path[st.path.length - 1] : null, show = new Set(st.marks); if (st.path.length) { show.add(st.path[0]); show.add(cur); }
+    const mk = (id, col) => `<marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="${(fs * .36).toFixed(1)}" markerHeight="${(fs * .36).toFixed(1)}" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="${col}"/></marker>`;
+    let s = `<defs>${mk('ahF', '#0b6b5c')}${mk('ahB', '#b3261e')}${mk('ahM', '#7b2fd6')}</defs>`;
+    s += `<path d="M${x0 - padX * .6} ${yL}H${x1 + padX * .6}" stroke="#141a3d" stroke-width="${Math.max(3, fs * .16)}" stroke-linecap="round"/>`;
+    for (let i = 0; i <= st.N; i++) {
+      const major = i % ev === 0, mid = !major && ev % 2 === 0 && i % (ev / 2) === 0, th = major ? fs * .85 : mid ? fs * .6 : fs * .38, on = show.has(i), near = !on && [...show].some(j => Math.abs(j - i) * dx < wMax * .85), lab = major && !near && (!st.hide || i === 0 || i === st.N);
+      if (dx >= 3 || major || mid) s += `<path d="M${X(i).toFixed(1)} ${yL - th}V${yL + th}" stroke="#141a3d" stroke-width="${major ? Math.max(2.5, fs * .12) : Math.max(1.5, fs * .07)}"/>`;
+      if (lab || on) s += svgLab(K(i), X(i), yL + fs * 2.15, fs * (on && !lab ? .95 : 1), 'tl' + (on ? ' on' : ''));
+    }
+    /* jumps: arcs above the line, each with its size, forwards and backwards told apart by sign, arrow and colour */
+    const top = fs * 1.6;
+    for (let n = 1; n < st.path.length; n++) { const a = st.path[n - 1], b = st.path[n]; if (a === b) continue; const xa = X(a), xb = X(b), hgt = Math.min(yL - top - fs, Math.max(fs * 1.7, Math.abs(xb - xa) * .42)), cls = b > a ? 'fw' : 'bk', col = b > a ? '#0b6b5c' : '#b3261e', yb = yL - fs * .95;
+      s += `<path d="M${xa.toFixed(1)} ${yb}Q${((xa + xb) / 2).toFixed(1)} ${(yb - hgt * 2).toFixed(1)} ${xb.toFixed(1)} ${yb}" fill="none" stroke="${col}" stroke-width="${Math.max(2.5, fs * .12)}" marker-end="url(#${b > a ? 'ahF' : 'ahB'})"${b < a ? ' stroke-dasharray="' + (fs * .45).toFixed(1) + ' ' + (fs * .25).toFixed(1) + '"' : ''}/>`;
+      const k = (b - a) * st.num, ak = Math.abs(k), sign = k > 0 ? '+' : MINUS, xm = (xa + xb) / 2, yt = yb - hgt - fs * .28, pp = parts(ak);
+      s += !st.frac || !pp.rem ? `<text x="${xm.toFixed(1)}" y="${yt.toFixed(1)}" font-size="${fs * .9}" class="${cls}">${sign}${plain(ak)}</text>` : `<g class="${cls}"><text x="${(xm - width(ak, fs * .9) / 2 - fs * .3).toFixed(1)}" y="${yt.toFixed(1)}" font-size="${fs * .9}">${sign}</text>${svgLab(ak, xm + fs * .25, yt, fs * .9, cls)}</g>`; }
+    st.marks.forEach(i => { s += `<circle cx="${X(i).toFixed(1)}" cy="${yL}" r="${fs * .34}" fill="#c9a8ff" stroke="#141a3d" stroke-width="${fs * .1}"/>`; });
+    if (st.path.length) { s += `<circle cx="${X(st.path[0]).toFixed(1)}" cy="${yL}" r="${fs * .3}" fill="#fff" stroke="#141a3d" stroke-width="${fs * .12}"/><circle cx="${X(cur).toFixed(1)}" cy="${yL}" r="${fs * .34}" fill="#ffc93c" stroke="#141a3d" stroke-width="${fs * .12}"/>`; }
+    if (st.myst != null) { const x = X(st.myst), bw = Math.max(fs * 2.2, width(K(st.myst), fs) + fs), by = Math.max(4, yL - fs * 6.2), bx = Math.max(4, Math.min(W - bw - 4, x - bw / 2));
+      s += `<g class="hot" data-act="myst"><path d="M${x.toFixed(1)} ${by + fs * 1.9}V${yL - fs * 1.15}" stroke="#7b2fd6" stroke-width="${fs * .16}" marker-end="url(#ahM)"/><rect x="${bx.toFixed(1)}" y="${by}" width="${bw.toFixed(1)}" height="${fs * 1.9}" rx="${fs * .35}" fill="#f1e6ff" stroke="#141a3d" stroke-width="${fs * .11}"/>${st.mystShown ? svgLab(K(st.myst), bx + bw / 2, by + fs * 1.32, fs, 'tl') : `<text x="${(bx + bw / 2).toFixed(1)}" y="${by + fs * 1.35}" font-size="${fs * 1.15}">?</text>`}</g>`; }
+    const svg = $('#line'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
+    /* the strip underneath */
+    const ro = $('#readout');
+    if (st.path.length > 1) { const steps = []; for (let n = 1; n < st.path.length; n++) { const k = (st.path[n] - st.path[n - 1]) * st.num; if (k) steps.push(`${k > 0 ? '+' : MINUS} ${html(Math.abs(k))}`); } const cut = steps.length > 9; ro.innerHTML = `<span>${html(K(st.path[0]))} ${cut ? '\u2026 ' : ''}${steps.slice(-9).join(' ')} = <b>${html(K(cur))}</b></span>`; }
+    else if (st.path.length) ro.innerHTML = `<span>Start at <b>${html(K(cur))}</b></span><small>Tap where to jump to, or use the jump buttons.</small>`;
+    else if (st.myst != null) ro.innerHTML = st.mystShown ? `<span>The arrow points to <b>${html(K(st.myst))}</b></span>` : '<span>What number is the arrow pointing to?</span><small>Tap the question mark to check.</small>';
+    else if (st.marks.length) ro.innerHTML = `<span>${st.marks.slice().sort((a, b) => a - b).map(i => html(K(i))).join(', ')}</span>`;
+    else ro.innerHTML = `<small>${st.mode === 'jump' ? 'Tap the line to choose where to start, then tap again to jump.' : st.mode === 'mark' ? 'Tap the line to mark a number. Tap it again to take the mark off.' : 'Tap between two marks on the line to zoom in on that part.'}</small>`;
+    $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === st.mode)); $('#jg').hidden = st.mode !== 'jump'; $('#bHide').setAttribute('aria-pressed', st.hide); $('#bUndo').disabled = !hist.length;
+    if (document.activeElement !== $('#size')) $('#size').value = st.size; const pi = PRESETS.findIndex(p => p[1] === st.A && p[2] === st.N && p[3] === st.num && p[4] === st.den && !!p[5] === st.frac); $('#preset').value = pi >= 0 ? pi : 'own';
+    MCM.hash.set({ l: [st.A, st.N, st.num, st.den, st.frac ? 1 : 0, st.every].join('.'), j: st.path.join('.'), m: st.marks.join('.'), h: st.hide ? 1 : '' });
+  }
+  if (window.ResizeObserver) new ResizeObserver(draw).observe($('#wrap'));
+  window.addEventListener('beforeprint', draw); window.addEventListener('afterprint', draw);
+  $('#line').addEventListener('click', e => {
+    if (e.target.closest('[data-act=myst]')) { save(); st.mystShown = !st.mystShown; return draw(); }
+    const r = $('#line').getBoundingClientRect(), x = e.clientX - r.left, f = (x - geo.x0) / geo.dx;
+    if (st.mode === 'zoom') { const i = Math.floor(f); if (i < 0 || i >= st.N) return; if (st.frac && !isDec()) return toast('Zooming in works on whole number and decimal lines.'); if (st.den * 10 > 1000 && st.num % 10 !== 0) return toast('That is as far in as this line goes: thousandths.');
+      save(); const k = K(i); if (st.num % 10 === 0) { st.A = k; st.num /= 10; } else { st.A = k * 10; st.den *= 10; } st.N = 10; st.every = 1; st.frac = false; st.path = []; st.marks = []; st.myst = null; st.size = plain(st.num); return draw(); }
+    const i = Math.max(0, Math.min(st.N, Math.round(f)));
+    if (st.mode === 'mark') { save(); st.marks = st.marks.includes(i) ? st.marks.filter(v => v !== i) : [...st.marks, i]; return draw(); }
+    if (st.path.length && st.path[st.path.length - 1] === i) return; save(); st.path.push(i); draw();
+  });
+  /* the jump size as typed: 5, 0.1 or 1/4. It has to be a whole number of steps on this line */
+  function ticks() { const t = String($('#size').value).trim().replace(',', ''); let n, d = 1; const m = t.match(/^(\d+)\s*\/\s*(\d+)$/); if (m) { n = +m[1]; d = +m[2]; } else if (/^\d*\.?\d+$/.test(t)) { const dp = (t.split('.')[1] || '').length; n = Math.round(parseFloat(t) * 10 ** dp); d = 10 ** dp; } else return 0; const k = n * st.den / (d * st.num); return Number.isInteger(k) && k >= 1 ? k : 0; }
+  function jump(dir) {
+    const k = ticks(); if (!k) return toast(`On this line a jump has to be a whole number of steps of ${st.frac && st.den > 1 ? st.num + '/' + st.den : plain(st.num)}.`);
+    st.size = $('#size').value.trim(); if (!st.path.length) return toast('Tap the line first to choose where to start.'); const to = st.path[st.path.length - 1] + dir * k; if (to < 0 || to > st.N) return toast('That jump goes off the end of the line.'); save(); st.path.push(to); draw();
+  }
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bBack', 'minus', 'Back', () => jump(-1)); btn('bFwd', 'plus', 'Forward', () => jump(1));
+  $('#size').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); jump(1); } });
+  $('#mode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.mode = b.dataset.m; draw(); } });
+  btn('bMyst', 'q', 'Mystery arrow', () => { save(); const ev = st.every, pool = []; for (let i = 1; i < st.N; i++) if (i !== st.myst) pool.push(i); const off = pool.filter(i => st.hide || i % ev !== 0), from = off.length ? off : pool; st.myst = from[Math.floor(Math.random() * from.length)]; st.mystShown = false; st.path = []; draw(); });
+  btn('bHide', 'eyeoff', 'Hide numbers', () => { save(); st.hide = !st.hide; draw(); });
+  btn('bUndo', 'undo', 'Undo', () => { const u = hist.pop(); if (u) { const mode = st.mode; st = JSON.parse(u); st.mode = mode; draw(); } });
+  btn('bClear', 'x', 'Clear', () => { if (!st.path.length && !st.marks.length && st.myst == null) return; save(); st.path = []; st.marks = []; st.myst = null; draw(); });
+  $('#preset').innerHTML = PRESETS.map((p, i) => `<option value="${i}">${p[0]}</option>`).join('') + '<option value="own" hidden>Your own line</option>';
+  $('#preset').addEventListener('change', e => { const p = PRESETS[+e.target.value]; if (!p) return; save(); Object.assign(st, fromPreset(p), { path: [], marks: [], myst: null, size: p[5] && p[4] > 1 ? '1/' + p[4] : String(p[3] / p[4]) }); draw(); });
+  const STEPS = [['1', 1, 1, 0], ['2', 2, 1, 0], ['5', 5, 1, 0], ['10', 10, 1, 0], ['25', 25, 1, 0], ['50', 50, 1, 0], ['100', 100, 1, 0], ['0.5', 5, 10, 0], ['0.25', 25, 100, 0], ['0.1', 1, 10, 0], ['0.01', 1, 100, 0], ['halves', 1, 2, 1], ['thirds', 1, 3, 1], ['quarters', 1, 4, 1], ['fifths', 1, 5, 1], ['sixths', 1, 6, 1], ['eighths', 1, 8, 1], ['tenths as fractions', 1, 10, 1], ['twelfths', 1, 12, 1]];
+  btn('bOwn', 'plus', 'Your own', () => {
+    const close = MCM.sheet('Your own number line', `<form class="own" id="own"><div class="row"><label>From <input class="inp" id="oa" inputmode="numeric" value="${Math.round(K(0) / st.den)}"></label><label>to <input class="inp" id="ob" inputmode="numeric" value="${Math.round(K(st.N) / st.den)}"></label></div><div class="row"><label>Counting in <select class="sel" id="os">${STEPS.map((s, i) => `<option value="${i}">${s[0]}</option>`).join('')}</select></label></div><div class="row"><button class="tb go" type="submit">Draw the line</button></div><p>Whole numbers for the two ends, negative if you like. A line can have up to 200 steps.</p></form>`);
+    $('#own').addEventListener('submit', e => { e.preventDefault(); const a = parseInt($('#oa').value.replace(/[\u2212\u2013]/g, '-'), 10), b = parseInt($('#ob').value.replace(/[\u2212\u2013]/g, '-'), 10), s = STEPS[+$('#os').value], n = (b - a) * s[2] / s[1];
+      if (!Number.isInteger(a) || !Number.isInteger(b) || b <= a) return toast('The line needs a whole number at each end, smaller one first.'); if (!Number.isInteger(n)) return toast(`Counting in ${s[0]} does not land exactly on ${b}. Change one end or the step.`); if (n < 2 || n > 200) return toast(n > 200 ? 'That is more than 200 steps. Use a bigger step or a shorter line.' : 'The line needs at least two steps.');
+      save(); Object.assign(st, { A: a * s[2], N: n, num: s[1], den: s[2], frac: !!s[3], every: 1, path: [], marks: [], myst: null, size: s[3] ? '1/' + s[2] : s[0] }); close(); draw(); });
+  });
+  MCM.bar({
+    title: 'Number line', print: true, link: () => location.href, linkWhat: 'this number line',
+    help: `<p>A number line for whole numbers, negative numbers, decimals and fractions. Choose a line from the list, or press <b>Your own</b> for any ends and step.</p>
+      <h3>Jump</h3><ul><li>Tap the line to choose where to start. Tap again to jump there, or type a jump size and press <b>Forward</b> or <b>Back</b> for equal jumps.</li><li>Each jump is drawn as an arc with its size, and the strip underneath writes the calculation: ${MINUS}3 + 7 = 4. Backward jumps are dashed and carry a minus sign.</li><li>Equal jumps show counting in steps and times tables; a jump across zero shows adding to a negative number.</li></ul>
+      <h3>Mark and zoom</h3><ul><li><b>Mark</b> puts a dot on a number and shows its value. With <b>Hide numbers</b> on, only the two ends are labelled, so pupils can estimate where a number goes before you mark it.</li><li><b>Zoom in</b>: tap a gap and that part becomes a new line split into ten. Zoom into 3 to 4 for tenths, then 3.4 to 3.5 for hundredths. <b>Undo</b> zooms back out.</li></ul>
+      <h3>Mystery arrow</h3><ul><li>Points at a hidden number for the class to read off the scale. Tap the question mark to check. It works best on lines where not every mark is labelled, such as 0 to 100.</li></ul>
+      <p>Print gives the line as it is now on a landscape page. The link button copies a link to this exact line and its jumps.</p>`
+  });
+  st.size = st.frac && st.den > 1 ? '1/' + st.den : plain(st.num);
+  window.__test = { get st() { return st; }, K, plain, ticks, jump, draw, PRESETS, html };
+  draw();
+}
+</script>
+</body>
+</html>

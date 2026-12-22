@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -319,6 +319,21 @@ async def main():
         check('34 + 20 + 3 = 57' in (await text('#readout')).replace('\n', ' '), 'the counter writes 34 + 20 + 3 = 57')
         await pg.goto(BASE + 'hundred-square/#s=0'); await pg.reload(); await pg.wait_for_timeout(300); check((await text('#sq [data-i="0"]')).strip() == '0' and (await text('#sq [data-i="99"]')).strip() == '99', 'the square can run from 0 to 99')
 
+        print('Number line')
+        await pg.goto(BASE + 'number-line/#l=-10.20.1.1.0.1&j=7.14'); await pg.wait_for_timeout(400)
+        check('\u22123 + 7 = 4' in (await text('#readout')).replace('\n', ' '), 'a link opens the line with its jumps: -3 + 7 = 4')
+        await pg.fill('#size', '3'); await pg.click('#bBack'); await pg.click('#bBack'); check('\u22123 + 7 \u2212 3 \u2212 3 = \u22122' in (await text('#readout')).replace('\n', ' '), 'equal jumps back carry on the calculation')
+        await pg.fill('#size', '0.5'); await pg.click('#bFwd'); await pg.wait_for_timeout(100); check('whole number of steps' in await text('.toast'), 'a jump that does not fit the line is explained')
+        await pg.goto(BASE + 'number-line/#l=0.8.1.4.1.1&j=1.2.3.5'); await pg.reload(); await pg.wait_for_timeout(400); res = await pg.evaluate("(()=>{const t=window.__test; return [t.html(t.K(5)).replace(/<[^>]+>/g,'|'), t.ticks()]})()"); check(res[0].startswith('1|') and res[1] == 1, 'quarters count as fractions and mixed numbers')
+        async def tapline(frac):
+            g = await pg.evaluate("(()=>{const r=document.querySelector('#line').getBoundingClientRect(), s=window.__test.st, W=Math.max(320,document.querySelector('#wrap').clientWidth), H=document.querySelector('#wrap').clientHeight, fs=Math.max(14,Math.min(W/42,H/9,32)), pad=Math.max(26,fs*1.6); return [r.left+pad, (W-2*pad)/s.N, r.top+r.height*.66]})()")
+            await pg.mouse.click(g[0] + g[1] * frac, g[2])
+        await pg.select_option('#preset', '0'); await pg.click('#mode [data-m=zoom]'); await tapline(3.5); await pg.wait_for_timeout(100); await tapline(4.5); await pg.wait_for_timeout(100)
+        res = await pg.evaluate("(()=>{const t=window.__test; return [t.plain(t.K(0)), t.plain(t.K(10)), t.plain(t.K(3))]})()"); check(res == ['3.4', '3.5', '3.43'], 'zooming in twice turns 0 to 10 into 3.4 to 3.5 in hundredths')
+        await pg.click('#bUndo'); await pg.click('#bUndo'); res = await pg.evaluate("(()=>{const t=window.__test; return [t.plain(t.K(0)), t.plain(t.K(10))]})()"); check(res == ['0', '10'], 'Undo zooms back out')
+        await pg.click('#mode [data-m=mark]'); await tapline(7); check('7' in await text('#readout'), 'Mark shows the number tapped'); await pg.click('#bMyst'); await pg.wait_for_timeout(100); check(await count('#line [data-act=myst]') == 1, 'the mystery arrow appears')
+        bad = await pg.evaluate("(()=>{const t=window.__test, bad=[]; t.PRESETS.forEach((p,i)=>{ document.querySelector('#preset').value=i; document.querySelector('#preset').dispatchEvent(new Event('change')); const a=t.K(0)/t.st.den, b=t.K(t.st.N)/t.st.den; if(!(b>a)||!document.querySelector('#line path')) bad.push(p[0]); }); return bad})()"); check(not bad, 'all twelve ready-made lines draw' + ('' if not bad else ': ' + str(bad)))
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -331,7 +346,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 33, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 34, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))

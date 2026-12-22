@@ -14,7 +14,7 @@ GitHub Pages serves the files in this repository exactly as they are.
 | `counters/`, `algebra-tiles/`, `fraction-wall/`, `ratio-table/`, `bar-model/`, `place-value-chart/` | Manipulatives: double-sided counters, algebra tiles, a fraction wall, a ratio table with a double number line, a bar model builder and a Gattegno place value chart |
 | `do-now/`, `three-levels/`, `practice-sheet/`, `practice/`, `codebreaker/` | Question makers: the Do Now board, Bronze/Silver/Gold, the one-page practice sheet, self-marking practice for pupils' own devices, and the codebreaker maker |
 | `area-model/`, `balance/`, `loop-cards/` | The grid method as an area model, balance scales for solving equations, and a loop card (I have, who has) maker |
-| `place-value-counters/`, `hundred-square/` | Place value counters with exchanging, and a hundred square to colour, cover and count on |
+| `place-value-counters/`, `hundred-square/`, `number-line/` | Place value counters with exchanging, a hundred square to colour, cover and count on, and a number line with jumps, zoom and a mystery arrow |
 | `jigsaw/` | Triangle jigsaws (in the style of Tarsia) with a question or answer on every edge, printed scrambled with a solution |
 | `one-thing-changes/`, `bingo/`, `toolkit/` | Minimally different question sequences, a bingo caller with printable cards, and a timer, name picker and group maker |
 | `example-pairs/`, `spot-the-mistake/` | Worked example pairs ("I do, you do") and worked solutions with a planted misconception, both built on `shared/worked.js` |
