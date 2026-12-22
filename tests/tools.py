@@ -5,12 +5,12 @@ overflows on a phone; no errors in the console.
     python3 tests/serve.py 8765 &
     python3 tests/tools.py            (needs Playwright and Chrome)
 """
-import asyncio, sys, re
+import asyncio, math, sys, re
 from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -334,6 +334,19 @@ async def main():
         await pg.click('#mode [data-m=mark]'); await tapline(7); check('7' in await text('#readout'), 'Mark shows the number tapped'); await pg.click('#bMyst'); await pg.wait_for_timeout(100); check(await count('#line [data-act=myst]') == 1, 'the mystery arrow appears')
         bad = await pg.evaluate("(()=>{const t=window.__test, bad=[]; t.PRESETS.forEach((p,i)=>{ document.querySelector('#preset').value=i; document.querySelector('#preset').dispatchEvent(new Event('change')); const a=t.K(0)/t.st.den, b=t.K(t.st.N)/t.st.den; if(!(b>a)||!document.querySelector('#line path')) bad.push(p[0]); }); return bad})()"); check(not bad, 'all twelve ready-made lines draw' + ('' if not bad else ': ' + str(bad)))
 
+        print('Teaching clock')
+        await pg.goto(BASE + 'clock/#t=565'); await pg.wait_for_timeout(400)
+        res = await pg.evaluate("(()=>{const t=window.__test; return [0,15,30,45,59,720,751,940,1438,547].map(m=>t.h24(m)+' '+t.h12(m)+' '+t.words(m))})()")
+        want = ["00:00 12:00 am twelve o'clock (midnight)", '00:15 12:15 am quarter past twelve', '00:30 12:30 am half past twelve', '00:45 12:45 am quarter to one', '00:59 12:59 am one minute to one', "12:00 12:00 pm twelve o'clock (midday)", '12:31 12:31 pm twenty-nine minutes to one', '15:40 3:40 pm twenty to four', '23:58 11:58 pm two minutes to twelve', '09:07 9:07 am seven minutes past nine']
+        check(res == want, 'times read correctly in words, 12-hour and 24-hour' + ('' if res == want else ': ' + str([r for r, w in zip(res, want) if r != w])))
+        check('twenty-five past nine' in await text('#readout') and '09:25' in await text('#readout'), 'a link opens the clock at 9:25')
+        box = await pg.locator('#clock').bounding_box(); cx = box['x'] + box['width'] / 2; cy = box['y'] + box['height'] / 2; R = min(box['width'], box['height']) / 260 * 85
+        await pg.click('#bTimer'); await pg.mouse.move(cx + R * math.sin(math.radians(150)), cy - R * math.cos(math.radians(150))); await pg.mouse.down()
+        for k in range(1, 41): a = 150 + 450 * k / 40; await pg.mouse.move(cx + R * math.sin(math.radians(a)), cy - R * math.cos(math.radians(a)))
+        await pg.mouse.up(); check('1 hour 15 minutes later' in await text('.note') and '10:40' in await text('#readout'), 'dragging the minute hand a turn and a quarter carries the hour on: 1 hour 15 minutes later')
+        await pg.click('#bTimer'); await pg.click('#bMake'); await pg.evaluate("(()=>{const t=window.__test; t.st.T = 720 + t.st.task.t; t.draw();})()"); check('Got it' in await text('.note'), 'Time to make ticks when the hands are right')
+        await pg.click('#bRead'); check(await count('.chip.off') == 3, 'Time to read hides all three boxes'); await pg.click('.chip[data-k=words]'); check(await count('.chip.off') == 2, 'tapping a box shows it')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -346,7 +359,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 34, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 35, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))

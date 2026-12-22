@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teaching clock | Mr Campbell Maths</title>
+<meta name="description" content="A free interactive teaching clock: drag the hands, see the time in words, 12-hour and 24-hour digital, hide them for questions, measure how much time has passed, and switch to Roman numerals. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.ck { grid-template-rows: minmax(0, 1fr) auto; }
+  @media (min-width: 60rem) and (min-aspect-ratio: 5/4) { .stage.ck { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) 21rem; } .stage.ck .tray { flex-direction: column; flex-wrap: nowrap; justify-content: flex-end; align-items: stretch; gap: .8rem; padding: .8rem; } .stage.ck .tray .grp { flex-wrap: wrap; justify-content: center; } .stage.ck .tray .sel { flex: 1 1 8rem; } }
+  .face { min-height: 0; min-width: 0; display: grid; place-items: center; padding: .4rem; overflow: hidden; }
+  #clock { width: 100%; height: 100%; max-height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  #clock text { font-family: var(--display); fill: #141a3d; text-anchor: middle; dominant-baseline: central; }
+  #clock text.mn { font-family: var(--body); font-weight: 700; fill: #4a5285; }
+  .desk .readout { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; padding: .5rem; align-items: stretch; }
+  .chip { border: .12rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); padding: .3rem .4rem; display: grid; gap: .05rem; align-content: center; justify-items: center; min-width: 0; cursor: pointer; font-family: var(--display); font-size: clamp(1.1rem, 3.2vh, 2rem); line-height: 1.1; text-align: center; }
+  .chip small { font-family: var(--body); font-size: .7rem; font-weight: 700; color: #4a5285; text-transform: uppercase; letter-spacing: .04em; }
+  .chip.words { font-size: clamp(.95rem, 2.4vh, 1.45rem); }
+  .chip.off b { visibility: hidden; } .chip.off { background: repeating-linear-gradient(135deg, #f2f2f6 0 .5rem, #e6e6ee .5rem 1rem); }
+  .chip b { font-weight: 400; }
+  .note { grid-column: 1 / -1; font-family: var(--body); font-size: clamp(.95rem, 2.2vh, 1.25rem); font-weight: 700; color: #0b6b3a; text-align: center; min-height: 1.4em; }
+  .note.task { color: #a34a00; }
+  .jumps { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+  .jumps .tb { font-family: var(--display); font-size: 1rem; justify-content: center; padding-left: .3rem; padding-right: .3rem; min-width: 0; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .face { height: 20rem; } .desk .readout { grid-template-columns: 1fr 1fr; } .chip.words { grid-column: 1 / -1; } }
+  @media print { .face { height: 150mm; } .chip { border: .3mm solid #000; } .chip.off { background: #fff; } .note { color: #000; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage ck">
+  <div class="paper desk">
+    <div class="face"><svg id="clock" viewBox="-130 -130 260 260" role="img" aria-label="Clock"></svg></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print">
+    <div class="grp jumps" id="jumps">
+      <button class="tb" type="button" data-j="-60">&minus;1 hour</button><button class="tb" type="button" data-j="-5">&minus;5 min</button><button class="tb" type="button" data-j="-1">&minus;1 min</button>
+      <button class="tb go" type="button" data-j="60">+1 hour</button><button class="tb go" type="button" data-j="5">+5 min</button><button class="tb go" type="button" data-j="1">+1 min</button>
+    </div>
+    <div class="grp"><span class="lab">Hands move in</span><select class="sel" id="snap" aria-label="Hands move in steps of"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></div>
+    <div class="grp"><select class="sel" id="level" aria-label="Kind of time"><option value="30">O'clock and half past</option><option value="15">Quarter past and quarter to</option><option value="5">Five-minute times</option><option value="1">Any minute</option></select></div>
+    <div class="grp"><button class="tb aqua" type="button" id="bRead"></button><button class="tb aqua" type="button" id="bMake"></button></div>
+    <div class="grp"><button class="tb" type="button" id="bTimer" aria-pressed="false"></button><button class="tb" type="button" id="bRoman" aria-pressed="false"></button><button class="tb" type="button" id="bMins" aria-pressed="false"></button></div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM, DAY = 1440;
+  /* T is minutes since midnight, and keeps counting past midnight so that time passed can be measured */
+  const st = Object.assign({ snap: 5, level: 5, roman: false, mins: false }, MCM.store.get('clock', {}), { T: 9 * 60 + 25, show: { h12: true, h24: true, words: true }, mark: null, task: null });
+  const h0 = MCM.hash.get(); if (h0.t != null && h0.t !== '' && +h0.t >= 0 && +h0.t < DAY) st.T = Math.round(+h0.t); if (h0.r != null && h0.r !== '') st.roman = h0.r === '1'; if (h0.n != null && h0.n !== '') st.mins = h0.n === '1'; if (h0.q === '1') st.show = { h12: false, h24: false, words: false };
+  const mod = (a, n) => ((a % n) + n) % n, two = n => String(n).padStart(2, '0');
+  const NUM = ['twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight', 'twenty-nine'];
+  const ROMAN = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+  const h12 = t => { const m = mod(t, DAY), h = Math.floor(m / 60); return `${h % 12 || 12}:${two(m % 60)} ${h < 12 ? 'am' : 'pm'}`; };
+  const h24 = t => { const m = mod(t, DAY); return `${two(Math.floor(m / 60))}:${two(m % 60)}`; };
+  function words(t) {
+    const m = mod(t, DAY), h = Math.floor(m / 60) % 12, mi = m % 60, next = (h + 1) % 12;
+    if (mi === 0) return m === 0 ? "twelve o'clock (midnight)" : m === 720 ? "twelve o'clock (midday)" : `${NUM[h]} o'clock`;
+    if (mi === 15) return `quarter past ${NUM[h]}`; if (mi === 30) return `half past ${NUM[h]}`; if (mi === 45) return `quarter to ${NUM[next]}`;
+    const n = mi < 30 ? mi : 60 - mi, unit = n % 5 === 0 ? '' : n === 1 ? ' minute' : ' minutes'; return `${NUM[n]}${unit} ${mi < 30 ? 'past' : 'to'} ${mi < 30 ? NUM[h] : NUM[next]}`;
+  }
+  const span = d => { const a = Math.abs(d), h = Math.floor(a / 60), m = a % 60; return [h ? `${h} hour${h > 1 ? 's' : ''}` : '', m || !h ? `${m} minute${m === 1 ? '' : 's'}` : ''].filter(Boolean).join(' '); };
+  const pt = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; };
+  function draw() {
+    const m = mod(st.T, DAY), mi = m % 60, hr = (m % 720) / 60, aM = mi * 6, aH = hr * 30; let s = '';
+    s += `<circle r="100" fill="#fff" stroke="#141a3d" stroke-width="5"/>`;
+    /* time passed since the start mark: a wedge swept by the minute hand, when it is under an hour */
+    if (st.mark != null) { const d = st.T - st.mark; if (d && Math.abs(d) < 60) { const a0 = mod(st.mark, 60) * 6, [x0, y0] = pt(a0, 96), [x1, y1] = pt(aM, 96); s += `<path d="M0 0L${x0.toFixed(2)} ${y0.toFixed(2)}A96 96 0 ${Math.abs(d) > 30 ? 1 : 0} ${d > 0 ? 1 : 0} ${x1.toFixed(2)} ${y1.toFixed(2)}Z" fill="#7fe3d0" opacity=".55"/>`; } const [sx, sy] = pt(mod(st.mark, 60) * 6, 96); s += `<path d="M0 0L${sx.toFixed(2)} ${sy.toFixed(2)}" stroke="#0b6b5c" stroke-width="2" stroke-dasharray="5 4"/>`; }
+    for (let i = 0; i < 60; i++) { const big = i % 5 === 0, [x0, y0] = pt(i * 6, 97.5), [x1, y1] = pt(i * 6, big ? 88 : 92.5); s += `<path d="M${x0.toFixed(2)} ${y0.toFixed(2)}L${x1.toFixed(2)} ${y1.toFixed(2)}" stroke="#141a3d" stroke-width="${big ? 3 : 1.3}" stroke-linecap="round"/>`; }
+    for (let h = 1; h <= 12; h++) { const [x, y] = pt(h * 30, st.roman ? 73 : 74); s += `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${st.roman ? 15 : 20}">${st.roman ? ROMAN[h % 12] : h}</text>`; }
+    if (st.mins) for (let i = 0; i < 12; i++) { const [x, y] = pt(i * 30, 115); s += `<text class="mn" x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="11.5">${i * 5 || 60}</text>`; }
+    const [hx, hy] = pt(aH, 50), [mx, my] = pt(aM, 82), [tx, ty] = pt(aM + 180, 12), [ux, uy] = pt(aH + 180, 9);
+    s += `<path d="M${ux.toFixed(2)} ${uy.toFixed(2)}L${hx.toFixed(2)} ${hy.toFixed(2)}" stroke="#141a3d" stroke-width="8.5" stroke-linecap="round"/><path d="M${tx.toFixed(2)} ${ty.toFixed(2)}L${mx.toFixed(2)} ${my.toFixed(2)}" stroke="#e5383b" stroke-width="5" stroke-linecap="round"/><path d="M${tx.toFixed(2)} ${ty.toFixed(2)}L${mx.toFixed(2)} ${my.toFixed(2)}" stroke="#141a3d" stroke-width="1.2" stroke-linecap="round" opacity=".5"/><circle r="6.5" fill="#ffc93c" stroke="#141a3d" stroke-width="3"/>`;
+    $('#clock').innerHTML = s; $('#clock').setAttribute('aria-label', st.show.words ? 'Clock showing ' + words(st.T) : 'Clock');
+    const chip = (k, label, val) => `<button type="button" class="chip ${k === 'words' ? 'words ' : ''}${st.show[k] ? '' : 'off'}" data-k="${k}" aria-pressed="${st.show[k]}" aria-label="${label}${st.show[k] ? ': ' + val : ', hidden. Tap to show'}"><small>${label}</small><b>${val}</b></button>`;
+    let note = ''; if (st.task != null) { const hit = mod(st.T, 720) === st.task.t; note = `<div class="note task">Set the hands to ${st.task.text}${hit ? ' \u2713 Got it!' : ''}</div>`; }
+    else if (st.mark != null) { const d = st.T - st.mark; note = `<div class="note">${d ? `${span(d)} ${d > 0 ? 'later' : 'earlier'} than ${h12(st.mark)}` : `Timing from ${h12(st.mark)}. Move the hands.`}</div>`; }
+    $('#readout').innerHTML = chip('words', 'In words', words(st.T)) + chip('h12', '12-hour', h12(st.T)) + chip('h24', '24-hour', h24(st.T)) + note;
+    $('#snap').value = st.snap; $('#level').value = st.level; $('#bTimer').setAttribute('aria-pressed', st.mark != null); $('#bRoman').setAttribute('aria-pressed', st.roman); $('#bMins').setAttribute('aria-pressed', st.mins);
+    MCM.store.set('clock', { snap: st.snap, level: st.level, roman: st.roman, mins: st.mins }); MCM.hash.set({ t: mod(st.T, DAY), r: st.roman ? 1 : '', n: st.mins ? 1 : '' });
+  }
+  /* dragging: near the rim moves the minute hand, nearer the middle moves the hour hand */
+  let drag = null;
+  const where = e => { const r = $('#clock').getBoundingClientRect(), k = 260 / Math.min(r.width, r.height), x = (e.clientX - r.left - r.width / 2) * k, y = (e.clientY - r.top - r.height / 2) * k; return { deg: mod(Math.atan2(y, x) * 180 / Math.PI + 90, 360), r: Math.hypot(x, y) }; };
+  function move(e) {
+    const p = where(e);
+    if (drag === 'm') { const target = Math.round(p.deg / 6 / st.snap) * st.snap, d = mod(target - mod(st.T, 60) + 30, 60) - 30; if (d) { st.T += d; draw(); } }
+    else { const target = p.deg / 360 * 720, d = mod(target - mod(st.T, 720) + 360, 720) - 360, sn = Math.round(d / st.snap) * st.snap; if (sn) { st.T += sn; draw(); } }
+  }
+  $('#clock').addEventListener('pointerdown', e => { const p = where(e); if (p.r > 125) return; e.preventDefault(); drag = p.r > 56 ? 'm' : 'h'; try { $('#clock').setPointerCapture(e.pointerId); } catch (err) { /* fine */ } move(e); });
+  $('#clock').addEventListener('pointermove', e => { if (drag) move(e); });
+  ['pointerup', 'pointercancel'].forEach(n => $('#clock').addEventListener(n, () => { drag = null; }));
+  $('#jumps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.T += +b.dataset.j; draw(); } });
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select, button') || document.querySelector('.sheet-bg')) return; const d = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 60, ArrowDown: -60 }[e.key]; if (d) { e.preventDefault(); st.T += d * (Math.abs(d) === 1 ? st.snap : 1); draw(); } });
+  $('#readout').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { st.show[c.dataset.k] = !st.show[c.dataset.k]; draw(); } });
+  $('#snap').addEventListener('change', e => { st.snap = +e.target.value; st.T = Math.round(st.T / st.snap) * st.snap; draw(); });
+  $('#level').addEventListener('change', e => { st.level = +e.target.value; draw(); });
+  const randomTime = () => { let t; do t = Math.floor(Math.random() * (DAY / st.level)) * st.level; while (mod(t, 720) === mod(st.T, 720)); return 7 * 60 + mod(t, 720); };
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bRead', 'q', 'Time to read', () => { st.T = randomTime(); st.show = { h12: false, h24: false, words: false }; st.task = null; st.mark = null; draw(); });
+  btn('bMake', 'play', 'Time to make', () => { const t = randomTime(), kind = Math.floor(Math.random() * 3); st.task = { t: mod(t, 720), text: kind === 0 ? words(t) : kind === 1 ? h12(t) : h24(t) }; st.mark = null; st.show = { h12: false, h24: false, words: false }; draw(); });
+  btn('bTimer', 'timer', 'Time passed', () => { st.mark = st.mark == null ? st.T : null; st.task = null; draw(); });
+  btn('bRoman', 'flip', 'Roman numerals', () => { st.roman = !st.roman; draw(); });
+  btn('bMins', 'grid', 'Minutes round the edge', () => { st.mins = !st.mins; draw(); });
+  MCM.bar({
+    title: 'Teaching clock', print: true, link: () => location.href + (Object.values(st.show).some(Boolean) ? '' : '&q=1'), linkWhat: 'this clock',
+    help: `<p>A clock whose hands are geared together like a real one. The three boxes underneath give the time in words, in 12-hour digital and in 24-hour digital.</p>
+      <h3>Moving the hands</h3><ul><li><b>Drag near the edge</b> to move the minute hand. The hour hand follows, and goes on to the next hour as you pass twelve.</li><li><b>Drag nearer the middle</b> to move the hour hand.</li><li>The buttons jump on or back by a minute, five minutes or an hour. <b>Hands move in</b> sets whether dragging lands on every minute or only on fives, quarters or half hours.</li></ul>
+      <h3>Asking questions</h3><ul><li><b>Tap a box</b> to hide or show it. Hide all three and ask the class to read the clock.</li><li><b>Time to read</b> sets a new time with the boxes hidden.</li><li><b>Time to make</b> gives a time for a pupil to set on the clock. A tick appears when the hands are right.</li><li><b>Time passed</b> marks where the hands are now. Move them and it tells you how much later or earlier it is, shading the minutes swept when that is under an hour.</li></ul>
+      <h3>The face</h3><ul><li><b>Roman numerals</b> swaps the numbers for I to XII.</li><li><b>Minutes round the edge</b> adds 5, 10, 15 and so on outside the face, for pupils still linking the numbers to minutes.</li></ul>
+      <p>The link button copies a link to this exact time. Print gives the clock in black and white.</p>`
+  });
+  window.__test = { st, words, h12, h24, span, draw, mod };
+  draw();
+}
+</script>
+</body>
+</html>
