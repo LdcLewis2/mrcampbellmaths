@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/', 'factor-tree/', 'chart-maker/', 'venn/', 'column-methods/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/', 'factor-tree/', 'chart-maker/', 'venn/', 'column-methods/', 'line-graphs/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -503,6 +503,20 @@ async def main():
         await pg.fill('#fa', '45'); await pg.fill('#fb', '70'); await pg.click('#bSet'); await pg.wait_for_timeout(100); check('bigger number first' in await text('.toast'), 'a subtraction that would go negative is refused with a reason')
         await pg.goto(BASE + 'column-methods/#o=div&a=9175&b=4'); await pg.reload(); await pg.click('#bAll'); check('2,293 remainder 3' in await text('#readout') and (await text('.work2 .rem')).strip() == 'r 3' and await count('.work2 .pre') == 3, 'short division carries three remainders and ends with remainder 3')
 
+        print('Straight line graphs')
+        await pg.goto(BASE + 'line-graphs/'); await pg.wait_for_timeout(400)
+        res = await pg.evaluate("""(()=>{ const t=window.__test, S=s=>s.replace(/<span class="frac"><span>(\\d+)<\\/span><span>(\\d+)<\\/span><\\/span>/g,'$1/$2').replace(/<[^>]+>/g,'').replace(/\\u2212/g,'-'), val=s=>{ const m=s.match(/^(-?)(\\d+)\\/(\\d+)$/); return m ? (m[1]?-1:1)*m[2]/m[3] : +s; }; let bad=0, n=0;
+          for(let a=-6;a<=6;a++) for(let b=-6;b<=6;b++) for(let c=-4;c<=4;c+=2) for(let d=-3;d<=3;d+=3){ if(a===b) continue; n++; const x=val(S(t.rat(2*(d-c),a-b))), yy=val(S(t.rat(a*d-b*c,a-b))); if(Math.abs(t.y({m2:a,c},x)-yy)>1e-9||Math.abs(t.y({m2:b,c:d},x)-yy)>1e-9) bad++; }
+          return [n, bad, [[4,-3],[2,0],[-2,5],[1,2],[-1,-4],[0,6],[-5,0]].map(([m2,c])=>S(t.eq({m2,c}))).join(' | ')]; })()""")
+        check(res[1] == 0 and res[0] > 2000, f'{res[0]} pairs of lines: the crossing point lies exactly on both')
+        check(res[2] == 'y = 2x - 3 | y = x | y = -x + 5 | y = 1/2x + 2 | y = -1/2x - 4 | y = 6 | y = -5/2x', 'equations are written properly, including halves, negatives and flat lines')
+        chips = lambda: pg.evaluate("[...document.querySelectorAll('#readout .chip')].map(c=>c.innerText.replace(/\\s+/g,' ').trim()).join(' | ')")
+        await pg.click('#la [data-k=m2][data-d="-1"]'); await pg.click('#la [data-k=c][data-d="1"]'); t = await chips(); check('y = 3 2 x \u2212 2' in t and 'GRADIENT 3 2' in t and 'INTERCEPT \u22122' in t, 'the buttons change the gradient to 3/2 and the intercept to -2')
+        await pg.click('#bTab'); check('\u22125 \u22123.5 \u22122 \u22120.5 1' in await chips(), 'the table of values matches the line'); await pg.click('#bTab')
+        await pg.click('#bTwo'); await pg.evaluate("(()=>{const t=window.__test; t.st.L[1]={m2:-2,c:3}; t.draw();})()"); check('THE LINES CROSS AT (2, 1)' in await chips(), 'a second line shows where the two cross: (2, 1)')
+        await pg.evaluate("(()=>{const t=window.__test; t.st.L[1]={m2:3,c:4}; t.draw();})()"); check('Parallel' in await chips(), 'equal gradients are called parallel'); await pg.click('#bTwo')
+        await pg.click('#bMyst'); check(await count('.chip.off') == 3 and 'Gradient ? Intercept ?' in (await text('#la')).replace('\n', ' '), 'Mystery line hides the equation, and the buttons do not give it away')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -515,7 +529,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 45, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 46, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))

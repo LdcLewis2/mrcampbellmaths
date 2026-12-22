@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Straight line graphs | Mr Campbell Maths</title>
+<meta name="description" content="A free straight line graph explorer: change the gradient and the intercept of y = mx + c and watch the line move, with a gradient triangle and a table of values. Add a second line to solve simultaneous equations, or set a mystery line. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.lg { grid-template-rows: minmax(0, 1fr) auto; }
+  @media (min-width: 60rem) and (min-aspect-ratio: 5/4) { .stage.lg { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) 20rem; } .stage.lg .tray { flex-direction: column; flex-wrap: nowrap; justify-content: flex-end; align-items: stretch; gap: .7rem; padding: .8rem; } .stage.lg .tray .grp { flex-wrap: wrap; justify-content: center; } }
+  .wrap { min-height: 0; min-width: 0; padding: .3rem; overflow: hidden; }
+  #graph { width: 100%; height: 100%; display: block; }
+  #graph text { font-family: var(--body); font-weight: 700; fill: #141a3d; text-anchor: middle; dominant-baseline: central; }
+  .desk .readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .4rem; padding: .5rem; align-items: stretch; }
+  .chip { border: .12rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); padding: .3rem .4rem; display: grid; gap: .05rem; align-content: center; justify-items: center; min-width: 0; cursor: pointer; font-family: var(--display); font-size: clamp(1.1rem, 3vh, 1.9rem); line-height: 1.15; text-align: center; min-height: 3.4rem; }
+  .chip small { font-family: var(--body); font-size: .68rem; font-weight: 700; color: #4a5285; text-transform: uppercase; letter-spacing: .04em; }
+  .chip b { font-weight: 400; } .chip i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; } .chip .frac { font-size: .68em; }
+  .chip.off b { visibility: hidden; } .chip.off { background: repeating-linear-gradient(135deg, #f2f2f6 0 .5rem, #e6e6ee .5rem 1rem); }
+  .chip.b { border-style: dashed; } .chip.wide { grid-column: 1 / -1; font-size: clamp(.95rem, 2.3vh, 1.35rem); font-family: var(--body); font-weight: 700; cursor: default; min-height: 2.4rem; }
+  .tv { border-collapse: collapse; font-family: var(--display); font-size: clamp(.95rem, 2.4vh, 1.4rem); } .tv td, .tv th { border: .1rem solid var(--line); padding: .1rem .55rem; text-align: center; font-weight: 400; } .tv th { background: #e9edf7; } .tv i { font-family: Georgia, serif; }
+  .ctlrow { display: grid; grid-template-columns: auto 1fr auto auto; gap: .35rem; align-items: center; width: 100%; color: var(--line); font-weight: 700; }
+  .ctlrow .v { font-family: var(--display); font-size: 1.2rem; text-align: center; min-width: 3rem; }
+  .ctlrow .tb { min-width: 2.7rem; justify-content: center; }
+  .lineb { display: grid; gap: .35rem; width: 100%; border: .12rem dashed #0a0e2766; border-radius: .8rem; padding: .45rem .5rem; } .lineb[hidden] { display: none; }
+  .linea { display: grid; gap: .35rem; width: 100%; border: .12rem solid #0a0e2766; border-radius: .8rem; padding: .45rem .5rem; }
+  .linea > b, .lineb > b { font-family: var(--display); font-weight: 400; color: var(--line); }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .wrap { height: min(100vw, 26rem); } }
+  @media print { .wrap { height: 160mm; } .chip { border: .3mm solid #000; } .chip.off { background: #fff; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage lg">
+  <div class="paper desk">
+    <div class="wrap"><svg id="graph" viewBox="-9.4 -9.6 18.9 19" role="img" aria-label="Graph"></svg></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print">
+    <div class="linea" id="la"><b>Line A (solid)</b></div>
+    <div class="lineb" id="lb" hidden><b>Line B (dashed)</b></div>
+    <div class="grp"><button class="tb" type="button" id="bTwo" aria-pressed="false"></button><button class="tb" type="button" id="bTri" aria-pressed="true"></button><button class="tb" type="button" id="bTab" aria-pressed="false"></button></div>
+    <div class="grp"><button class="tb aqua" type="button" id="bMyst"></button><button class="tb" type="button" id="bShow"></button></div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon } = MCM, MINUS = '\u2212', R = 8;
+  /* gradients are kept as a number of halves so that everything stays exact */
+  const st = { L: [{ m2: 4, c: -3 }, { m2: -2, c: 3 }], two: false, tri: true, tab: false, show: { eq: true, grad: true, icpt: true, cross: true } };
+  const h0 = MCM.hash.get(), rd = (s, i) => { const p = String(s || '').split('_').map(Number); if (p.length === 2 && p.every(Number.isInteger) && Math.abs(p[0]) <= 10 && Math.abs(p[1]) <= R) st.L[i] = { m2: p[0], c: p[1] }; }; rd(h0.a, 0); if (h0.b) { rd(h0.b, 1); st.two = true; } if (h0.q === '1') st.show = { eq: false, grad: false, icpt: false, cross: false }; if (h0.t === '1') st.tab = true;
+  const F = (a, b) => `<span class="frac"><span>${a}</span><span>${b}</span></span>`, num = v => (v < 0 ? MINUS : '') + String(+Math.abs(v).toFixed(2));
+  const half = (m2, withOne) => { const a = Math.abs(m2), s = m2 < 0 ? MINUS : ''; return a % 2 === 0 ? (a === 2 && !withOne ? s : s + a / 2) : s + F(a, 2); };      // a gradient as text: 2, -1, or a fraction over 2
+  const eq = l => { const mx = l.m2 === 0 ? '' : half(l.m2) + '<i>x</i>'; return `<i>y</i> = ${mx}${l.c === 0 ? (mx ? '' : '0') : mx ? ` ${l.c < 0 ? MINUS : '+'} ${Math.abs(l.c)}` : num(l.c)}`; };
+  const y = (l, x) => l.m2 * x / 2 + l.c, f = v => (+v).toFixed(3), gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+  /* a fraction as text: a whole number or a short decimal when it is one, otherwise a proper fraction, so crossing points are exact */
+  const rat = (n, d) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d) || 1; n /= g; d /= g; return d === 1 || 100 % d === 0 ? num(n / d) : (n < 0 ? MINUS : '') + F(Math.abs(n), d); };
+  function draw() {
+    let s = `<rect x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}" fill="#fff"/>`;
+    for (let k = -R; k <= R; k++) s += `<path d="M${k} ${-R}V${R}M${-R} ${k}H${R}" stroke="#141a3d" stroke-opacity=".2" stroke-width=".035"/>`;
+    s += `<path d="M${-R - .2} 0H${R + .7}M0 ${R + .2}V${-R - .7}" stroke="#141a3d" stroke-width=".08" stroke-linecap="round"/><path d="M${R + .7} 0l-.3 -.2v.4zM0 ${-R - .7}l-.2 .3h.4z" fill="#141a3d"/><text x="${R + 1.05}" y="0" font-size=".5" font-style="italic" style="font-family:Georgia,serif">x</text><text x="0" y="${-R - 1.05}" font-size=".5" font-style="italic" style="font-family:Georgia,serif">y</text>`;
+    for (let k = -R; k <= R; k++) if (k) s += `<text x="${k}" y=".5" font-size=".4">${num(k)}</text><text x="-.45" y="${-k}" font-size=".4">${num(k)}</text>`; s += `<text x="-.38" y=".46" font-size=".4">0</text>`;
+    s += `<clipPath id="cp"><rect x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}"/></clipPath>`;
+    const COL = ['#1d3f8a', '#b3261e'];
+    (st.two ? [0, 1] : [0]).forEach(i => { const l = st.L[i];
+      s += `<path clip-path="url(#cp)" d="M${-R - 1} ${f(-y(l, -R - 1))}L${R + 1} ${f(-y(l, R + 1))}" stroke="${COL[i]}" stroke-width=".11"${i ? ' stroke-dasharray=".35 .2"' : ''}/>`;
+      /* the gradient triangle: along 1 (or 2 for a half gradient), then up or down */
+      if (st.tri && i === 0 && l.m2 !== 0 && st.show.grad) { const run = l.m2 % 2 ? 2 : 1, rise = l.m2 * run / 2; let x0 = 0; for (const t of [0, 1, -1, 2, -2, 3, -3, -4, 4]) { const ya = y(l, t), yb = y(l, t + run); if (Math.abs(ya) <= R && Math.abs(yb) <= R && Math.abs(t + run) <= R) { x0 = t; break; } } const ya = y(l, x0);
+        s += `<path d="M${x0} ${f(-ya)}H${x0 + run}V${f(-(ya + rise))}" fill="none" stroke="#0b6b5c" stroke-width=".09" stroke-linejoin="round"/><text x="${x0 + run / 2}" y="${f(-ya + (rise > 0 ? .42 : -.42))}" font-size=".44" style="fill:#0b6b5c">${run}</text><text x="${x0 + run + .5}" y="${f(-(ya + rise / 2))}" font-size=".44" style="fill:#0b6b5c">${num(rise)}</text>`; }
+      for (let x = -R; x <= R; x++) { const v = y(l, x); if (Number.isInteger(v) && Math.abs(v) <= R) s += `<circle cx="${x}" cy="${-v}" r="${x === 0 ? .2 : .11}" fill="${x === 0 ? '#ffc93c' : COL[i]}" stroke="${COL[i]}" stroke-width=".05"/>`; } });
+    let cross = null; if (st.two) { const [a, b] = st.L; if (a.m2 !== b.m2) { const x = 2 * (b.c - a.c) / (a.m2 - b.m2); cross = [x, y(a, x)]; if (st.show.cross && Math.abs(cross[0]) <= R && Math.abs(cross[1]) <= R) s += `<circle cx="${f(cross[0])}" cy="${f(-cross[1])}" r=".26" fill="none" stroke="#141a3d" stroke-width=".09"/>`; } }
+    $('#graph').innerHTML = s;
+    const chip = (k, label, val, cls = '') => `<button type="button" class="chip ${cls}${st.show[k] ? '' : ' off'}" data-k="${k}" aria-pressed="${st.show[k]}" aria-label="${label.replace(/<[^>]+>/g, '')}${st.show[k] ? '' : ', hidden. Tap to show'}"><small>${label}</small><b>${val}</b></button>`, A = st.L[0], B = st.L[1];
+    let html = chip('eq', st.two ? 'Line A' : 'Equation', eq(A)) + (st.two ? chip('eq', 'Line B', eq(B), 'b') : '') + (st.two ? '' : chip('grad', 'Gradient', half(A.m2, true)) + chip('icpt', '<i style="font-family:Georgia,serif;text-transform:none">y</i>-intercept', num(A.c)));
+    if (st.two) html += A.m2 === B.m2 ? `<div class="chip wide">${A.c === B.c ? 'These are the same line.' : 'Parallel: the same gradient, so the lines never meet.'}</div>` : chip('cross', 'The lines cross at', `(${rat(2 * (B.c - A.c), A.m2 - B.m2)}, ${rat(A.m2 * B.c - B.m2 * A.c, A.m2 - B.m2)})`);
+    if (st.tab && !st.two) { const xs = [-2, -1, 0, 1, 2]; html += `<div class="chip wide" style="justify-items:center"><table class="tv"><tr><th><i>x</i></th>${xs.map(x => `<td>${num(x)}</td>`).join('')}</tr><tr><th><i>y</i></th>${xs.map(x => `<td>${st.show.eq ? num(y(A, x)) : ''}</td>`).join('')}</tr></table></div>`; }
+    $('#readout').innerHTML = html;
+    const row = (i, k, label, val) => `<div class="ctlrow"><span>${label}</span><span class="v">${val}</span><button class="tb" type="button" data-l="${i}" data-k="${k}" data-d="-1" aria-label="${label} down">${icon('minus')}</button><button class="tb go" type="button" data-l="${i}" data-k="${k}" data-d="1" aria-label="${label} up">${icon('plus')}</button></div>`;
+    [['#la', 0, 'Line A (solid)'], ['#lb', 1, 'Line B (dashed)']].forEach(([id, i, name]) => { const l = st.L[i], hid = !st.show.eq; $(id).innerHTML = `<b>${name}</b>` + row(i, 'm2', 'Gradient', hid ? '?' : half(l.m2, true)) + row(i, 'c', 'Intercept', hid ? '?' : num(l.c)); });
+    $('#lb').hidden = !st.two; $('#bTwo').setAttribute('aria-pressed', st.two); $('#bTri').setAttribute('aria-pressed', st.tri); $('#bTab').setAttribute('aria-pressed', st.tab); $('#bTab').disabled = st.two;
+    const any = Object.values(st.show).some(Boolean); $('#bShow').innerHTML = icon(any ? 'eyeoff' : 'eye') + `<span class="t">${any ? 'Hide the answers' : 'Show the answers'}</span>`;
+    MCM.hash.set({ a: A.m2 + '_' + A.c, b: st.two ? B.m2 + '_' + B.c : '', t: st.tab ? 1 : '' });
+  }
+  $('.tray').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; const l = st.L[+b.dataset.l], k = b.dataset.k; l[k] = MCM.clamp(l[k] + +b.dataset.d, k === 'm2' ? -10 : -R, k === 'm2' ? 10 : R); draw(); });
+  $('#readout').addEventListener('click', e => { const c = e.target.closest('.chip[data-k]'); if (c) { st.show[c.dataset.k] = !st.show[c.dataset.k]; draw(); } });
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  btn('bTwo', 'copy', 'Second line', () => { st.two = !st.two; draw(); });
+  btn('bTri', 'flip', 'Gradient triangle', () => { st.tri = !st.tri; draw(); });
+  btn('bTab', 'grid', 'Table of values', () => { st.tab = !st.tab; draw(); });
+  btn('bMyst', 'q', 'Mystery line', () => { const pick = not => { let l; do l = { m2: [-6, -4, -3, -2, -1, 1, 2, 3, 4, 6][rnd(0, 9)], c: rnd(-5, 5) }; while (not && (l.m2 === not.m2)); return l; };
+    if (st.two) { /* two lines that cross at a whole-number point on the grid */ let a, b, x, t = 0; do { a = pick(); b = pick(a); x = 2 * (b.c - a.c) / (a.m2 - b.m2); t++; } while (t < 500 && !(Number.isInteger(x) && Number.isInteger(y(a, x)) && Math.abs(x) <= 6 && Math.abs(y(a, x)) <= 6)); st.L = [a, b]; st.show = { eq: true, grad: true, icpt: true, cross: false }; }
+    else { let l; do l = pick(); while (l.m2 === st.L[0].m2 && l.c === st.L[0].c); st.L[0] = l; st.show = { eq: false, grad: false, icpt: false, cross: false }; } draw(); });
+  $('#bShow').addEventListener('click', () => { const any = Object.values(st.show).some(Boolean); st.show = { eq: !any, grad: !any, icpt: !any, cross: !any }; draw(); });
+  MCM.bar({
+    title: 'Straight line graphs', print: true, link: () => location.href + (Object.values(st.show).some(Boolean) ? '' : '&q=1'), linkWhat: 'this graph',
+    help: `<p>The line <i>y</i> = <i>mx</i> + <i>c</i>, with buttons to change the gradient <i>m</i> and the intercept <i>c</i>.</p>
+      <h3>One line</h3><ul><li>Press <b>+</b> and <b>${MINUS}</b> beside <b>Gradient</b> and <b>Intercept</b> and watch the line move. Gradients go up in halves.</li><li>The yellow dot is where the line crosses the <i>y</i>-axis. The <b>gradient triangle</b> shows how far the line goes up or down for each step along.</li><li>The boxes underneath give the equation, the gradient and the intercept. <b>Tap a box</b> to hide or show it.</li><li><b>Table of values</b> adds a table for <i>x</i> from ${MINUS}2 to 2.</li><li><b>Mystery line</b> draws a line and hides everything, so the class has to find its equation. The gradient triangle stays hidden until you show the gradient.</li></ul>
+      <h3>Two lines</h3><ul><li><b>Second line</b> adds a dashed line with its own gradient and intercept, and marks where the two cross: the solution of the pair of simultaneous equations.</li><li>Give both the same gradient to show parallel lines.</li><li>With two lines showing, <b>Mystery line</b> sets a pair that cross at a whole-number point and hides the crossing point for the class to read off or work out.</li></ul>
+      <p>Print gives the graph in black and white, with the second line dashed. The link button copies a link to this exact graph.</p>`
+  });
+  window.__test = { st, eq, y, draw, half, rat };
+  draw();
+}
+</script>
+</body>
+</html>

@@ -18,6 +18,7 @@ GitHub Pages serves the files in this repository exactly as they are.
 | `clock/` | A teaching clock with geared hands, the time in words and digital, time passed, and Roman numerals |
 | `chart-maker/` | Bar charts, pictograms, line graphs and tally charts from typed numbers, with questions |
 | `column-methods/` | Column addition and subtraction, short multiplication and short division, stepped and explained |
+| `line-graphs/` | y = mx + c explorer with a gradient triangle, table of values, a second line and mystery lines |
 | `venn/` | A Venn diagram for sorting numbers by two rules, with mystery rules to work out |
 | `factor-tree/` | An interactive factor tree with index form, and two trees for HCF and LCM |
 | `money/` | UK coins and notes with totals, amounts to make, change and fewest coins |
