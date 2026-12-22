@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chance lab: dice, coins and spinners | Mr Campbell Maths</title>
+<meta name="description" content="Free dice, coins and spinners for probability lessons: run 1, 10 or 100 trials, watch the bar chart grow, and compare the results with what theory expects. Make your own spinner. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .stage.cl { grid-template-rows: minmax(0, 1fr) auto; }
+  .two { display: grid; grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr); gap: .6rem; min-height: 0; }
+  .dev { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+  .show { display: flex; align-items: center; justify-content: center; gap: 4%; padding: .8rem; min-height: 0; flex-wrap: wrap; align-content: center; }
+  .show svg { width: min(42%, 11rem); height: auto; max-height: 100%; }
+  .show svg.spin { width: min(86%, 100%); max-height: 100%; }
+  .show .roll { animation: wobble .35s; } .show .flip { animation: pop .35s; }
+  .show .wheel { transition: transform 1s cubic-bezier(.15, .8, .25, 1); transform-origin: 0 0; }
+  .dev .last { border-top: .14rem solid #0a0e2733; background: #fff; padding: .45rem .7rem; text-align: center; font-family: var(--display); font-size: clamp(1.2rem, 3.4vh, 2rem); color: var(--line); line-height: 1.15; }
+  .dev .last small { display: block; font-family: var(--body); font-size: .8rem; font-weight: 600; color: #4a5285; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .res { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+  .res h2 { font-family: var(--display); font-weight: 400; font-size: 1.15rem; padding: .5rem .8rem; border-bottom: .12rem solid #0a0e2722; display: flex; justify-content: space-between; gap: 1rem; }
+  .chart { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1.5%; padding: .8rem .8rem .3rem; min-height: 0; align-items: end; overflow-x: auto; overflow-y: hidden; }
+  .chart.many { grid-auto-columns: minmax(1.9rem, 1fr); gap: .25rem; } .chart.many .n { font-size: .85rem; } .chart.many .n small { font-size: .6rem; } .chart.many .lb { font-size: .95rem; } .chart.many .lb small { font-size: .58rem; }
+  .col { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; min-height: 0; text-align: center; color: var(--line); }
+  .col .n { font-family: var(--display); font-size: clamp(.8rem, 2.2vh, 1.3rem); line-height: 1.1; } .col .n small { display: block; font-family: var(--body); font-size: .68em; font-weight: 700; color: #4a5285; }
+  .col .cb { position: relative; min-height: 0; margin-top: .2rem; }
+  .col .cb i { position: absolute; left: 12%; right: 12%; bottom: 0; background: var(--aqua); border: .14rem solid var(--line); border-bottom: 0; border-radius: .35rem .35rem 0 0; transition: height .25s; min-height: 0; }
+  .col .cb i.zero { border: 0; }
+  .col .cb em { position: absolute; left: 0; right: 0; border-top: .2rem dashed #c62828; transition: bottom .25s; }
+  .col .lb { border-top: .16rem solid var(--line); padding-top: .2rem; font-family: var(--display); font-size: clamp(.9rem, 2.6vh, 1.5rem); line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .col .lb small { display: block; font-family: var(--body); font-size: .62em; font-weight: 700; color: #c62828; min-height: 1.2em; }
+  .res .sumry { padding: .4rem .8rem .55rem; font-weight: 600; color: #2b3270; font-size: .95rem; line-height: 1.35; text-align: center; }
+  .tray .inp.sp { width: 11rem; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .two { grid-template-columns: 1fr; } .show { height: 11rem; } .chart { height: 15rem; } }
+  @media print { .two { display: block; } .show { height: 60mm; } .chart { height: 90mm; } .col .cb i { background: #ccc; -webkit-print-color-adjust: exact; print-color-adjust: exact; border-color: #000; } .col .cb em { border-color: #000; } .col .lb small, .col .n small, .res .sumry, .dev .last small { color: #000; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage cl">
+  <div class="two">
+    <section class="paper dev"><div class="show" id="show"></div><div class="last" id="last" aria-live="polite"></div></section>
+    <section class="paper res"><h2><span id="rt">Results</span><span id="trials"></span></h2><div class="chart" id="chart"></div><div class="sumry" id="sumry"></div></section>
+  </div>
+  <div class="paper tray no-print">
+    <div class="grp"><select class="sel" id="exp" aria-label="Experiment"></select><input class="inp sp" id="labels" autocomplete="off" spellcheck="false" aria-label="What is written on the spinner, separated by commas" hidden></div>
+    <div class="grp"><button class="btn btn-go" type="button" id="b1">Once</button><button class="tb go" type="button" id="b10">&times;10</button><button class="tb go" type="button" id="b100">&times;100</button></div>
+    <div class="grp"><button class="tb" type="button" id="bExp" aria-pressed="false"></button><button class="tb red" type="button" id="bReset"></button></div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM, D6 = [1, 2, 3, 4, 5, 6], HT = ['H', 'T'];
+  /* each experiment: the things that are thrown, how one throw of them becomes a result, and what to call it */
+  const EXPS = {
+    d1: { name: 'One dice', parts: [D6], out: v => v[0], verb: 'Roll', what: 'Score' },
+    d2: { name: 'Two dice: the total', parts: [D6, D6], out: v => v[0] + v[1], verb: 'Roll', what: 'Total' },
+    dd: { name: 'Two dice: the difference', parts: [D6, D6], out: v => Math.abs(v[0] - v[1]), verb: 'Roll', what: 'Difference' },
+    dp: { name: 'Two dice: the product', parts: [D6, D6], out: v => v[0] * v[1], verb: 'Roll', what: 'Product' },
+    c1: { name: 'One coin', parts: [HT], out: v => v[0] === 'H' ? 'Heads' : 'Tails', verb: 'Flip', what: 'Result', order: ['Heads', 'Tails'] },
+    c2: { name: 'Two coins: how many heads', parts: [HT, HT], out: v => v.filter(c => c === 'H').length, verb: 'Flip', what: 'Heads' },
+    c3: { name: 'Three coins: how many heads', parts: [HT, HT, HT], out: v => v.filter(c => c === 'H').length, verb: 'Flip', what: 'Heads' },
+    sp: { name: 'A spinner you design', parts: [[]], out: v => v[0], verb: 'Spin', what: 'Result' }
+  };
+  const st = Object.assign({ exp: 'd2', labels: 'Red, Red, Blue, Green', expected: false }, MCM.store.get('chance', {})); if (!EXPS[st.exp]) st.exp = 'd2';
+  const h0 = MCM.hash.get(); if (EXPS[h0.e]) st.exp = h0.e; if (h0.s) st.labels = h0.s.slice(0, 120);
+  let counts = {}, n = 0, recent = [], lastThrow = null, model = null, turn = 0;
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  const spinnerLabels = () => { const ls = st.labels.split(',').map(s => s.trim().slice(0, 10)).filter(Boolean).slice(0, 12); return ls.length >= 2 ? ls : ['1', '2', '3', '4']; };
+  /* every equally likely way the experiment can come out, counted up to give the theory */
+  function build() {
+    const e = EXPS[st.exp], parts = st.exp === 'sp' ? [spinnerLabels()] : e.parts; let combos = [[]]; parts.forEach(p => { combos = combos.flatMap(c => p.map(v => [...c, v])); });
+    const ways = {}; combos.forEach(c => { const o = String(e.out(c)); ways[o] = (ways[o] || 0) + 1; });
+    let outcomes = e.order || Object.keys(ways); if (!e.order) outcomes = outcomes.every(o => /^\d+$/.test(o)) ? outcomes.sort((a, b) => a - b) : [...new Set(combos.map(c => String(e.out(c))))];
+    model = { e, parts, total: combos.length, ways, outcomes }; counts = {}; n = 0; recent = []; lastThrow = null;
+  }
+  const frac = (a, b) => { const g = gcd(a, b); return `${a / g}/${b / g}`; };
+  const PIP = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]] };
+  const dice = (v, i) => `<svg viewBox="0 0 100 100" class="roll" style="animation-delay:${i * .05}s" role="img" aria-label="Dice showing ${v}"><rect x="6" y="6" width="88" height="88" rx="18" fill="${i ? '#ffe9a8' : '#fff'}" stroke="#141a3d" stroke-width="6"/>${PIP[v].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="8.5" fill="#141a3d"/>`).join('')}</svg>`;
+  const coin = (v, i) => `<svg viewBox="0 0 100 100" class="flip" style="animation-delay:${i * .05}s" role="img" aria-label="${v === 'H' ? 'Heads' : 'Tails'}"><circle cx="50" cy="50" r="44" fill="${v === 'H' ? '#ffc93c' : '#d9dce8'}" stroke="#141a3d" stroke-width="6"/><circle cx="50" cy="50" r="34" fill="none" stroke="#141a3d" stroke-width="2" stroke-dasharray="3 5"/><text x="50" y="66" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="44" fill="#141a3d">${v}</text></svg>`;
+  const TINT = ['#ffc93c', '#8fc0ff', '#7fe3d0', '#ff9a8a', '#c9a8ff', '#ffd0e6', '#e2edc2', '#fff'];
+  function spinner(idx) {
+    const ls = model.parts[0], k = ls.length, kinds = [...new Set(ls)], step = 360 / k; if (idx != null) turn = Math.ceil((turn + 720) / 360) * 360 - (idx + .5) * step;
+    const P = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`; };
+    const secs = ls.map((l, i) => `<path d="M0 0L${P(i * step, 90)}A90 90 0 0 1 ${P((i + 1) * step, 90)}Z" fill="${TINT[kinds.indexOf(l) % TINT.length]}" stroke="#141a3d" stroke-width="3" stroke-linejoin="round"/><text transform="rotate(${(i + .5) * step}) translate(0 -${k > 8 ? 66 : 60})" text-anchor="middle" dominant-baseline="central" font-family="Lilita One, sans-serif" font-size="${Math.max(9, Math.min(20, 150 / k, 110 / Math.max(3, l.length)))}" fill="#141a3d">${esc(l)}</text>`).join('');
+    return `<svg viewBox="-104 -112 208 216" class="spin" role="img" aria-label="Spinner"><g class="wheel" style="transform:rotate(${turn}deg)">${secs}<circle r="9" fill="#141a3d"/></g><path d="M-11 -110h22L0 -84z" fill="#e5383b" stroke="#141a3d" stroke-width="3" stroke-linejoin="round"/></svg>`;
+  }
+  function throwOnce() { const vals = model.parts.map(p => p[Math.floor(Math.random() * p.length)]), o = String(model.e.out(vals)); counts[o] = (counts[o] || 0) + 1; n++; recent.push(o); if (recent.length > 24) recent.shift(); return vals; }
+  function go(times) {
+    let vals; for (let i = 0; i < times; i++) vals = throwOnce(); lastThrow = vals;
+    if (st.exp === 'sp') { const ls = model.parts[0], hits = ls.map((l, i) => l === vals[0] ? i : -1).filter(i => i >= 0); $('#show').innerHTML = $('#show').innerHTML || spinner(null); const idx = hits[Math.floor(Math.random() * hits.length)]; spinner(idx); const w = $('#show .wheel'); if (w) { if (times > 1) w.style.transition = 'none'; w.style.transform = `rotate(${turn}deg)`; if (times > 1) { void w.getBoundingClientRect(); w.style.transition = ''; } } }
+    draw(true);
+  }
+  function draw(keepSpinner) {
+    const e = model.e;
+    if (st.exp === 'sp') { if (!keepSpinner || !$('#show .wheel')) $('#show').innerHTML = spinner(null); } else $('#show').innerHTML = lastThrow ? lastThrow.map((v, i) => e.parts[0] === HT ? coin(v, i) : dice(v, i)).join('') : e.parts.map((p, i) => p === HT ? coin('H', i) : dice(i ? 5 : 3, i)).join('').replace(/class="(roll|flip)"/g, 'style="opacity:.35"');
+    $('#last').innerHTML = lastThrow ? `${e.what}: ${esc(String(e.out(lastThrow)))}<small>Last few: ${recent.slice(-14).map(esc).join(', ')}</small>` : `<small style="font-size:.95rem">Predict first: which result will come up most?</small>`;
+    const max = Math.max(1, ...model.outcomes.map(o => Math.max(counts[o] || 0, st.expected ? n * model.ways[o] / model.total : 0)));
+    $('#chart').classList.toggle('many', model.outcomes.length > 12); $('#chart').innerHTML = model.outcomes.map(o => { const c = counts[o] || 0, ex = n * model.ways[o] / model.total;
+      return `<div class="col"><div class="n">${c}<small>${n ? (c / n * 100).toFixed(n >= 100 ? 1 : 0) + '%' : '&nbsp;'}</small></div><div class="cb"><i class="${c ? '' : 'zero'}" style="height:${c / max * 100}%"></i>${st.expected && n ? `<em style="bottom:${ex / max * 100}%"></em>` : ''}</div><div class="lb" title="${esc(o)}">${esc(o)}<small>${st.expected ? frac(model.ways[o], model.total) : ''}</small></div></div>`; }).join('');
+    $('#rt').textContent = e.what === 'Result' || e.what === 'Score' ? 'Results' : `${e.what}s`; $('#trials').textContent = n ? `${n.toLocaleString('en-GB')} ${n === 1 ? 'trial' : 'trials'}` : '';
+    const top = model.outcomes.filter(o => (counts[o] || 0) === Math.max(...model.outcomes.map(q => counts[q] || 0)));
+    $('#sumry').innerHTML = !n ? 'Each bar shows how many times a result has come up, with its share of all the trials underneath the count.' : (top.length === 1 ? `Most common so far: <b>${esc(top[0])}</b>, ${counts[top[0]]} out of ${n}.` : `Joint most common so far: <b>${top.map(esc).join(', ')}</b>.`) + (st.expected ? ' The dashed lines show how many of each the theory expects, with the theoretical probability written under each result.' : '');
+    $('#exp').value = st.exp; $('#labels').hidden = st.exp !== 'sp'; if (document.activeElement !== $('#labels')) $('#labels').value = st.labels; $('#b1').textContent = `${e.verb} once`; $('#bExp').setAttribute('aria-pressed', st.expected);
+    MCM.store.set('chance', { exp: st.exp, labels: st.labels, expected: st.expected }); MCM.hash.set({ e: st.exp, s: st.exp === 'sp' ? st.labels : '' });
+  }
+  $('#exp').innerHTML = Object.entries(EXPS).map(([k, e]) => `<option value="${k}">${e.name}</option>`).join('');
+  $('#exp').addEventListener('change', e => { st.exp = e.target.value; build(); draw(); });
+  $('#labels').addEventListener('change', e => { st.labels = e.target.value; if (st.labels.split(',').filter(s => s.trim()).length < 2) toast('Type at least two things, with commas between them: 1, 1, 2, 3'); build(); draw(); });
+  $('#b1').addEventListener('click', () => go(1)); $('#b10').addEventListener('click', () => go(10)); $('#b100').addEventListener('click', () => go(100));
+  $('#bExp').innerHTML = icon('eye') + '<span class="t">What theory expects</span>'; $('#bExp').addEventListener('click', () => { st.expected = !st.expected; draw(true); });
+  $('#bReset').innerHTML = icon('refresh') + '<span class="t">Start again</span>'; $('#bReset').addEventListener('click', () => { build(); draw(); });
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select, button') || document.querySelector('.sheet-bg')) return; if (e.key === ' ') { e.preventDefault(); go(1); } });
+  MCM.bar({
+    title: 'Chance lab', print: true, link: () => location.href, linkWhat: 'this experiment',
+    help: `<p>Dice, coins and spinners that keep count for you, for comparing what happens with what theory says should happen.</p>
+      <h3>Running an experiment</h3><ul><li>Choose an experiment, ask the class to predict, then press <b>Once</b> (or the space bar), <b>${'\u00d7'}10</b> or <b>${'\u00d7'}100</b>.</li><li>Each bar counts one result and shows its share of the trials so far, which is the relative frequency.</li><li>Run 10 trials a few times and the chart looks different each time. Run 1,000 and it settles down. That is the point to draw out.</li></ul>
+      <h3>What theory expects</h3><ul><li>This button adds the theoretical probability under each result, as a fraction, and a dashed line showing how many you would expect after this many trials.</li><li>For two dice, ask why 7 is the most likely total before showing it.</li></ul>
+      <h3>Your own spinner</h3><ul><li>Choose <b>A spinner you design</b> and type what goes on it, with commas between: <b>Red, Red, Blue, Green</b> or <b>1, 1, 2, 3</b>. Writing something twice gives it two sections, so it is twice as likely.</li></ul>
+      <p>Nothing here is rigged: every throw is random. Print gives the chart in black and white, and the link button copies a link to this experiment.</p>`
+  });
+  window.__test = { st, get model() { return model; }, get counts() { return counts; }, get n() { return n; }, go, build, draw, frac, EXPS };
+  build(); draw();
+}
+</script>
+</body>
+</html>

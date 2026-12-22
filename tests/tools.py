@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -347,6 +347,17 @@ async def main():
         await pg.click('#bTimer'); await pg.click('#bMake'); await pg.evaluate("(()=>{const t=window.__test; t.st.T = 720 + t.st.task.t; t.draw();})()"); check('Got it' in await text('.note'), 'Time to make ticks when the hands are right')
         await pg.click('#bRead'); check(await count('.chip.off') == 3, 'Time to read hides all three boxes'); await pg.click('.chip[data-k=words]'); check(await count('.chip.off') == 2, 'tapping a box shows it')
 
+        print('Chance lab')
+        await pg.goto(BASE + 'chance-lab/#e=d2'); await pg.wait_for_timeout(400)
+        res = await pg.evaluate("""(()=>{ const t=window.__test, bad=[], th={}; for (const k of Object.keys(t.EXPS)) { t.st.exp=k; t.build(); const m=t.model; if (m.outcomes.reduce((s,o)=>s+m.ways[o],0)!==m.total) bad.push(k+' ways'); th[k]=m.outcomes.map(o=>o+'='+t.frac(m.ways[o],m.total)).join(' '); t.go(12000); m.outcomes.forEach(o=>{ if(Math.abs((t.counts[o]||0)/t.n - m.ways[o]/m.total)>.02) bad.push(k+' '+o); }); } t.st.exp='d2'; t.build(); t.draw(); return [bad, th.d2, th.c3, th.dd]; })()""")
+        check(not res[0], 'eight experiments: 12,000 trials of each land within 2% of the theory' + ('' if not res[0] else ': ' + str(res[0])))
+        check(res[1] == '2=1/36 3=1/18 4=1/12 5=1/9 6=5/36 7=1/6 8=5/36 9=1/9 10=1/12 11=1/18 12=1/36' and res[2] == '0=1/8 1=3/8 2=3/8 3=1/8' and res[3] == '0=1/6 1=5/18 2=2/9 3=1/6 4=1/9 5=1/18', 'the theoretical probabilities are right for two dice and three coins')
+        await pg.click('#b1'); await pg.click('#b10'); await pg.click('#b100'); check('111 trials' in await text('#trials') and await count('.col') == 11, 'Once, x10 and x100 add up to 111 trials across 11 totals')
+        await pg.click('#bExp'); check(await count('.col .cb em') == 11, 'What theory expects adds a line to every bar')
+        await pg.select_option('#exp', 'sp'); await pg.fill('#labels', '1, 1, 2, 3, 3, 3'); await pg.press('#labels', 'Enter'); await pg.locator('#labels').blur(); await pg.wait_for_timeout(150)
+        ok = await pg.evaluate("""(()=>{ const t=window.__test; let good=0; for(let i=0;i<30;i++){ t.go(1); const deg=parseFloat(document.querySelector('#show .wheel').style.transform.match(/rotate\\(([-\\d.]+)deg/)[1]), ls=t.model.parts[0], at=(((-deg)%360)+360)%360; if (ls[Math.floor(at/(360/ls.length))]===document.querySelector('#last').firstChild.textContent.replace('Result: ','')) good++; } return [good, t.model.outcomes.map(o=>o+'='+t.frac(t.model.ways[o],t.model.total)).join(' ')] })()""")
+        check(ok == [30, '1=1/3 2=1/6 3=1/2'], 'a home-made spinner has the right chances and always stops on the result it shows')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -359,7 +370,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 35, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 36, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))
