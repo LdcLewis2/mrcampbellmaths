@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bronze, Silver, Gold | Mr Campbell Maths</title>
 <meta name="description" content="Three levels of practice questions side by side on any maths topic, with answers one tap away and a one-page print. Free, no login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .stage.tl { grid-template-rows: auto minmax(0, 1fr); }
   .top { display: flex; align-items: center; gap: .5rem .7rem; padding: .45rem .7rem; flex-wrap: wrap; }
   .top .sel { flex: 1 1 14rem; font-family: var(--display); font-size: 1.1rem; }
-  .top .code { font-family: var(--display); font-size: 1.2rem; letter-spacing: .12em; width: 6.2rem; text-align: center; text-transform: uppercase; }
+  .top .code { font-family: var(--display); font-size: 1.2rem; letter-spacing: .12em; width: 7.2rem; text-align: center; text-transform: uppercase; }
   .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; min-height: 0; }
   .col { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; overflow: hidden; }
   .col header { display: flex; align-items: center; gap: .5rem; padding: .45rem .6rem; border-bottom: .14rem solid var(--line); background: var(--m); min-width: 0; }
@@ -23,10 +23,10 @@
   .rows { display: grid; grid-auto-rows: minmax(0, 1fr); min-height: 0; }
   .r { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .5rem; padding: .2rem .6rem; border-bottom: .1rem solid #0a0e2722; min-height: 0; cursor: pointer; text-align: left; background: none; border-left: 0; border-right: 0; border-top: 0; color: var(--line); width: 100%; overflow: hidden; }
   .r:last-child { border-bottom: 0; }
-  .r > b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: #4a5285; min-width: 1.4rem; }
+  .r > b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: #5a606b; min-width: 1.4rem; }
   .r .cell { min-height: 0; max-height: 100%; overflow: hidden; align-self: stretch; display: grid; align-content: center; font-family: var(--display); line-height: 1.2; }
   .r .cell.wordy { font-family: var(--body); font-weight: 600; line-height: 1.3; }
-  .r .ins { font-family: var(--body); font-size: max(.5em, .75rem); font-weight: 600; color: #4a5285; display: block; }
+  .r .ins { font-family: var(--body); font-size: max(.5em, .75rem); font-weight: 600; color: #5a606b; display: block; }
   .r .ans { color: #0b6b3a; display: block; font-size: .8em; margin-top: .1em; }
   .r .ans::before { content: "\2192\00a0"; opacity: .5; }
   .r.open { background: #eafaf1; }

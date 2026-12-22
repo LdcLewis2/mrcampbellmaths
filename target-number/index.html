@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Target Number | Mr Campbell Maths</title>
 <meta name="description" content="A free target-number game for maths lessons: combine the number tiles to hit the target, at three levels, with a solver that shows a way to do it. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .stage.tn { grid-template-rows: auto minmax(0, 1fr) auto; }
   .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
@@ -15,21 +15,21 @@
   .play { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: .6rem; min-height: 0; }
   .main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .5rem; padding: .7rem; min-height: 0; justify-items: center; }
   .target { background: var(--line); color: var(--yellow); font-family: var(--display); font-size: clamp(3rem, 13vh, 8rem); line-height: 1; padding: .12em .5em; border-radius: .25em; border: .06em solid var(--yellow); letter-spacing: .04em; min-width: 3.2ch; text-align: center; }
-  .target small { display: block; font-family: var(--body); font-size: .16em; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; margin-bottom: .2em; }
+  .target small { display: block; letter-spacing: 0; font-family: var(--body); font-size: .16em; color: #c3c8d1; margin-bottom: .2em; }
   .tiles { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; align-content: center; min-height: 0; }
-  .tile-n { min-width: clamp(3.4rem, 10vw, 7.5rem); height: clamp(3.4rem, 15vh, 7.5rem); padding: 0 .4em; border: .2rem solid var(--line); border-radius: 1rem; background: #fff; color: var(--line); font-family: var(--display); font-size: clamp(1.6rem, 7vh, 3.6rem); box-shadow: 0 .4rem 0 var(--line); }
+  .tile-n { min-width: clamp(3.4rem, 10vw, 7.5rem); height: clamp(3.4rem, 15vh, 7.5rem); padding: 0 .4em; border: .2rem solid var(--line); border-radius: 1rem; background: #fff; color: var(--line); font-family: var(--display); font-size: clamp(1.6rem, 7vh, 3.6rem);  }
   .tile-n.made { background: #d9f7ef; }
-  .tile-n.on { background: var(--yellow); transform: translateY(-.3rem); box-shadow: 0 .7rem 0 var(--line); }
+  .tile-n.on { background: var(--yellow); transform: translateY(-.3rem); box-shadow: 0 .45rem .9rem #00000033; }
   .tile-n.hit { background: var(--green); color: #fff; animation: pulse .5s 4 alternate; }
   .ops { display: flex; gap: .6rem; justify-content: center; }
-  .ops button { width: clamp(3.2rem, 9vh, 5rem); height: clamp(3.2rem, 9vh, 5rem); border-radius: 50%; border: .18rem solid var(--line); background: var(--aqua); color: var(--line); font-family: var(--display); font-size: clamp(1.6rem, 5vh, 2.8rem); line-height: 1; box-shadow: 0 .3rem 0 var(--line); padding: 0; }
+  .ops button { width: clamp(3.2rem, 9vh, 5rem); height: clamp(3.2rem, 9vh, 5rem); border-radius: 50%; border: .18rem solid var(--line); background: var(--aqua); color: var(--line); font-family: var(--display); font-size: clamp(1.6rem, 5vh, 2.8rem); line-height: 1;  padding: 0; }
   .ops button.on { background: var(--line); color: var(--paper); }
   .ops button:disabled { opacity: .35; }
   .side { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
   .side h2 { font-family: var(--display); font-weight: 400; font-size: 1.2rem; padding: .5rem .8rem; border-bottom: .12rem solid #0a0e2722; }
   .lines { padding: .5rem .8rem; overflow: auto; font-family: var(--display); font-size: clamp(1.2rem, 3.4vh, 2rem); line-height: 1.5; }
   .lines .sol { color: #0b6b3a; }
-  .lines p { font-family: var(--body); font-size: .9rem; font-weight: 600; color: #4a5285; line-height: 1.4; }
+  .lines p { font-family: var(--body); font-size: .9rem; font-weight: 600; color: #5a606b; line-height: 1.4; }
   .msg { padding: .5rem .8rem; background: #fff; border-top: .12rem solid #0a0e2722; font-weight: 700; min-height: 2.6rem; }
   @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .play { grid-template-columns: 1fr; } .top .t { display: none; } .lines { min-height: 6rem; } }
 </style>

@@ -5,27 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loop cards maker | Mr Campbell Maths</title>
 <meta name="description" content="Make a free set of maths loop cards (I have, who has) on any topic, sized to your class, with a teacher's answer list and a stopwatch to beat. Print eight to a page. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .stage.lc { display: grid; gap: .7rem; align-content: start; max-width: 96rem; margin: 0 auto; width: 100%; }
   .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .5rem .7rem; flex-wrap: wrap; }
   .top .skills { flex: 1 1 14rem; min-width: 0; font-size: .9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .top .code { font-family: var(--display); font-size: 1.15rem; letter-spacing: .12em; width: 6.2rem; text-align: center; text-transform: uppercase; }
+  .top .code { font-family: var(--display); font-size: 1.15rem; letter-spacing: .12em; width: 7.2rem; text-align: center; text-transform: uppercase; }
   .watch { display: flex; align-items: center; gap: .6rem; padding: .45rem .8rem; flex-wrap: wrap; }
   .watch .t { font-family: var(--display); font-size: 2rem; color: var(--line); min-width: 5.5rem; text-align: center; font-variant-numeric: tabular-nums; line-height: 1; }
   .watch .best { font-weight: 700; color: #2b3270; }
-  .watch p { flex: 1 1 16rem; font-size: .9rem; font-weight: 600; color: #4a5285; line-height: 1.35; }
+  .watch p { flex: 1 1 16rem; font-size: .9rem; font-weight: 600; color: #5a606b; line-height: 1.35; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: .7rem; }
-  .card { background: var(--paper); color: var(--line); border: .16rem solid var(--line); border-radius: .9rem; box-shadow: .22rem .22rem 0 #0a0e27; display: grid; grid-template-rows: 1fr 1fr; min-height: 11.5rem; overflow: hidden; position: relative; }
+  .card { background: var(--paper); color: var(--line); border: .16rem solid var(--line); border-radius: .9rem;  display: grid; grid-template-rows: 1fr 1fr; min-height: 11.5rem; overflow: hidden; position: relative; }
   .card > div { display: grid; align-content: center; justify-items: center; text-align: center; padding: .45rem .7rem; gap: .1rem; min-width: 0; }
   .card > div + div { border-top: .14rem dashed #0a0e2766; background: #fff; }
-  .card small { font-size: .78rem; font-weight: 700; color: #4a5285; text-transform: uppercase; letter-spacing: .04em; }
+  .card small { font-size: .78rem; font-weight: 700; color: #5a606b; }
   .card b { font-family: var(--display); font-weight: 400; line-height: 1.15; font-size: 1.9rem; max-width: 100%; overflow-wrap: anywhere; }
   .card b.s2 { font-size: 1.4rem; } .card b.s3 { font-family: var(--body); font-weight: 700; font-size: 1.02rem; line-height: 1.25; }
   .card .ins { font-size: .85rem; font-weight: 600; }
-  .card .no { position: absolute; left: .5rem; top: .35rem; font-size: .7rem; font-weight: 700; color: #4a5285; }
+  .card .no { position: absolute; left: .5rem; top: .35rem; font-size: .7rem; font-weight: 700; color: #5a606b; }
   .card .st { position: absolute; right: .45rem; top: .35rem; font-size: .72rem; font-weight: 800; background: var(--yellow); border: .1rem solid var(--line); border-radius: 1rem; padding: .05rem .5rem; }
   .card i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08em; }
   .key { display: none; }

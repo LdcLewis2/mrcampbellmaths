@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Higher or Lower | Mr Campbell Maths</title>
 <meta name="description" content="A free probability game for maths lessons: before guessing whether the next card is higher or lower, every pupil works out the probability. Shown as a fraction, decimal and percentage. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .stage.hl { grid-template-rows: auto minmax(0, 1fr); }
   .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
@@ -16,7 +16,7 @@
   .streak { font-family: var(--display); font-size: clamp(1.2rem, 3.4vh, 1.9rem); }
   .streak b { font-weight: 400; background: var(--yellow); border: .1em solid var(--line); border-radius: .3em; padding: 0 .35em; }
   .cards { display: flex; gap: clamp(.6rem, 3vw, 2rem); align-items: center; justify-content: center; min-height: 0; height: 100%; }
-  .card { height: min(100%, 22rem); aspect-ratio: 5 / 7; border: .3rem solid var(--line); border-radius: 1.2rem; background: #fff; display: grid; place-items: center; font-family: var(--display); font-size: clamp(3rem, 20vh, 9rem); line-height: 1; color: var(--line); box-shadow: 0 .5rem 0 var(--line); min-width: 0; }
+  .card { height: min(100%, 22rem); aspect-ratio: 5 / 7; border: .3rem solid var(--line); border-radius: 1.2rem; background: #fff; display: grid; place-items: center; font-family: var(--display); font-size: clamp(3rem, 20vh, 9rem); line-height: 1; color: var(--line); box-shadow: 0 .3rem .9rem #00000022; min-width: 0; }
   .card.back { background: repeating-linear-gradient(45deg, #3d8bff 0 1rem, #2f6fd6 1rem 2rem); color: #fff; }
   .card.good { background: #d9f7e6; animation: pop .35s; } .card.bad { background: #ffd9da; animation: wobble .25s 2; }
   .choose { display: flex; gap: .7rem; flex-wrap: wrap; justify-content: center; align-items: center; min-height: 3.6rem; }
@@ -24,7 +24,7 @@
   .side h2 { font-family: var(--display); font-weight: 400; font-size: 1.2rem; padding: .5rem .8rem; border-bottom: .12rem solid #0a0e2722; }
   .prob { padding: .7rem .8rem; background: #fff; border-bottom: .12rem solid #0a0e2722; display: grid; gap: .5rem; }
   .prob .line { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; font-family: var(--display); font-size: clamp(1.15rem, 3.2vh, 1.8rem); line-height: 1.2; }
-  .prob .line small { font-family: var(--body); font-size: .55em; font-weight: 700; color: #4a5285; min-width: 5.2em; }
+  .prob .line small { font-family: var(--body); font-size: .55em; font-weight: 700; color: #5a606b; min-width: 5.2em; }
   .prob p { font-weight: 600; color: #2b3270; line-height: 1.4; }
   .left { padding: .7rem .8rem; overflow: auto; }
   .left .lab { display: block; margin-bottom: .4rem; }
@@ -72,9 +72,9 @@
     const c = counts(), best = MCM.store.get('higherlower.best' + st.size, 0), done = !deck.length && phase !== 'result';
     $('#cur').textContent = cur; $('#cur').className = 'card';
     const n = $('#nxt'); n.className = 'card' + (phase === 'result' ? (last ? ' good' : ' bad') : ' back'); n.textContent = phase === 'result' ? nxt : '?';
-    $('#streak').innerHTML = `Streak: <b>${streak}</b>${best ? ` &nbsp;<small style="font-family:var(--body);font-size:.55em;font-weight:700;color:#4a5285">best ${best}</small>` : ''}`;
+    $('#streak').innerHTML = `Streak: <b>${streak}</b>${best ? ` &nbsp;<small style="font-family:var(--body);font-size:.55em;font-weight:700;color:#5a606b">best ${best}</small>` : ''}`;
     $('#choose').innerHTML = done ? `<b style="font-family:var(--display);font-weight:400;font-size:1.3rem">That is the whole pack. Final streak ${streak}.</b>`
-      : phase === 'think' ? `<button class="tb aqua" type="button" data-a="prob">${icon('eye')}<span>Show the probability</span></button><span style="font-weight:700;color:#4a5285">First, everyone writes down P(higher).</span>`
+      : phase === 'think' ? `<button class="tb aqua" type="button" data-a="prob">${icon('eye')}<span>Show the probability</span></button><span style="font-weight:700;color:#5a606b">First, everyone writes down P(higher).</span>`
       : phase === 'prob' ? `<button class="btn btn-go" type="button" data-a="hi">Higher</button><button class="btn" type="button" data-a="lo">Lower</button>`
       : `<b style="font-family:var(--display);font-weight:400;font-size:1.3rem">${last ? 'Yes!' : 'No. The streak is broken.'}</b><button class="btn btn-go" type="button" data-a="next">${deck.length ? 'Next card' : 'Finish'}</button>`;
     $('#prob').innerHTML = phase === 'think' ? `<p>There ${c.n === 1 ? 'is 1 card' : 'are ' + c.n + ' cards'} left. How many of them are higher than ${cur}?</p>`

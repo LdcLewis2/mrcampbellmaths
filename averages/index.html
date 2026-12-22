@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Averages explorer | Mr Campbell Maths</title>
 <meta name="description" content="Free mean, median, mode and range explorer: change the numbers and watch each average respond, put them in order to find the median, share towers out equally to see the mean, and try challenges such as making a set with a given mean. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .stage.avgs { grid-template-rows: minmax(0, 1fr) auto; }
   .desk { grid-template-rows: minmax(0, 1fr) auto auto; }
@@ -15,11 +15,11 @@
   #tow { width: 100%; height: 100%; display: block; }
   #tow text { font-family: var(--body); font-weight: 700; fill: #141a3d; text-anchor: middle; }
   .cards { display: flex; justify-content: center; gap: .4rem; flex-wrap: wrap; padding: .4rem .5rem .5rem; }
-  .cards button { min-width: 3.3rem; height: 3.6rem; border: .14rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); font-family: var(--display); font-size: 1.7rem; box-shadow: 0 .2rem 0 var(--line); padding: 0 .4rem; }
+  .cards button { min-width: 3.3rem; height: 3.6rem; border: .14rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); font-family: var(--display); font-size: 1.7rem;  padding: 0 .4rem; }
   .cards button.sel { background: var(--yellow); } .cards button.mid { outline: .22rem dashed #7b2fd6; outline-offset: .12rem; }
   .desk .readout { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; padding: .5rem; align-items: stretch; }
   .chip { border: .12rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); padding: .3rem .4rem; display: grid; gap: .05rem; align-content: center; justify-items: center; min-width: 0; cursor: pointer; font-family: var(--display); font-size: clamp(1.1rem, 3vh, 1.9rem); line-height: 1.15; text-align: center; min-height: 3.6rem; }
-  .chip small { font-family: var(--body); font-size: .68rem; font-weight: 700; color: #4a5285; text-transform: uppercase; letter-spacing: .04em; } .chip em { font-family: var(--body); font-style: normal; font-size: .5em; font-weight: 600; color: #4a5285; line-height: 1.25; }
+  .chip small { font-family: var(--body); font-size: .68rem; font-weight: 700; color: #5a606b; } .chip em { font-family: var(--body); font-style: normal; font-size: .5em; font-weight: 600; color: #5a606b; line-height: 1.25; }
   .chip b { font-weight: 400; } .chip.off b, .chip.off em { visibility: hidden; } .chip.off { background: repeating-linear-gradient(135deg, #f2f2f6 0 .5rem, #e6e6ee .5rem 1rem); }
   .note { grid-column: 1 / -1; font-family: var(--body); font-size: clamp(.95rem, 2.2vh, 1.25rem); font-weight: 700; color: #a34a00; text-align: center; }
   .note .ok { color: #0b6b3a; }

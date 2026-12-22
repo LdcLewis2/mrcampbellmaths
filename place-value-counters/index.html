@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Place value counters | Mr Campbell Maths</title>
 <meta name="description" content="Free place value counters from thousands to hundredths: drag them out, exchange ten for one or one for ten, multiply and divide by 10, and line them up in columns. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .readout { gap: .3rem .7rem; }
   .readout .cnt { display: inline-flex; align-items: center; gap: .25em; font-size: .72em; white-space: nowrap; }
@@ -57,7 +57,7 @@
   /* biggest first; v is the value in hundredths so that every sum is done in whole numbers */
   const KIND = [['m', '1,000', 100000, '#c9a8ff', 'thousand'], ['h', '100', 10000, '#ff9a8a', 'hundred'], ['t', '10', 1000, '#8fc0ff', 'ten'], ['o', '1', 100, '#ffc93c', 'one'], ['d', '0.1', 10, '#7fe3d0', 'tenth'], ['c', '0.01', 1, '#ffd0e6', 'hundredth']];
   const ORDER = KIND.map(k => k[0]), BY = Object.fromEntries(KIND.map(k => [k[0], { label: k[1], v: k[2], fill: k[3], name: k[4] }]));
-  const disc = t => `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="${BY[t].fill}" stroke="#0a0e27" stroke-width="7"/><text x="50" y="${50 + [0, 16, 14, 11, 9.5, 8.5][BY[t].label.length]}" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="${[0, 46, 40, 32, 27, 24][BY[t].label.length]}" fill="#0a0e27">${BY[t].label}</text></svg>`;
+  const disc = t => `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="${BY[t].fill}" stroke="#0a0e27" stroke-width="7"/><text x="50" y="${50 + [0, 16, 14, 11, 9.5, 8.5][BY[t].label.length]}" text-anchor="middle" font-family="Bricolage, sans-serif" font-size="${[0, 46, 40, 32, 27, 24][BY[t].label.length]}" fill="#0a0e27">${BY[t].label}</text></svg>`;
   $('#pcs').innerHTML = ORDER.map(t => `<div class="tray-pc" data-t="${t}" role="button" tabindex="0" aria-label="Add a ${BY[t].label} counter">${disc(t).replace('<svg ', '<svg width="36" height="36" ')}</div>`).join('');
   let covered = false, lined = '';                       // lined: the layout straight after Line up, so exchanges can keep the columns neat
   const P = MCM.Pieces({

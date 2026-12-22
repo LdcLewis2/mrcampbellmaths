@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Factor Chain | Mr Campbell Maths</title>
 <meta name="description" content="A free factors and multiples strategy game on a hundred square: each number must be a factor or multiple of the last. Play in pairs, against the computer, or hunt for the longest chain. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .stage.fc { grid-template-rows: auto minmax(0, 1fr); }
   .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
@@ -77,7 +77,7 @@
     if (st.mode === 'solo') { if (over && chain.length > best) MCM.store.set('factorchain.best' + st.size, chain.length); T.innerHTML = over ? `Chain of <b>${chain.length}</b>. ${chain.length > best ? 'A new best!' : `Your best is ${best}.`}` : `Chain: <b>${chain.length}</b>${best ? ` &nbsp;<small style="font-family:var(--body);font-size:.55em">best ${best}</small>` : ''}`; }
     else T.innerHTML = over ? `${who(1 - pl)} win${names[1 - pl] === 'You' ? '' : 's'}! ${names[pl] === 'You' ? 'You have' : names[pl] + ' has'} no move.` : busy ? `${who(1)} is thinking\u2026` : `${who(pl)}${names[pl] === 'You' ? 'r' : '\u2019s'} turn`;
     $('#rule').innerHTML = over ? `Every factor and multiple of ${l} has gone.` : l === null ? `Start with an <b>even</b> number that is <b>${st.size / 2} or less</b>.` : `Choose a <b>factor</b> or a <b>multiple</b> of <b>${l}</b>. ${st.hint ? `There ${ok.size === 1 ? 'is 1 choice' : 'are ' + ok.size + ' choices'}.` : ''}`;
-    $('#chain').innerHTML = chain.map(c => `<span class="p${c.p}">${c.n}</span>`).join('<i>\u2192</i>') || '<small style="font-family:var(--body);font-size:.8rem;font-weight:600;color:#4a5285">The chain of numbers will build up here.</small>';
+    $('#chain').innerHTML = chain.map(c => `<span class="p${c.p}">${c.n}</span>`).join('<i>\u2192</i>') || '<small style="font-family:var(--body);font-size:.8rem;font-weight:600;color:#5a606b">The chain of numbers will build up here.</small>';
     $('#chain').scrollTop = 1e6;
     $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === st.mode)); $$('#size button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === st.size)); $('#hint').checked = st.hint;
     MCM.store.set('factorchain', st);

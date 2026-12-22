@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bar model builder | Mr Campbell Maths</title>
 <meta name="description" content="A free bar model builder for fractions of amounts, ratio, percentages and comparison problems, with step-by-step calculations alongside. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .stage.bm { grid-template-rows: auto minmax(0, 1fr) auto; }
   .stage.bm > [hidden] + .desk3 { grid-row: 1 / 3; }
@@ -33,15 +33,15 @@
   .bctl button { width: 2.2rem; height: 2.2rem; border: .1rem solid #0a0e2755; border-radius: .55rem; background: #fff; color: var(--line); padding: 0; display: grid; place-items: center; }
   .bctl button svg { width: 1rem; height: 1rem; }
   .bctl b { font-family: var(--display); font-weight: 400; min-width: 1.3rem; text-align: center; }
-  .eachp { display: flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 700; color: #4a5285; }
+  .eachp { display: flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 700; color: #5a606b; }
   .eachp input { width: 4.5rem; border: .1rem solid #0a0e2755; border-radius: .5rem; padding: .15rem .3rem; text-align: center; font-family: var(--display); font-size: 1rem; background: #fff; color: var(--line); }
   .allb { justify-self: end; display: flex; align-items: center; gap: .5rem; font-family: var(--display); font-size: clamp(1rem, 2.2vw, 1.5rem); }
   .allb input { border: .14rem solid var(--line); border-radius: .6rem; background: #fff; color: var(--line); font-family: var(--display); font-size: 1em; width: 8rem; text-align: center; padding: .2rem; }
   .calc { border-left: .14rem solid #0a0e2733; background: #fff; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
   .calc h2 { font-family: var(--display); font-weight: 400; font-size: 1.15rem; padding: .5rem .8rem; border-bottom: .12rem solid #0a0e2722; }
   .calc .lines { padding: .6rem .8rem; overflow: auto; font-family: var(--display); font-size: clamp(1.1rem, 2.6vw, 1.9rem); line-height: 1.5; }
-  .calc .lines p { font-family: var(--body); font-size: .85rem; font-weight: 600; color: #4a5285; line-height: 1.4; }
-  .calc .lines small { display: block; font-family: var(--body); font-size: .5em; font-weight: 600; color: #4a5285; line-height: 1.2; }
+  .calc .lines p { font-family: var(--body); font-size: .85rem; font-weight: 600; color: #5a606b; line-height: 1.4; }
+  .calc .lines small { display: block; font-family: var(--body); font-size: .5em; font-weight: 600; color: #5a606b; line-height: 1.2; }
   .calc .lines .final { color: #0b6b3a; }
   .calc textarea { width: 100%; min-height: 6rem; border: .1rem dashed #0a0e2755; border-radius: .6rem; padding: .4rem; font-family: var(--display); font-size: 1em; color: var(--line); background: #fffdf5; resize: vertical; }
   @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .desk3 { grid-template-columns: 1fr; } .calc { border-left: 0; border-top: .14rem solid #0a0e2733; } .problem .t { display: none; } .brow { grid-template-columns: 4rem minmax(0, 1fr); } .bctl { grid-column: 2; } }

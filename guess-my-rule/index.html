@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guess My Rule | Mr Campbell Maths</title>
 <meta name="description" content="A free function machine with a hidden rule: the class feeds in numbers, predicts what comes out and works out the rule. One-step, two-step and harder rules, with the rule shown in words and algebra. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .stage.gr { grid-template-rows: auto minmax(0, 1fr) auto; }
   .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
@@ -15,12 +15,12 @@
   .mach { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
   .flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr) auto minmax(0, 1fr); align-items: center; gap: .4rem; padding: 1rem; min-height: 0; }
   .io { display: grid; justify-items: center; gap: .3rem; }
-  .io span { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #4a5285; }
+  .io span { font-size: .8rem; font-weight: 700; color: #5a606b; }
   .io b { display: grid; place-items: center; min-width: 2.2em; padding: 0 .3em; height: 1.7em; border: .09em solid var(--line); border-radius: .3em; background: #fff; font-family: var(--display); font-weight: 400; font-size: clamp(2rem, 9vh, 4.5rem); line-height: 1; }
-  .io b.q { border-style: dashed; background: #eef1ff; color: #4a5285; }
+  .io b.q { border-style: dashed; background: #eef1ff; color: #5a606b; }
   .io b.pop { animation: pop .35s; }
   .arrow { font-size: clamp(1.6rem, 6vh, 3rem); font-family: var(--display); color: var(--line); }
-  .box { display: grid; place-items: center; align-self: stretch; max-height: 15rem; margin: auto 0; height: 70%; border: .3rem solid var(--line); border-radius: 1.2rem; background: var(--violet); color: #fff; font-family: var(--display); font-size: clamp(1.2rem, 4.6vh, 2.4rem); text-align: center; padding: .5rem; line-height: 1.2; box-shadow: 0 .5rem 0 var(--line); }
+  .box { display: grid; place-items: center; align-self: stretch; max-height: 15rem; margin: auto 0; height: 70%; border: .3rem solid var(--line); border-radius: 1.2rem; background: var(--violet); color: #fff; font-family: var(--display); font-size: clamp(1.2rem, 4.6vh, 2.4rem); text-align: center; padding: .5rem; line-height: 1.2;  }
   .box.open { background: var(--yellow); color: var(--line); }
   .box small { display: block; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: .8em; margin-top: .3em; }
   .box.busy { animation: wobble .2s linear infinite; }
@@ -31,8 +31,8 @@
   .rows { overflow: auto; }
   .rw { display: grid; grid-template-columns: 1fr 1fr; text-align: center; font-family: var(--display); font-size: clamp(1.3rem, 4vh, 2.2rem); padding: .15rem; border-bottom: .1rem solid #0a0e2722; }
   .rw span:first-child { border-right: .1rem solid #0a0e2722; }
-  .rw .hid { color: #4a5285; }
-  .rows p { padding: .8rem; font-size: .9rem; font-weight: 600; color: #4a5285; line-height: 1.4; }
+  .rw .hid { color: #5a606b; }
+  .rows p { padding: .8rem; font-size: .9rem; font-weight: 600; color: #5a606b; line-height: 1.4; }
   @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .play { grid-template-columns: 1fr; } .flow { grid-template-columns: 1fr; justify-items: center; } .arrow { transform: rotate(90deg); } .box { height: auto; width: 100%; min-height: 6rem; } .top .t { display: none; } .rows { max-height: 14rem; } }
 </style>
 </head>

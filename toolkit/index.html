@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classroom toolkit | Mr Campbell Maths</title>
 <meta name="description" content="A free classroom timer, random name picker and group maker in one place. Class lists stay in your own browser. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .stage.tk { grid-template-rows: auto minmax(0, 1fr); }
   .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
@@ -24,8 +24,8 @@
   .pick { grid-template-columns: minmax(0, 1.6fr) minmax(12rem, 1fr); }
   .stagep { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; align-items: center; gap: .6rem; padding: 1rem; text-align: center; min-height: 0; }
   .name { font-family: var(--display); font-size: min(20vh, 11vw); line-height: 1.05; word-break: break-word; }
-  .name.spin { color: #4a5285; } .name.land { animation: pop .4s; color: var(--line); }
-  .name small { display: block; font-family: var(--body); font-size: 1.1rem; font-weight: 700; color: #4a5285; }
+  .name.spin { color: #5a606b; } .name.land { animation: pop .4s; color: var(--line); }
+  .name small { display: block; font-family: var(--body); font-size: 1.1rem; font-weight: 700; color: #5a606b; }
   .listp { border-left: .14rem solid #0a0e2733; background: #fff; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
   .listp h2 { font-family: var(--display); font-weight: 400; font-size: 1.1rem; padding: .5rem .7rem; border-bottom: .12rem solid #0a0e2722; }
   .chips { padding: .5rem .6rem; overflow: auto; display: flex; flex-wrap: wrap; gap: .3rem; align-content: flex-start; }
@@ -97,7 +97,7 @@
   /* ----- picker ----- */
   function paintPick(text, cls) {
     if (text !== undefined) { $('#name').className = 'name ' + (cls || ''); $('#name').innerHTML = text; }
-    $('#chips').innerHTML = names().map(n => `<button type="button" class="${away.has(n) ? 'away' : had.has(n) ? 'had' : ''}" data-n="${esc(n)}" title="Tap to mark as away">${esc(n)}</button>`).join('') || '<p style="padding:.4rem;font-weight:600;color:#4a5285">No names yet. Press Edit class list.</p>';
+    $('#chips').innerHTML = names().map(n => `<button type="button" class="${away.has(n) ? 'away' : had.has(n) ? 'had' : ''}" data-n="${esc(n)}" title="Tap to mark as away">${esc(n)}</button>`).join('') || '<p style="padding:.4rem;font-weight:600;color:#5a606b">No names yet. Press Edit class list.</p>';
     $('#lh').textContent = `${here().length} here` + (st.norep ? `, ${here().filter(n => had.has(n)).length} picked` : ''); $('#norep').checked = st.norep;
   }
   function pick() {
@@ -116,7 +116,7 @@
     const pool = shuffle(here()), k = MCM.clamp(+$('#gn').value || 3, 2, 12); st.gn = k; save(); if (pool.length < 2) return toast('Add some names first with Edit class list.');
     const count = st.gmode === 'size' ? Math.max(1, Math.round(pool.length / k)) : Math.min(k, pool.length); groups = Array.from({ length: count }, () => []); pool.forEach((n, i) => groups[i % count].push(n)); paintGroups();
   }
-  function paintGroups() { $$('#gmode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === st.gmode)); $('#gn').value = st.gn; $('#gout').innerHTML = groups.length ? groups.map((g, i) => `<div class="gcard"><h3>Group ${i + 1}</h3><ul>${g.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`).join('') : '<p style="font-weight:600;color:#4a5285">Choose the size or number of groups, then press Make groups. Pupils marked as away in the name picker are left out.</p>'; }
+  function paintGroups() { $$('#gmode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === st.gmode)); $('#gn').value = st.gn; $('#gout').innerHTML = groups.length ? groups.map((g, i) => `<div class="gcard"><h3>Group ${i + 1}</h3><ul>${g.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`).join('') : '<p style="font-weight:600;color:#5a606b">Choose the size or number of groups, then press Make groups. Pupils marked as away in the name picker are left out.</p>'; }
   $('#gmode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.gmode = b.dataset.m; save(); paintGroups(); } });
   $('#bMake').addEventListener('click', makeGroups);
 

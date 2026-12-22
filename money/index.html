@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Coins and notes | Mr Campbell Maths</title>
 <meta name="description" content="Free UK coins and notes to drag around: count a total, make an amount, give change, and swap for the fewest coins. For the board or pupils' own devices. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .readout { gap: .3rem 1rem; }
   .readout .task { font-family: var(--body); font-size: .5em; font-weight: 700; color: #a34a00; flex-basis: 100%; }
@@ -50,14 +50,14 @@
   const K = [['n20', 2000, 3.9, 2, '\u00a320'], ['n10', 1000, 3.7, 1.9, '\u00a310'], ['n5', 500, 3.5, 1.8, '\u00a35'], ['p200', 200, 1.8, 1.8, '\u00a32'], ['p100', 100, 1.45, 1.45, '\u00a31'], ['p50', 50, 1.7, 1.7, '50p'], ['p20', 20, 1.35, 1.35, '20p'], ['p10', 10, 1.55, 1.55, '10p'], ['p5', 5, 1.15, 1.15, '5p'], ['p2', 2, 1.65, 1.65, '2p'], ['p1', 1, 1.3, 1.3, '1p']];
   const ORDER = K.map(k => k[0]), BY = Object.fromEntries(K.map(k => [k[0], { v: k[1], w: k[2], h: k[3], label: k[4] }]));
   const ngon = (n, r) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI - Math.PI / 2; return (50 + r * Math.cos(a)).toFixed(1) + ',' + (50 + r * Math.sin(a)).toFixed(1); }).join(' ');
-  const txt = (t, size, fill = '#0a0e27') => `<text x="50" y="${50 + size * .36}" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="${size}" fill="${fill}">${t}</text>`;
+  const txt = (t, size, fill = '#0a0e27') => `<text x="50" y="${50 + size * .36}" text-anchor="middle" font-family="Bricolage, sans-serif" font-size="${size}" fill="${fill}">${t}</text>`;
   const ART = {
     p1: () => `<circle cx="50" cy="50" r="45" fill="#cf8a57" stroke="#0a0e27" stroke-width="6"/>${txt('1p', 36)}`, p2: () => `<circle cx="50" cy="50" r="45" fill="#cf8a57" stroke="#0a0e27" stroke-width="5"/><circle cx="50" cy="50" r="37" fill="none" stroke="#0a0e2755" stroke-width="2"/>${txt('2p', 34)}`,
     p5: () => `<circle cx="50" cy="50" r="45" fill="#d5d9e2" stroke="#0a0e27" stroke-width="7"/>${txt('5p', 36)}`, p10: () => `<circle cx="50" cy="50" r="45" fill="#d5d9e2" stroke="#0a0e27" stroke-width="5.5"/><circle cx="50" cy="50" r="37" fill="none" stroke="#0a0e2755" stroke-width="2"/>${txt('10p', 30)}`,
     p20: () => `<polygon points="${ngon(7, 46)}" fill="#d5d9e2" stroke="#0a0e27" stroke-width="6.5" stroke-linejoin="round"/>${txt('20p', 28)}`, p50: () => `<polygon points="${ngon(7, 46)}" fill="#d5d9e2" stroke="#0a0e27" stroke-width="5" stroke-linejoin="round"/><polygon points="${ngon(7, 37)}" fill="none" stroke="#0a0e2755" stroke-width="2"/>${txt('50p', 30)}`,
     p100: () => `<polygon points="${ngon(12, 46)}" fill="#e8c35a" stroke="#0a0e27" stroke-width="6" stroke-linejoin="round"/><circle cx="50" cy="50" r="29" fill="#d5d9e2" stroke="#0a0e27" stroke-width="2.5"/>${txt('\u00a31', 30)}`, p200: () => `<circle cx="50" cy="50" r="45" fill="#d5d9e2" stroke="#0a0e27" stroke-width="5"/><circle cx="50" cy="50" r="31" fill="#e8c35a" stroke="#0a0e27" stroke-width="2.5"/>${txt('\u00a32', 32)}`
   };
-  const note = (label, fill) => (w, h) => `<svg viewBox="0 0 ${w * 50} ${h * 50}"><rect x="4" y="4" width="${w * 50 - 8}" height="${h * 50 - 8}" rx="7" fill="${fill}" stroke="#0a0e27" stroke-width="4.5"/><rect x="13" y="13" width="${w * 50 - 26}" height="${h * 50 - 26}" rx="4" fill="none" stroke="#0a0e2766" stroke-width="2" stroke-dasharray="5 4"/><text x="${w * 25}" y="${h * 25 + 13}" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="36" fill="#0a0e27">${label}</text></svg>`;
+  const note = (label, fill) => (w, h) => `<svg viewBox="0 0 ${w * 50} ${h * 50}"><rect x="4" y="4" width="${w * 50 - 8}" height="${h * 50 - 8}" rx="7" fill="${fill}" stroke="#0a0e27" stroke-width="4.5"/><rect x="13" y="13" width="${w * 50 - 26}" height="${h * 50 - 26}" rx="4" fill="none" stroke="#0a0e2766" stroke-width="2" stroke-dasharray="5 4"/><text x="${w * 25}" y="${h * 25 + 13}" text-anchor="middle" font-family="Bricolage, sans-serif" font-size="36" fill="#0a0e27">${label}</text></svg>`;
   const NOTE = { n5: note('\u00a35', '#8fd9cf'), n10: note('\u00a310', '#f5b58a'), n20: note('\u00a320', '#cdb3f2') };
   const svgOf = t => NOTE[t] || (() => `<svg viewBox="0 0 100 100">${ART[t]()}</svg>`);
   $('#pcs').innerHTML = ORDER.slice().reverse().map(t => `<div class="tray-pc" data-t="${t}" role="button" tabindex="0" aria-label="Add ${BY[t].label}">${svgOf(t)(BY[t].w, BY[t].h)}</div>`).join('');

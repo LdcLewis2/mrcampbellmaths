@@ -5,10 +5,10 @@ overflows on a phone; no errors in the console.
     python3 tests/serve.py 8765 &
     python3 tests/tools.py            (needs Playwright and Chrome)
 """
-import asyncio, math, sys, re
+import asyncio, math, sys, re, os
 from playwright.async_api import async_playwright
 
-BASE = 'http://127.0.0.1:8765/'
+BASE = os.environ.get('BASE', 'http://127.0.0.1:8765/')
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
 EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/', 'factor-tree/', 'chart-maker/', 'venn/', 'column-methods/', 'line-graphs/', 'averages/']
 fails = []
@@ -511,9 +511,9 @@ async def main():
         check(res[1] == 0 and res[0] > 2000, f'{res[0]} pairs of lines: the crossing point lies exactly on both')
         check(res[2] == 'y = 2x - 3 | y = x | y = -x + 5 | y = 1/2x + 2 | y = -1/2x - 4 | y = 6 | y = -5/2x', 'equations are written properly, including halves, negatives and flat lines')
         chips = lambda: pg.evaluate("[...document.querySelectorAll('#readout .chip')].map(c=>c.innerText.replace(/\\s+/g,' ').trim()).join(' | ')")
-        await pg.click('#la [data-k=m2][data-d="-1"]'); await pg.click('#la [data-k=c][data-d="1"]'); t = await chips(); check('y = 3 2 x \u2212 2' in t and 'GRADIENT 3 2' in t and 'INTERCEPT \u22122' in t, 'the buttons change the gradient to 3/2 and the intercept to -2')
+        await pg.click('#la [data-k=m2][data-d="-1"]'); await pg.click('#la [data-k=c][data-d="1"]'); t = await chips(); check('y = 3 2 x \u2212 2' in t and 'Gradient 3 2' in t and 'y-intercept \u22122' in t, 'the buttons change the gradient to 3/2 and the intercept to -2')
         await pg.click('#bTab'); check('\u22125 \u22123.5 \u22122 \u22120.5 1' in await chips(), 'the table of values matches the line'); await pg.click('#bTab')
-        await pg.click('#bTwo'); await pg.evaluate("(()=>{const t=window.__test; t.st.L[1]={m2:-2,c:3}; t.draw();})()"); check('THE LINES CROSS AT (2, 1)' in await chips(), 'a second line shows where the two cross: (2, 1)')
+        await pg.click('#bTwo'); await pg.evaluate("(()=>{const t=window.__test; t.st.L[1]={m2:-2,c:3}; t.draw();})()"); check('The lines cross at (2, 1)' in await chips(), 'a second line shows where the two cross: (2, 1)')
         await pg.evaluate("(()=>{const t=window.__test; t.st.L[1]={m2:3,c:4}; t.draw();})()"); check('Parallel' in await chips(), 'equal gradients are called parallel'); await pg.click('#bTwo')
         await pg.click('#bMyst'); check(await count('.chip.off') == 3 and 'Gradient ? Intercept ?' in (await text('#la')).replace('\n', ' '), 'Mystery line hides the equation, and the buttons do not give it away')
 
@@ -522,11 +522,11 @@ async def main():
         res = await pg.evaluate("""(()=>{ const t=window.__test, J=v=>{ const s=t.stats(v); return (+s.mean.toFixed(3))+'/'+s.median+'/'+(s.modes.join('&')||'none')+'/'+s.range; }; return [[3,7,4,9,7],[5,5,5,5,5],[1,2,3,4],[2,2,3,3],[2,2,3,3,4],[10,0],[1,1,2,2,3,3]].map(J).join(' '); })()""")
         check(res == '6/7/7/6 5/5/5/0 2.5/2.5/none/3 2.5/2.5/none/1 2.8/3/2&3/2 5/5/none/10 2/2/none/2', 'mean, median, mode and range are right, including no mode and two modes')
         chips = lambda: pg.evaluate("[...document.querySelectorAll('#readout .chip, #readout .note')].map(c=>c.innerText.replace(/\\s+/g,' ').trim()).join(' | ')")
-        t = await chips(); check('MEAN 6 30 \u00f7 5' in t and 'RANGE 6 9 \u2212 3' in t and 'put them in order first' in t, 'the boxes show each answer and how it was worked out')
+        t = await chips(); check('Mean 6 30 \u00f7 5' in t and 'Range 6 9 \u2212 3' in t and 'put them in order first' in t, 'the boxes show each answer and how it was worked out')
         await pg.click('#bSort'); check(await pg.evaluate("window.__test.st.v.join()") == '3,4,7,7,9' and await count('#cards .mid') == 1, 'Put in order sorts the cards and rings the middle one')
         await pg.click('#cards [data-i="4"]')
         for _ in range(8): await pg.click('#bMore')
-        t = await chips(); check('MEAN 7.6 38 \u00f7 5' in t and 'MEDIAN 7' in t and 'RANGE 14' in t, 'making the biggest number bigger moves the mean and the range but not the median')
+        t = await chips(); check('Mean 7.6 38 \u00f7 5' in t and 'Median 7' in t and 'Range 14' in t, 'making the biggest number bigger moves the mean and the range but not the median')
         await pg.click('#bShare'); check(await pg.evaluate("[...document.querySelectorAll('#tow text')].filter(x=>x.textContent==='7.6').length") == 5, 'Share out equally levels every tower at the mean')
         await pg.click('#bTask'); ok = await pg.evaluate("""(()=>{ const t=window.__test, T=t.st.task; for(let a=1;a<=10;a++)for(let b=a;b<=10;b++)for(let c=b;c<=10;c++)for(let d=c;d<=10;d++)for(let e=d;e<=10;e++){ const S=t.stats([a,b,c,d,e]), ok={mean:S.mean===T.mean, median:S.median===T.median, mode:S.modes.length===1&&S.modes[0]===T.mode, range:S.range===T.range}; if(T.keys.every(k=>ok[k])) { t.st.v=[a,b,c,d,e]; t.draw(); return true; } } return false; })()"""); check(ok and 'Done!' in await text('.note'), 'a challenge can be solved and is recognised when it is')
 

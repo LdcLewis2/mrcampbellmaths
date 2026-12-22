@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Angle maker and protractor | Mr Campbell Maths</title>
 <meta name="description" content="A free angle maker with a protractor you can switch on: drag the arm to any angle, hide the size for estimating and measuring, name the type, and show missing angles on a straight line or around a point. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .stage.an { grid-template-rows: minmax(0, 1fr) auto; }
   @media (min-width: 60rem) and (min-aspect-ratio: 5/4) { .stage.an { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) 19rem; } .stage.an .tray { flex-direction: column; flex-wrap: nowrap; justify-content: flex-end; align-items: stretch; gap: .8rem; padding: .8rem; } .stage.an .tray .grp { flex-wrap: wrap; justify-content: center; } .stage.an .tray .sel { flex: 1 1 8rem; } }
@@ -17,7 +17,7 @@
   #ang text.pn { font-family: var(--body); font-weight: 700; }
   .desk .readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .4rem; padding: .5rem; align-items: stretch; }
   .chip { border: .12rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); padding: .3rem .4rem; display: grid; gap: .05rem; align-content: center; justify-items: center; min-width: 0; cursor: pointer; font-family: var(--display); font-size: clamp(1.15rem, 3.4vh, 2.1rem); line-height: 1.1; text-align: center; min-height: 3.6rem; }
-  .chip small { font-family: var(--body); font-size: .7rem; font-weight: 700; color: #4a5285; text-transform: uppercase; letter-spacing: .04em; }
+  .chip small { font-family: var(--body); font-size: .7rem; font-weight: 700; color: #5a606b; }
   .chip b { font-weight: 400; } .chip.off b { visibility: hidden; } .chip.off { background: repeating-linear-gradient(135deg, #f2f2f6 0 .5rem, #e6e6ee .5rem 1rem); }
   .note { grid-column: 1 / -1; font-family: var(--body); font-size: clamp(.95rem, 2.2vh, 1.25rem); font-weight: 700; color: #a34a00; text-align: center; }
   @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .face { height: min(92vw, 24rem); } }

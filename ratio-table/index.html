@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ratio table and double number line | Mr Campbell Maths</title>
 <meta name="description" content="A free ratio table linked to a double number line, for proportion, recipes, conversions, best value and percentages. Multiplier arrows, cells you can cover, and problems at three levels. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .stage.rt { grid-template-rows: auto minmax(0, 1fr) auto; }
   .stage.rt > [hidden] + .desk2 { grid-row: 1 / 3; }
@@ -22,7 +22,7 @@
   .cell { width: clamp(4.4rem, 9.5vw, 8.5rem); height: clamp(3rem, 9vh, 5rem); border: .18rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); font-family: var(--display); font-size: clamp(1.3rem, 3.2vw, 2.5rem); text-align: center; padding: 0 .2rem; min-width: 0; }
   .cell.base { background: #fff3c4; }
   .cell.cov { border-style: dashed; background: #eef1ff; }
-  .cell.cov::placeholder { color: #4a5285; opacity: 1; }
+  .cell.cov::placeholder { color: #5a606b; opacity: 1; }
   .cell.right { background: #d9f7e6; animation: pop .3s; }
   .cell.wrong { background: #ffd9da; animation: wobble .2s 2; }
   .cover-mode .cell { cursor: pointer; caret-color: transparent; }
@@ -36,7 +36,7 @@
   .linewrap { border-top: .14rem solid #0a0e2733; min-height: 0; position: relative; background: #fff; }
   .linewrap svg { display: block; width: 100%; height: 100%; }
   .linewrap text { font-family: var(--display); fill: #0a0e27; }
-  .linewrap .cv text { fill: #4a5285; }
+  .linewrap .cv text { fill: #5a606b; }
   .linewrap .tk { cursor: pointer; }
   @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .desk2 { grid-template-rows: auto 15rem; } .problem .t { display: none; } }
   @media print { svg.arcs { display: none; } .del, .problem .tb, .problem .sel { display: none !important; } .problem { border: 0; padding: 0 0 4mm; } .desk2 { display: block; border: 0; overflow: visible; } .tblwrap { overflow: visible; padding: 16mm 0; justify-content: start; } .linewrap { height: 70mm; border: 0; } .cell.cov { background: #fff; } .cell.cov::placeholder { color: transparent; } .cell.base { background: #fff; } }

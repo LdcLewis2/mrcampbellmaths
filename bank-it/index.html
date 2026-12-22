@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bank It | Mr Campbell Maths</title>
 <meta name="description" content="A free whole-class push-your-luck dice game with probability built in: stand to keep rolling, sit to bank the pot, and lose it all if the unlucky number comes up. No login, no adverts.">
-<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../gameshow/css/base.css?v=9">
-<link rel="stylesheet" href="../shared/tool.css?v=3">
+<link rel="stylesheet" href="../shared/tool.css?v=4">
 <style>
   .stage.bk { grid-template-rows: auto minmax(0, 1fr); }
   .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
@@ -15,13 +15,13 @@
   .main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: .5rem; padding: .8rem; min-height: 0; justify-items: center; text-align: center; }
   .round { font-family: var(--display); font-size: clamp(1.1rem, 3vh, 1.6rem); }
   .dice { display: flex; gap: 1.2rem; align-items: center; justify-content: center; min-height: 0; height: 100%; }
-  .die { height: min(100%, 12rem); aspect-ratio: 1; border: .32rem solid var(--line); border-radius: 18%; background: #fff; box-shadow: 0 .5rem 0 var(--line); display: grid; padding: 12%; grid-template: repeat(3, 1fr) / repeat(3, 1fr); min-height: 4rem; }
+  .die { height: min(100%, 12rem); aspect-ratio: 1; border: .32rem solid var(--line); border-radius: 18%; background: #fff;  display: grid; padding: 12%; grid-template: repeat(3, 1fr) / repeat(3, 1fr); min-height: 4rem; }
   .die i { width: 70%; height: 70%; border-radius: 50%; background: var(--line); place-self: center; visibility: hidden; }
   .die i.on { visibility: visible; }
   .die.rolling { animation: wobble .16s linear infinite; background: #fff3c4; }
   .die.bust { background: #ffd9da; } .die.bust i { background: #c62828; }
   .pot { font-family: var(--display); font-size: clamp(2.6rem, 13vh, 6rem); line-height: 1; }
-  .pot small { display: block; font-family: var(--body); font-size: .18em; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #4a5285; margin-bottom: .2em; }
+  .pot small { display: block; font-family: var(--body); font-size: .18em; font-weight: 700; color: #5a606b; margin-bottom: .2em; }
   .pot.bust { color: #c62828; }
   .msg { font-weight: 700; font-size: 1.05rem; min-height: 1.5em; }
   .side { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
@@ -29,7 +29,7 @@
   .think { padding: .7rem .8rem; overflow: auto; display: grid; gap: .7rem; align-content: start; }
   .think .q { font-weight: 700; color: #2b3270; line-height: 1.35; }
   .think .a { font-family: var(--display); font-size: clamp(1.1rem, 2.8vh, 1.6rem); line-height: 1.3; }
-  .think .a small { display: block; font-family: var(--body); font-size: .6em; font-weight: 600; color: #4a5285; line-height: 1.35; }
+  .think .a small { display: block; font-family: var(--body); font-size: .6em; font-weight: 600; color: #5a606b; line-height: 1.35; }
   .hist { padding: .5rem .8rem; background: #fff; border-top: .12rem solid #0a0e2722; font-family: var(--display); font-size: 1.1rem; min-height: 2.6rem; display: flex; gap: .35rem; flex-wrap: wrap; align-items: center; }
   .hist span { padding: 0 .45rem; border: .1rem solid var(--line); border-radius: .4rem; background: var(--paper); }
   .hist span.b { background: #ffd9da; }
@@ -83,7 +83,7 @@
     $('#msg').textContent = over ? '' : bust ? `A ${st.bad}! Everyone still standing scores 0 for this round.` : rolls.length ? 'Sit down now to bank the pot, or stay standing and risk it.' : 'Everybody stand up.';
     $('#bRoll').hidden = bust || over; $('#bRoll').disabled = rolling; $('#bRoll').textContent = rolls.length ? 'Roll again' : 'Roll';
     $('#bEnd').hidden = over || (!bust && !rolls.length); $('#bEnd').textContent = round === ROUNDS ? 'Finish' : bust ? 'Next round' : 'Everyone has sat down: next round';
-    $('#hist').innerHTML = rolls.map(r => `<span class="${r.bust ? 'b' : ''}">${r.show}</span>`).join('') || '<small style="font-family:var(--body);font-size:.8rem;font-weight:600;color:#4a5285">Rolls this round appear here.</small>';
+    $('#hist').innerHTML = rolls.map(r => `<span class="${r.bust ? 'b' : ''}">${r.show}</span>`).join('') || '<small style="font-family:var(--body);font-size:.8rem;font-weight:600;color:#5a606b">Rolls this round appear here.</small>';
     const p = safeP(), m = safeMean(), gain = p * m - (1 - p) * pot;
     $('#think').innerHTML = `<div><div class="q">What is the chance the next roll is safe?</div><div class="a">${safeFrac()} = ${pc(p)}<small>${st.nd === 1 ? `Five of the six faces are not a ${st.bad}.` : `Each dice is safe ${F(5, 6)} of the time, and both must be safe: ${F(5, 6)} \u00d7 ${F(5, 6)}.`}</small></div></div>
       <div><div class="q">And the chance of three safe rolls in a row?</div><div class="a">${pc(p ** 3)}<small>${st.nd === 1 ? `${F(5, 6)} \u00d7 ${F(5, 6)} \u00d7 ${F(5, 6)} = ${F(125, 216)}` : `${F(25, 36)} \u00d7 ${F(25, 36)} \u00d7 ${F(25, 36)}`}</small></div></div>`
