@@ -11,9 +11,9 @@ GitHub Pages serves the files in this repository exactly as they are.
 | `gameshow/` | The Maths Game Show (setup page, host screen, pupil screen) |
 | `play/` | Short link for pupils: `mrcampbellmaths.com/play` |
 | `pirate/` | The Pirate Game: live game (`index.html`), paper-game caller (`caller.html`) and the A4 class sheet (PDF) |
-| `counters/`, `algebra-tiles/`, `fraction-wall/` | Manipulatives: double-sided counters, algebra tiles and a fraction wall |
+| `counters/`, `algebra-tiles/`, `fraction-wall/`, `ratio-table/`, `bar-model/`, `place-value-chart/` | Manipulatives: double-sided counters, algebra tiles, a fraction wall, a ratio table with a double number line, a bar model builder and a Gattegno place value chart |
 | `do-now/`, `three-levels/`, `practice-sheet/` | Question makers: the Do Now board, Bronze/Silver/Gold and the one-page practice sheet |
-| `target-number/`, `digit-dice/` | Two whole-class games that need no server |
+| `target-number/`, `digit-dice/`, `factor-chain/`, `four-in-a-row/` | Whole-class and pairs games that need no server |
 | `shared/` | Code the tools share: the question bank (`questions.js`), the top bar, pieces engine and skill picker (`tool.js`) and their look (`tool.css`) |
 | `docs/research.md` | The research the game design is based on |
 | `tests/` | Automated tests |

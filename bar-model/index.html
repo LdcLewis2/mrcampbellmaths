@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bar model builder | Mr Campbell Maths</title>
+<meta name="description" content="A free bar model builder for fractions of amounts, ratio, percentages and comparison problems, with step-by-step calculations alongside. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=2">
+<style>
+  .stage.bm { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .stage.bm > [hidden] + .desk3 { grid-row: 1 / 3; }
+  .problem { display: flex; align-items: center; gap: .5rem .8rem; padding: .5rem .8rem; flex-wrap: wrap; }
+  .problem .txt { flex: 1 1 18rem; font-size: clamp(1.05rem, 2.3vw, 1.6rem); font-weight: 600; line-height: 1.3; }
+  .problem .sel { max-width: 11rem; font-size: .9rem; }
+  .desk3 { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(12rem, 1fr); min-height: 0; overflow: hidden; }
+  .bars { padding: 1rem 1rem 1rem .8rem; display: grid; align-content: center; gap: 1.1rem; min-height: 0; overflow: auto; position: relative; }
+  .bars.hide .brow > :not(.bname) { visibility: hidden; }
+  .brow { display: grid; grid-template-columns: clamp(4.5rem, 10vw, 8rem) minmax(0, 1fr) auto; gap: .6rem; align-items: center; }
+  .bname { border: 0; border-bottom: .12rem dashed #0a0e2755; background: transparent; font-family: var(--display); font-size: clamp(1rem, 1.9vw, 1.4rem); color: var(--line); width: 100%; text-align: right; padding: .15rem .1rem; }
+  .bwrap { display: grid; gap: .15rem; justify-items: start; min-width: 0; }
+  .mbar { display: flex; height: clamp(2.6rem, 9vh, 4.6rem); min-width: 0; }
+  .part { flex: 1 1 0; min-width: 0; border: .16rem solid var(--line); margin-left: -.16rem; background: var(--tint); color: var(--line); font-family: var(--display); font-size: clamp(.9rem, 2.4vw, 1.7rem); padding: 0; overflow: hidden; white-space: nowrap; }
+  .part:first-child { margin-left: 0; border-radius: .5rem 0 0 .5rem; } .part:last-child { border-radius: 0 .5rem .5rem 0; } .part:only-child { border-radius: .5rem; }
+  .part.on { background: repeating-linear-gradient(45deg, var(--full) 0 .55rem, var(--full2) .55rem .75rem); }
+  .brace { display: grid; justify-items: center; }
+  .brace i { display: block; width: 100%; height: .6rem; border: .14rem solid var(--line); }
+  .brace.up i { border-bottom: 0; border-radius: .6rem .6rem 0 0; } .brace.dn i { border-top: 0; border-radius: 0 0 .6rem .6rem; }
+  .brace input { border: 0; background: transparent; text-align: center; font-family: var(--display); font-size: clamp(1rem, 2.4vw, 1.7rem); color: var(--line); width: 100%; max-width: 12rem; padding: 0; }
+  .brace input::placeholder { color: #0a0e2744; font-family: var(--body); font-size: .6em; }
+  .bctl { display: flex; gap: .25rem; align-items: center; }
+  .bctl button { width: 2.2rem; height: 2.2rem; border: .1rem solid #0a0e2755; border-radius: .55rem; background: #fff; color: var(--line); padding: 0; display: grid; place-items: center; }
+  .bctl button svg { width: 1rem; height: 1rem; }
+  .bctl b { font-family: var(--display); font-weight: 400; min-width: 1.3rem; text-align: center; }
+  .eachp { display: flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 700; color: #4a5285; }
+  .eachp input { width: 4.5rem; border: .1rem solid #0a0e2755; border-radius: .5rem; padding: .15rem .3rem; text-align: center; font-family: var(--display); font-size: 1rem; background: #fff; color: var(--line); }
+  .allb { justify-self: end; display: flex; align-items: center; gap: .5rem; font-family: var(--display); font-size: clamp(1rem, 2.2vw, 1.5rem); }
+  .allb input { border: .14rem solid var(--line); border-radius: .6rem; background: #fff; color: var(--line); font-family: var(--display); font-size: 1em; width: 8rem; text-align: center; padding: .2rem; }
+  .calc { border-left: .14rem solid #0a0e2733; background: #fff; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+  .calc h2 { font-family: var(--display); font-weight: 400; font-size: 1.15rem; padding: .5rem .8rem; border-bottom: .12rem solid #0a0e2722; }
+  .calc .lines { padding: .6rem .8rem; overflow: auto; font-family: var(--display); font-size: clamp(1.1rem, 2.6vw, 1.9rem); line-height: 1.5; }
+  .calc .lines p { font-family: var(--body); font-size: .85rem; font-weight: 600; color: #4a5285; line-height: 1.4; }
+  .calc .lines small { display: block; font-family: var(--body); font-size: .5em; font-weight: 600; color: #4a5285; line-height: 1.2; }
+  .calc .lines .final { color: #0b6b3a; }
+  .calc textarea { width: 100%; min-height: 6rem; border: .1rem dashed #0a0e2755; border-radius: .6rem; padding: .4rem; font-family: var(--display); font-size: 1em; color: var(--line); background: #fffdf5; resize: vertical; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .desk3 { grid-template-columns: 1fr; } .calc { border-left: 0; border-top: .14rem solid #0a0e2733; } .problem .t { display: none; } .brow { grid-template-columns: 4rem minmax(0, 1fr); } .bctl { grid-column: 2; } }
+  @media print { .desk3 { display: block; border: 0; overflow: visible; } .bars { overflow: visible; } .bctl, .eachp, .problem .tb, .problem .sel { display: none !important; } .calc { border: 0; margin-top: 8mm; } .calc textarea { border: 0; } .part.on { background: repeating-linear-gradient(45deg, #ccc 0 2mm, #777 2mm 2.6mm) !important; } .part { background: #fff !important; } .brace input::placeholder { color: transparent; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage bm">
+  <div class="paper problem" id="problem" hidden></div>
+  <div class="paper desk3">
+    <div class="bars" id="bars"></div>
+    <aside class="calc"><h2>Calculation</h2><div class="lines" id="lines"></div></aside>
+  </div>
+  <div class="paper tray no-print">
+    <div class="grp">
+      <button class="tb go" type="button" id="bAdd"></button>
+      <div class="seg" id="mode" aria-label="How the bars compare"><button type="button" data-m="part">Equal parts</button><button type="button" data-m="whole">Equal bars</button></div>
+    </div>
+    <div class="grp">
+      <button class="tb" type="button" id="bAll" aria-pressed="false"></button>
+      <button class="tb" type="button" id="bHide" aria-pressed="false"></button>
+    </div>
+    <div class="grp">
+      <button class="tb" type="button" id="bQ" aria-pressed="false"></button>
+      <button class="tb red" type="button" id="bClear"></button>
+    </div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=2"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM, T = '\u00d7', D = '\u00f7', M = '\u2212';
+  const COL = [['#cfe3ff', '#6aa8ff', '#3d7fe0'], ['#c9f3de', '#56d596', '#2fa86c'], ['#ffe0c4', '#ffa860', '#e07f2f'], ['#e6d6ff', '#b58cff', '#8b5fe0']];
+  const blank = (name, n) => ({ name: name || '', n: n || 1, k: 0, total: '', each: '', sub: '' });
+  let st = { mode: 'part', bars: [blank('', 5)], all: null, hide: false }, prob = null, step = 0;
+  st.bars[0].total = '40'; st.bars[0].k = 3;
+  const link = () => ({ m: st.mode, b: st.bars.map(b => [b.name, b.n, b.k, b.total, b.each, b.sub].map(x => String(x).replace(/[~|]/g, '')).join('~')).join('|'), a: st.all == null ? '' : 'T' + st.all });
+
+  function draw() {
+    const el = $('#bars'), maxN = Math.max(...st.bars.map(b => b.n));
+    el.classList.toggle('hide', st.hide);
+    el.innerHTML = st.bars.map((b, i) => {
+      const [tint, full, full2] = COL[i % COL.length], w = st.mode === 'part' ? (b.n / maxN * 100) : 100, part = `style="--tint:${tint};--full:${full};--full2:${full2}"`;
+      return `<div class="brow" data-i="${i}"><input class="bname" data-f="name" value="${esc(b.name)}" placeholder="Name" maxlength="16" aria-label="Name of bar ${i + 1}">
+        <div class="bwrap"><div class="brace up" style="width:${w}%"><input data-f="total" value="${esc(b.total)}" placeholder="whole bar" maxlength="12" aria-label="What the whole bar is worth"><i></i></div>
+          <div class="mbar" style="width:${w}%">${Array.from({ length: b.n }, (_, j) => `<button type="button" class="part${j < b.k ? ' on' : ''}" ${part} data-j="${j}" aria-label="Part ${j + 1} of ${b.n}${j < b.k ? ', shaded' : ''}">${esc(b.each)}</button>`).join('')}</div>
+          ${b.k ? `<div class="brace dn" style="width:${w * b.k / b.n}%"><i></i><input data-f="sub" value="${esc(b.sub)}" placeholder="shaded" maxlength="12" aria-label="What the shaded parts are worth"></div>` : ''}</div>
+        <div class="bctl no-print"><button type="button" data-a="less" aria-label="Fewer parts">${icon('minus')}</button><b>${b.n}</b><button type="button" data-a="more" aria-label="More parts">${icon('plus')}</button><label class="eachp">each<input data-f="each" value="${esc(b.each)}" maxlength="8" aria-label="What each part is worth"></label>${st.bars.length > 1 ? `<button type="button" data-a="bin" aria-label="Remove this bar" style="color:#c62828">${icon('bin')}</button>` : ''}</div></div>`;
+    }).join('') + (st.all != null ? `<div class="allb"><span>Altogether</span><input id="all" value="${esc(st.all)}" maxlength="12" aria-label="Total of all the bars"></div>` : '');
+    $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === st.mode)); $('#bAll').setAttribute('aria-pressed', st.all != null); $('#bHide').setAttribute('aria-pressed', st.hide);
+    drawCalc(); MCM.hash.set(prob ? {} : link());
+  }
+  function drawCalc() {
+    const el = $('#lines');
+    if (!prob) { if (!el.querySelector('textarea')) el.innerHTML = '<p>Write the calculation here as you go, or press Problem for a worked one.</p><textarea id="notes" aria-label="Your calculation" placeholder="40 \u00f7 5 = 8"></textarea>'; return; }
+    el.innerHTML = prob.steps.slice(0, step).map((s, i) => `<div class="${i === prob.steps.length - 1 ? 'final' : ''}">${s.say ? `<small>${esc(s.say)}</small>` : ''}${esc(s.calc)}</div>`).join('') || '<p>Press Next step to build the calculation one line at a time. Ask the class what comes next before each one.</p>';
+    el.scrollTop = el.scrollHeight;
+  }
+  $('#bars').addEventListener('click', e => {
+    const row = e.target.closest('.brow'); if (!row) return; const b = st.bars[+row.dataset.i], p = e.target.closest('.part'), a = e.target.closest('[data-a]');
+    if (p) { const j = +p.dataset.j; b.k = b.k === j + 1 ? j : j + 1; if (!b.k) b.sub = ''; return draw(); }
+    if (!a) return;
+    if (a.dataset.a === 'more') { if (b.n < 20) b.n++; } if (a.dataset.a === 'less') { if (b.n > 1) b.n--; b.k = Math.min(b.k, b.n); }
+    if (a.dataset.a === 'bin') st.bars.splice(+row.dataset.i, 1);
+    draw();
+  });
+  $('#bars').addEventListener('change', e => { if (e.target.id === 'all') { st.all = e.target.value; return MCM.hash.set(link()); } const row = e.target.closest('.brow'), f = e.target.dataset.f; if (!row || !f) return; st.bars[+row.dataset.i][f] = e.target.value; draw(); });
+  $('#bars').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
+
+  /* ---------- worked problems ---------- */
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = a => a[rnd(0, a.length - 1)], gcd = (a, b) => b ? gcd(b, a % b) : a;
+  const NAMES = ['Amara', 'Ben', 'Chloe', 'Dev', 'Ella', 'Finn', 'Grace', 'Hari', 'Isla', 'Jack', 'Kofi', 'Leah', 'Nina', 'Omar', 'Priya', 'Sam', 'Zara'];
+  const two = () => { const a = pick(NAMES); let b; do b = pick(NAMES); while (b === a); return [a, b]; };
+  const KINDS = { any: 'Any kind', fof: 'Fractions of amounts', ratio: 'Ratio', pct: 'Percentages', times: 'Times as many' };
+  const pst = Object.assign({ kind: 'any', L: 1 }, MCM.store.get('barmodel', {}));
+  /* each problem: the words, the bars to start with, and the steps. A step has the line of working and what it writes on the bars. */
+  function makeProblem() {
+    const kind = pst.kind === 'any' ? pick(['fof', 'ratio', 'pct', 'times']) : pst.kind, L = pst.L; let p;
+    if (kind === 'fof') {
+      let d, n; do { d = rnd(3, 9); n = L === 1 ? 1 : rnd(2, d - 1); } while (gcd(n, d) !== 1); const each = rnd(2, 12), whole = d * each, part = n * each;
+      if (L < 3) p = { text: `Find ${n}/${d} of ${whole}.`, mode: 'whole', bars: [{ name: '', n: d, k: n, total: String(whole), each: '', sub: '?' }], steps: [
+        { say: `The bar is ${whole}. Split it into ${d} equal parts.`, calc: `${whole} ${D} ${d} = ${each}`, set: s => { s.bars[0].each = String(each); } },
+        ...(n > 1 ? [{ say: `${n} parts are shaded.`, calc: `${each} ${T} ${n} = ${part}`, set: s => { s.bars[0].sub = String(part); } }] : [{ say: 'One part is shaded.', calc: `${n}/${d} of ${whole} = ${part}`, set: s => { s.bars[0].sub = String(part); } }])] };
+      else p = { text: `${n}/${d} of a number is ${part}. What is the number?`, mode: 'whole', bars: [{ name: '', n: d, k: n, total: '?', each: '', sub: String(part) }], steps: [
+        { say: `${n} shaded parts make ${part}.`, calc: `${part} ${D} ${n} = ${each}`, set: s => { s.bars[0].each = String(each); } },
+        { say: `The whole bar is ${d} parts.`, calc: `${each} ${T} ${d} = ${whole}`, set: s => { s.bars[0].total = String(whole); } }] };
+    } else if (kind === 'ratio') {
+      let a, b; do { a = rnd(1, 7); b = rnd(1, 7); } while (a === b || gcd(a, b) !== 1); const each = pick([2, 3, 4, 5, 6, 8, 10, 12, 15]), [A, B] = two();
+      const base = [{ name: A, n: a, k: 0, total: '', each: '', sub: '' }, { name: B, n: b, k: 0, total: '', each: '', sub: '' }];
+      if (L === 1) p = { text: `${A} and ${B} share \u00a3${(a + b) * each} in the ratio ${a} : ${b}. How much does each get?`, mode: 'part', all: '\u00a3' + (a + b) * each, bars: base, steps: [
+        { say: `There are ${a} + ${b} = ${a + b} equal parts altogether.`, calc: `${(a + b) * each} ${D} ${a + b} = ${each}`, set: s => { s.bars[0].each = s.bars[1].each = String(each); } },
+        { say: `${A} has ${a} part${a > 1 ? 's' : ''}.`, calc: `${a} ${T} ${each} = \u00a3${a * each}`, set: s => { s.bars[0].total = '\u00a3' + a * each; } },
+        { say: `${B} has ${b} part${b > 1 ? 's' : ''}.`, calc: `${b} ${T} ${each} = \u00a3${b * each}`, set: s => { s.bars[1].total = '\u00a3' + b * each; } }] };
+      else if (L === 2) p = { text: `${A} and ${B} share some money in the ratio ${a} : ${b}. ${A} gets \u00a3${a * each}. How much does ${B} get?`, mode: 'part', bars: [{ ...base[0], total: '\u00a3' + a * each }, { ...base[1], total: '?' }], steps: [
+        { say: `${A}'s ${a} part${a > 1 ? 's make' : ' is'} \u00a3${a * each}.`, calc: `${a * each} ${D} ${a} = ${each}`, set: s => { s.bars[0].each = s.bars[1].each = String(each); } },
+        { say: `${B} has ${b} part${b > 1 ? 's' : ''}.`, calc: `${b} ${T} ${each} = \u00a3${b * each}`, set: s => { s.bars[1].total = '\u00a3' + b * each; } }] };
+      else { const big = a > b ? A : B, small = a > b ? B : A, diff = Math.abs(a - b); p = { text: `${A} and ${B} share some money in the ratio ${a} : ${b}. ${big} gets \u00a3${diff * each} more than ${small}. How much do they share altogether?`, mode: 'part', all: '?', bars: base, steps: [
+        { say: `${big} has ${diff} more part${diff > 1 ? 's' : ''} than ${small}. ${diff > 1 ? 'Those parts are' : 'That part is'} worth \u00a3${diff * each}.`, calc: `${diff * each} ${D} ${diff} = ${each}`, set: s => { s.bars[0].each = s.bars[1].each = String(each); } },
+        { say: `There are ${a + b} parts altogether.`, calc: `${a + b} ${T} ${each} = \u00a3${(a + b) * each}`, set: s => { s.all = '\u00a3' + (a + b) * each; } }] }; }
+    } else if (kind === 'pct') {
+      const ten = pick([4, 6, 7, 8, 12, 15, 20, 24, 25, 36]), whole = ten * 10;
+      if (L === 1) { const k = rnd(1, 9); p = { text: `Find ${k * 10}% of ${whole}.`, mode: 'whole', bars: [{ name: '100%', n: 10, k, total: String(whole), each: '', sub: '?' }], steps: [
+        { say: 'Ten equal parts: each part is 10%.', calc: `${whole} ${D} 10 = ${ten}`, set: s => { s.bars[0].each = String(ten); } },
+        { say: `${k * 10}% is ${k} part${k > 1 ? 's' : ''}.`, calc: `${ten} ${T} ${k} = ${ten * k}`, set: s => { s.bars[0].sub = String(ten * k); } }] }; }
+      else if (L === 2) { const k = rnd(1, 4), up = Math.random() < .5, n2 = up ? 10 + k : 10 - k; p = { text: `${up ? 'Increase' : 'Decrease'} ${whole} by ${k * 10}%.`, mode: 'part', bars: [{ name: 'Before', n: 10, k: 0, total: String(whole), each: '', sub: '' }, { name: 'After', n: n2, k: 0, total: '?', each: '', sub: '' }], steps: [
+        { say: 'Before is 100%: ten parts of 10%.', calc: `${whole} ${D} 10 = ${ten}`, set: s => { s.bars[0].each = s.bars[1].each = String(ten); } },
+        { say: `After is ${n2 * 10}%: ${n2} parts.`, calc: `${ten} ${T} ${n2} = ${ten * n2}`, set: s => { s.bars[1].total = String(ten * n2); } }] }; }
+      else { const k = rnd(1, 4), up = Math.random() < .5, n2 = up ? 10 + k : 10 - k; p = { text: `After a ${k * 10}% ${up ? 'increase' : 'decrease'}, a price is \u00a3${ten * n2}. What was the price before?`, mode: 'part', bars: [{ name: 'Before', n: 10, k: 0, total: '?', each: '', sub: '' }, { name: 'After', n: n2, k: 0, total: '\u00a3' + ten * n2, each: '', sub: '' }], steps: [
+        { say: `After is ${n2 * 10}% of the price before: ${n2} parts of 10%.`, calc: `${ten * n2} ${D} ${n2} = ${ten}`, set: s => { s.bars[0].each = s.bars[1].each = String(ten); } },
+        { say: 'Before is 100%: ten parts.', calc: `${ten} ${T} 10 = \u00a3${whole}`, set: s => { s.bars[0].total = '\u00a3' + whole; } }] }; }
+    } else {
+      const k = rnd(2, 5), each = pick([3, 4, 5, 6, 7, 8, 9, 12, 15]), [A, B] = two(), thing = pick(['stickers', 'marbles', 'cards', 'points', 'books', 'beads']);
+      const base = [{ name: A, n: k, k: 0, total: '', each: '', sub: '' }, { name: B, n: 1, k: 0, total: '', each: '', sub: '' }];
+      if (L === 1) p = { text: `${A} has ${k} times as many ${thing} as ${B}. Together they have ${(k + 1) * each}. How many does each have?`, mode: 'part', all: String((k + 1) * each), bars: base, steps: [
+        { say: `${B} is 1 part and ${A} is ${k} parts: ${k + 1} parts altogether.`, calc: `${(k + 1) * each} ${D} ${k + 1} = ${each}`, set: s => { s.bars[0].each = s.bars[1].each = String(each); s.bars[1].total = String(each); } },
+        { say: `${A} has ${k} parts.`, calc: `${k} ${T} ${each} = ${k * each}`, set: s => { s.bars[0].total = String(k * each); } }] };
+      else if (L === 2) p = { text: `${A} has ${k} times as many ${thing} as ${B}. ${A} has ${(k - 1) * each} more than ${B}. How many does ${A} have?`, mode: 'part', bars: [{ ...base[0], total: '?' }, base[1]], steps: [
+        { say: `${A} has ${k - 1} more part${k > 2 ? 's' : ''} than ${B}, worth ${(k - 1) * each}.`, calc: `${(k - 1) * each} ${D} ${k - 1} = ${each}`, set: s => { s.bars[0].each = s.bars[1].each = String(each); } },
+        { say: `${A} has ${k} parts.`, calc: `${k} ${T} ${each} = ${k * each}`, set: s => { s.bars[0].total = String(k * each); } }] };
+      else { const C = pick(NAMES.filter(x => x !== A && x !== B)), m = rnd(2, 3), tot = (k * m + m + 1) * each; p = { text: `${B} has ${m} times as many ${thing} as ${C}. ${A} has ${k} times as many as ${B}. Together they have ${tot}. How many does ${A} have?`, mode: 'part', all: String(tot), bars: [{ name: A, n: k * m, k: 0, total: '?', each: '', sub: '' }, { name: B, n: m, k: 0, total: '', each: '', sub: '' }, { name: C, n: 1, k: 0, total: '', each: '', sub: '' }], steps: [
+        { say: `${C} is 1 part, ${B} is ${m} parts and ${A} is ${k * m} parts: ${k * m + m + 1} altogether.`, calc: `${tot} ${D} ${k * m + m + 1} = ${each}`, set: s => { s.bars.forEach(b => b.each = String(each)); } },
+        { say: `${A} has ${k * m} parts.`, calc: `${k * m} ${T} ${each} = ${k * m * each}`, set: s => { s.bars[0].total = String(k * m * each); } }] }; }
+    }
+    prob = p; step = 0; st = { mode: p.mode, bars: p.bars.map(b => ({ ...b })), all: p.all == null ? null : p.all, hide: false };
+    MCM.store.set('barmodel', pst); drawProblem(); draw();
+  }
+  function drawProblem() {
+    const el = $('#problem'); el.hidden = !prob; $('#bQ').setAttribute('aria-pressed', !!prob); if (!prob) return;
+    const done = step >= prob.steps.length;
+    el.innerHTML = `<span class="txt">${esc(prob.text)}</span><button class="tb aqua no-print" type="button" id="ps"${done ? ' disabled' : ''}>${icon('play')}<span class="t">${done ? 'Finished' : 'Next step'}</span></button>`
+      + `<select class="sel no-print" id="pk" aria-label="Kind of problem">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${k === pst.kind ? ' selected' : ''}>${v}</option>`).join('')}</select>`
+      + `<select class="sel no-print" id="pl" aria-label="Level">${['Bronze', 'Silver', 'Gold'].map((n, i) => `<option value="${i + 1}"${pst.L === i + 1 ? ' selected' : ''}>${n}</option>`).join('')}</select>`
+      + `<button class="tb go no-print" type="button" id="pn">${icon('refresh')}<span class="t">New problem</span></button><button class="tb no-print" type="button" id="px" aria-label="Close the problem">${icon('x')}</button>`;
+  }
+  $('#problem').addEventListener('click', e => {
+    if (e.target.closest('#ps') && step < prob.steps.length) { prob.steps[step].set(st); step++; drawProblem(); draw(); }
+    if (e.target.closest('#pn')) makeProblem(); if (e.target.closest('#px')) { prob = null; $('#lines').innerHTML = ''; drawProblem(); draw(); }
+  });
+  $('#problem').addEventListener('change', e => { if (e.target.id === 'pk') pst.kind = e.target.value; if (e.target.id === 'pl') pst.L = +e.target.value; makeProblem(); });
+
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bAdd', 'plus', 'Add a bar', () => { if (st.bars.length >= 4) return toast('Four bars is the most that fits.'); st.bars.push(blank('', st.mode === 'part' ? 1 : st.bars[st.bars.length - 1].n)); draw(); });
+  $('#mode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.mode = b.dataset.m; draw(); toast(st.mode === 'part' ? 'Every part is the same size, so longer bars are worth more. Good for ratio.' : 'Every bar is the same whole. Good for comparing fractions.'); });
+  btn('bAll', 'tidy', 'Altogether', () => { st.all = st.all == null ? '' : null; draw(); if (st.all != null) $('#all').focus(); });
+  btn('bHide', 'eyeoff', 'Hide the bars', () => { st.hide = !st.hide; draw(); });
+  btn('bQ', 'q', 'Problem', () => { if (prob) { prob = null; $('#lines').innerHTML = ''; drawProblem(); draw(); } else makeProblem(); });
+  btn('bClear', 'x', 'Clear', () => { prob = null; $('#lines').innerHTML = ''; st = { mode: 'part', bars: [blank('', 1)], all: null, hide: false }; drawProblem(); draw(); });
+
+  MCM.bar({
+    title: 'Bar model builder', print: true, link: () => MCM.hash.make(link()), linkWhat: 'these bars',
+    help: `<p>A bar model is a drawing of a problem: bars stand for amounts, split into equal parts. It shows <b>what to calculate</b>; the calculation itself is written alongside.</p>
+      <h3>Building bars</h3><ul><li>Use <b>+</b> and <b>${M}</b> to split a bar into equal parts.</li><li><b>Tap a part</b> to shade up to it. Tap the last shaded part to unshade it.</li><li>Type above a bar to say what the <b>whole bar</b> is worth, under the shading to say what the <b>shaded parts</b> are worth, and in the <b>each</b> box to label every part. Use a question mark for the unknown.</li><li><b>Equal parts</b> makes every part the same size across bars, so a bar with more parts is longer: use this for ratio and "times as many". <b>Equal bars</b> makes every bar the same whole: use this for comparing fractions.</li><li><b>Altogether</b> adds a box for the total of all the bars.</li></ul>
+      <h3>Worked problems</h3><ul><li><b>Problem</b> sets a question and draws its bars: fractions of amounts, ratio, percentages and "times as many", at three levels.</li><li><b>Next step</b> writes one line of working at a time and labels the bars to match. Ask the class for the next line before you press it.</li><li><b>Hide the bars</b> leaves only the calculation, for when pupils are ready to work without the picture.</li></ul>
+      <p>Print gives the bars and working in black and white. Nothing is saved or sent anywhere.</p>`
+  });
+  const h0 = MCM.hash.get();
+  if (h0.b) { const bars = h0.b.split('|').map(p => { const [name, n, k, total, each, sub] = p.split('~'); return { name: name || '', n: MCM.clamp(+n || 1, 1, 20), k: MCM.clamp(+k || 0, 0, 20), total: total || '', each: each || '', sub: sub || '' }; }); if (bars.length) st.bars = bars.slice(0, 4); st.bars.forEach(b => b.k = Math.min(b.k, b.n)); st.mode = h0.m === 'whole' ? 'whole' : 'part'; st.all = h0.a ? h0.a.slice(1) : null; }
+  window.__test = { pst, makeProblem, get prob() { return prob; }, get st() { return st; }, next() { $('#ps').click(); } };
+  draw();
+}
+</script>
+</body>
+</html>

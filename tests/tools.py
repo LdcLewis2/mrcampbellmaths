@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = []          # filled in below as more tools are added
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -139,6 +139,61 @@ async def main():
         await pg.click('#bRoll'); await pg.wait_for_timeout(150); digs = sorted((await text('#hist')).split(), reverse=True)
         check(''.join(digs) == (await text('#boxes')).replace('\n', '').replace(' ', ''), 'best possible is the digits in descending order')
 
+        print('Ratio table and double number line')
+        await pg.goto(BASE + 'ratio-table/'); await pg.wait_for_timeout(400)
+        await pg.fill('.cell.cov', '400'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(150)
+        check(await count('.cell.cov') == 1, 'a wrong guess leaves the number hidden')
+        await pg.fill('.cell.cov', '500'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(250)
+        check(await count('.cell.cov') == 0 and await pg.input_value('.cell[data-i="2"][data-r="b"]') == '500', 'the right guess (20 pancakes need 500 g) reveals it')
+        await pg.click('#bCol'); await pg.fill('.cell[data-i="3"][data-r="a"]', '30'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(150)
+        check(await pg.input_value('.cell[data-i="3"][data-r="b"]') == '750', 'typing 30 in a new column works out 750')
+        await pg.fill('.cell[data-i="3"][data-r="b"]', '50'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(150)
+        check(await pg.input_value('.cell[data-i="3"][data-r="a"]') == '2', 'typing 50 g in the bottom row works out 2 pancakes')
+        check('\u00f73' in await pg.inner_html('svg.arcs') and '\u00d75' in await pg.inner_html('svg.arcs'), 'arrows show ÷3 then ×5')
+        check(await count('#lw .tk') >= 6, 'the double number line shows the same pairs')
+        url = pg.url; await pg.goto('about:blank'); await pg.goto(url); await pg.wait_for_timeout(300); check(await count('.cell') == 8, 'the link brings the same table back')
+        bad = await pg.evaluate("(()=>{ const t=window.__test; const out=[]; for (const k of ['recipe','cost','convert','percent','travel']) for (const L of [1,2,3]) { t.pst.kind=k; t.pst.L=L; for(let i=0;i<30;i++){ t.makeProblem(); const c=t.st.cols, last=c[c.length-1]; if (!(Math.abs(last.b - t.prob.answer) < 1e-6) || !(t.prob.answer > 0)) out.push(t.prob.text); } } return out })()")
+        check(not bad, '450 generated proportion problems all have consistent answers' + ('' if not bad else ': ' + bad[0]))
+
+        print('Bar model builder')
+        await pg.goto(BASE + 'bar-model/'); await pg.wait_for_timeout(300)
+        await pg.click('.part[data-j="1"]'); check(await count('.part.on') == 2, 'tapping the second part shades two')
+        await pg.click('.brow [data-a=more]'); check(await count('.part') == 6, 'plus adds a part')
+        res = await pg.evaluate("(()=>{ const t=window.__test; const bad=[]; let n=0; for (const k of ['fof','ratio','pct','times']) for (const L of [1,2,3]) { t.pst.kind=k; t.pst.L=L; for(let i=0;i<40;i++){ t.makeProblem(); for (const s of t.prob.steps) { const m=s.calc.replace(/\u00a3/g,'').match(/^(\\d+) ([\u00d7\u00f7]) (\\d+) = (\\d+)$/); if(!m){ if(!/of/.test(s.calc)) bad.push(s.calc); continue; } n++; const v = m[2]==='\u00d7' ? m[1]*m[3] : m[1]/m[3]; if (v !== +m[4]) bad.push(t.prob.text+' :: '+s.calc); } } } return [n, bad] })()")
+        check(res[0] > 900 and not res[1], f'{res[0]} lines of worked calculation are all correct')
+        await pg.evaluate("(()=>{ const t=window.__test; t.pst.kind='ratio'; t.pst.L=1; t.makeProblem(); })()"); await pg.click('#ps'); await pg.click('#ps'); await pg.click('#ps'); await pg.wait_for_timeout(100)
+        check(await count('#lines > div') == 3 and await pg.is_disabled('#ps'), 'Next step writes the working one line at a time, then stops')
+
+        print('Place value chart')
+        await pg.goto(BASE + 'place-value-chart/#t=3&d=-2'); await pg.wait_for_timeout(300)
+        for e, d in [(3, 3), (2, 4), (1, 2), (0, 5), (-2, 7)]: await pg.click(f'.gcell[data-e="{e}"][data-d="{d}"]')
+        check('3,425.07' in await text('#readout') and 'three thousand, four hundred and twenty-five point zero seven' in await text('#readout'), 'builds 3,425.07 in digits and words')
+        await pg.click('#ops [data-s="2"]'); await pg.wait_for_timeout(100); check('342,507' in await text('#readout'), '×100 moves every part up two rows: 342,507')
+        await pg.click('#ops [data-s="-3"]'); await pg.wait_for_timeout(100); check('342.507' in await text('#readout'), '÷1,000 gives 342.507')
+
+        print('Factor Chain')
+        await pg.goto(BASE + 'factor-chain/'); await pg.wait_for_timeout(300)
+        await pg.click('#mode [data-m=two]'); await pg.click('#size [data-n="100"]')
+        await pg.click('.n[data-n="51"]'); check(await count('.n.used') == 0, 'the first number must be even and 50 or less')
+        for n in (48, 96, 32, 8, 56, 7): await pg.click(f'.n[data-n="{n}"]')
+        check(await count('.n.used') == 6, 'a chain of factors and multiples is accepted')
+        await pg.click('.n[data-n="55"]'); check(await count('.n.used') == 6, '55 is refused after 7')
+        for n in (49,): await pg.click(f'.n[data-n="{n}"]')
+        await pg.click('.n[data-n="98"]'); await pg.click('.n[data-n="14"]'); await pg.click('.n[data-n="28"]'); await pg.click('.n[data-n="84"]'); await pg.click('.n[data-n="42"]'); await pg.click('.n[data-n="21"]'); await pg.click('.n[data-n="63"]')
+        check('63' in await text('#rule'), 'play continues from the last number')
+        wins = await pg.evaluate("(()=>{ const t=window.__test; t.st.size=50; let wins=0; for(let g=0;g<30;g++){ t.chain=[]; let p=0; while(true){ const l=t.legal(); if(!l.length){ if(p===0) wins++; break; } const n = p===1 ? t.think() : l[Math.floor(Math.random()*l.length)]; t.chain.push({n,p}); p=1-p; } } t.chain=[]; t.draw(); return wins })()")
+        check(wins >= 18, f'the computer beats random play most of the time ({wins} of 30)')
+
+        print('Four in a Row')
+        await pg.goto(BASE + 'four-in-a-row/'); await pg.wait_for_timeout(300)
+        cov = await pg.evaluate("(()=>{ const t=window.__test; const out=[]; for (let L=0;L<4;L++){ t.st.L=L; t.newGame(); const vals=new Set(t.cells.map(c=>c.v)); for(let a=1;a<=6;a++)for(let b=1;b<=6;b++) if(!t.LEVELS[L].ex.some(([,f])=>vals.has(f(a,b)))) out.push(L+':'+a+','+b); if (L<3 && t.cells.some(c=>c.v<0)) out.push('negative on level '+L); } t.st.L=1; t.newGame(); return out })()")
+        check(not cov, 'every roll has at least one answer on a fresh board, and only the last level has negatives')
+        await pg.click('#bRoll'); await pg.wait_for_timeout(1000); await pg.click('.ex >> nth=0')
+        v = await pg.evaluate("window.__test.values()[0]"); i = await pg.evaluate(f"window.__test.cells.findIndex(c => c.v === {v} && c.o === null)")
+        wrong = await pg.evaluate(f"window.__test.cells.findIndex(c => c.v !== {v})"); await pg.click(f'.c >> nth={wrong}'); check(await count('.c.p0') == 0, 'tapping the wrong answer claims nothing')
+        await pg.click(f'.c >> nth={i}'); check(await count('.c.p0') == 1 and 'Orange' in await text('#turn'), 'the right answer is claimed and the turn passes')
+        line = await pg.evaluate("(()=>{ const t=window.__test; [7,14,21,28].forEach(i => t.cells[i].o = 1); return t.checkWin(1) })()"); check(line == [7, 14, 21, 28], 'four in a diagonal row is spotted')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -151,7 +206,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 12, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 17, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))

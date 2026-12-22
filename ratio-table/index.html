@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ratio table and double number line | Mr Campbell Maths</title>
+<meta name="description" content="A free ratio table linked to a double number line, for proportion, recipes, conversions, best value and percentages. Multiplier arrows, cells you can cover, and problems at three levels. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=2">
+<style>
+  .stage.rt { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .stage.rt > [hidden] + .desk2 { grid-row: 1 / 3; }
+  .problem { display: flex; align-items: center; gap: .5rem .8rem; padding: .5rem .8rem; flex-wrap: wrap; }
+  .problem .txt { flex: 1 1 18rem; font-size: clamp(1.05rem, 2.3vw, 1.6rem); font-weight: 600; line-height: 1.3; }
+  .problem .sel { max-width: 11rem; font-size: .9rem; }
+  .desk2 { display: grid; grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 0; overflow: hidden; }
+  .desk2.noline { grid-template-rows: minmax(0, 1fr); }
+  .tblwrap { position: relative; display: grid; align-content: center; justify-content: safe center; padding: 4rem 5.5rem 4rem 1rem; overflow-x: auto; min-height: 0; }
+  .tbl { display: grid; gap: .45rem .9rem; align-items: center; position: relative; }
+  .tbl .lab-in { border: 0; border-bottom: .12rem dashed #0a0e2755; background: transparent; font-family: var(--display); font-size: clamp(1rem, 2vw, 1.5rem); color: var(--line); width: clamp(6rem, 14vw, 12rem); padding: .2rem .1rem; text-align: right; }
+  .cell { width: clamp(4.4rem, 9.5vw, 8.5rem); height: clamp(3rem, 9vh, 5rem); border: .18rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); font-family: var(--display); font-size: clamp(1.3rem, 3.2vw, 2.5rem); text-align: center; padding: 0 .2rem; min-width: 0; }
+  .cell.base { background: #fff3c4; }
+  .cell.cov { border-style: dashed; background: #eef1ff; }
+  .cell.cov::placeholder { color: #4a5285; opacity: 1; }
+  .cell.right { background: #d9f7e6; animation: pop .3s; }
+  .cell.wrong { background: #ffd9da; animation: wobble .2s 2; }
+  .cover-mode .cell { cursor: pointer; caret-color: transparent; }
+  .cw { position: relative; display: block; }
+  .del { position: absolute; top: -.75rem; right: -.75rem; border: .1rem solid #c62828; background: #fff; color: #c62828; width: 1.7rem; height: 1.7rem; border-radius: 50%; padding: 0; display: grid; place-items: center; opacity: .75; }
+  .del:hover { opacity: 1; }
+  .del svg { width: .9rem; height: .9rem; }
+  svg.arcs { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+  svg.arcs text { font-family: var(--display); fill: #1d4fa8; }
+  svg.arcs path { fill: none; stroke: #1d4fa8; stroke-width: 3; }
+  .linewrap { border-top: .14rem solid #0a0e2733; min-height: 0; position: relative; background: #fff; }
+  .linewrap svg { display: block; width: 100%; height: 100%; }
+  .linewrap text { font-family: var(--display); fill: #0a0e27; }
+  .linewrap .cv text { fill: #4a5285; }
+  .linewrap .tk { cursor: pointer; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .desk2 { grid-template-rows: auto 15rem; } .problem .t { display: none; } }
+  @media print { svg.arcs { display: none; } .del, .problem .tb, .problem .sel { display: none !important; } .problem { border: 0; padding: 0 0 4mm; } .desk2 { display: block; border: 0; overflow: visible; } .tblwrap { overflow: visible; padding: 16mm 0; justify-content: start; } .linewrap { height: 70mm; border: 0; } .cell.cov { background: #fff; } .cell.cov::placeholder { color: transparent; } .cell.base { background: #fff; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage rt">
+  <div class="paper problem" id="problem" hidden></div>
+  <div class="paper desk2" id="desk">
+    <div class="tblwrap" id="tw"><div class="tbl" id="tbl"></div></div>
+    <div class="linewrap" id="lw"></div>
+  </div>
+  <div class="paper tray no-print" id="tray">
+    <div class="grp">
+      <button class="tb go" type="button" id="bCol"></button>
+      <button class="tb" type="button" id="bCover" aria-pressed="false"></button>
+      <button class="tb aqua" type="button" id="bReveal"></button>
+    </div>
+    <div class="grp">
+      <button class="tb" type="button" id="bAcross" aria-pressed="true"></button>
+      <button class="tb" type="button" id="bDown" aria-pressed="true"></button>
+      <button class="tb" type="button" id="bLine" aria-pressed="true"></button>
+    </div>
+    <div class="grp">
+      <button class="tb" type="button" id="bQ" aria-pressed="false"></button>
+      <button class="tb red" type="button" id="bClear"></button>
+    </div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=2"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM, T = '\u00d7', D = '\u00f7';
+  const st = { la: 'Flour (g)', lb: 'Pancakes', cols: [{ a: 300, b: 12, anchor: 'a' }, { a: 100, b: null, anchor: 'a' }, { a: null, b: 20, anchor: 'b', ca: true }], across: true, down: true, line: true, cover: false };
+  let prob = null;
+  const tidy = v => +(+v).toFixed(6);
+  const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b > 1e-9) [a, b] = [b, a % b]; return a; };
+  const show = (v, lab) => v == null ? '' : (/\u00a3|\$|\u20ac/.test(lab) && !Number.isInteger(v) ? v.toFixed(2) : String(tidy(v))).replace('-', '\u2212');
+  /* a multiplier written the way a pupil would say it: ×3, ÷4, ×2.5 or ×2/3 */
+  function mult(from, to) {
+    if (!(from > 0) || !(to > 0)) return '';
+    const up = tidy(to / from), down = tidy(from / to), near = v => Math.abs(v - Math.round(v)) < 1e-5;
+    if (near(up)) return T + Math.round(up); if (near(down)) return D + Math.round(down);
+    if (String(up).length <= 4) return T + up;                                  // a short decimal such as 2.5 or 0.75
+    for (let d = 2; d <= 20; d++) if (near(up * d)) { const n = Math.round(up * d), g = gcd(n, d); return `${T}${n / g}/${d / g}`; }
+    return T + (+up.toFixed(3));
+  }
+  const ratio = () => { const c = st.cols[0]; return c && c.a != null && c.b != null && c.a !== 0 ? c.b / c.a : null; };
+  function recompute() { const r = ratio(); if (r === null) return; st.cols.forEach((c, i) => { if (!i) return; if (c.anchor === 'a' && c.a != null) c.b = tidy(c.a * r); else if (c.anchor === 'b' && c.b != null) c.a = tidy(c.b / r); }); }
+  const link = () => ({ la: st.la, lb: st.lb, c: st.cols.map(c => [c.a == null ? '' : c.a, c.b == null ? '' : c.b, c.anchor === 'b' ? 'b' : 'a', (c.ca ? 1 : 0) + (c.cb ? 2 : 0)].join('~')).join(','), o: (st.across ? 1 : 0) + (st.down ? 2 : 0) + (st.line ? 4 : 0) });
+
+  function draw() {
+    recompute();
+    const n = st.cols.length, tbl = $('#tbl');
+    tbl.style.gridTemplateColumns = `auto repeat(${n}, auto)`;
+    const cell = (c, i, r) => { const v = c[r], cov = c['c' + r] && v != null, lab = r === 'a' ? st.la : st.lb; return `<span class="cw"><input class="cell${i === 0 ? ' base' : ''}${cov ? ' cov' : ''}" data-i="${i}" data-r="${r}" inputmode="decimal" autocomplete="off" ${cov ? 'placeholder="?" value=""' : `value="${show(v, lab)}"`} aria-label="${esc(lab)}, column ${i + 1}${cov ? ', hidden' : ''}"${st.cover ? ' readonly' : ''}>` + (r === 'a' && i > 0 && st.cols.length > 2 ? `<button type="button" class="del no-print" data-del="${i}" aria-label="Remove column ${i + 1}" title="Remove this column">${icon('x')}</button>` : '') + '</span>'; };
+    tbl.innerHTML = `<input class="lab-in" id="la" value="${esc(st.la)}" maxlength="24" aria-label="Name of the top row">` + st.cols.map((c, i) => cell(c, i, 'a')).join('')
+      + `<input class="lab-in" id="lb" value="${esc(st.lb)}" maxlength="24" aria-label="Name of the bottom row">` + st.cols.map((c, i) => cell(c, i, 'b')).join('');
+    document.body.classList.toggle('cover-mode', st.cover);
+    $('#desk').classList.toggle('noline', !st.line); $('#lw').hidden = !st.line;
+    for (const [id, k] of [['bAcross', 'across'], ['bDown', 'down'], ['bLine', 'line'], ['bCover', 'cover']]) $('#' + id).setAttribute('aria-pressed', st[k]);
+    requestAnimationFrame(() => { arcs(); numberLine(); });
+    MCM.hash.set(link());
+  }
+  /* the curved multiplier arrows: across the top and bottom, and down the side */
+  function arcs() {
+    const tw = $('#tw'), tbl = $('#tbl'); $$('svg.arcs', tbl).forEach(s => s.remove());
+    const box = tbl.getBoundingClientRect(), pos = (i, r) => { const e = $(`.cell[data-i="${i}"][data-r="${r}"]`).getBoundingClientRect(); return { x: e.left - box.left + e.width / 2, top: e.top - box.top, bot: e.bottom - box.top, right: e.right - box.left, mid: e.top - box.top + e.height / 2 }; };
+    const ch = $('.cell').getBoundingClientRect().height; let s = '', fs = Math.max(16, Math.min(28, ch * .42));
+    const head = (x, y, dir) => `<path d="M${x - 7} ${y + dir * 9} L${x} ${y} L${x + 8} ${y + dir * 7}" />`;
+    if (st.across) for (let i = 0; i < st.cols.length - 1; i++) {
+      const c = st.cols[i], d = st.cols[i + 1], shown = v => v != null;
+      const lab = shown(c.a) && shown(d.a) && c.a ? mult(c.a, d.a) : shown(c.b) && shown(d.b) && c.b ? mult(c.b, d.b) : ''; if (!lab) continue;
+      const A = pos(i, 'a'), B = pos(i + 1, 'a'), y = A.top - 6, h = Math.min(26, (B.x - A.x) * .26), mx = (A.x + B.x) / 2;
+      s += `<path d="M${A.x + 8} ${y} Q${mx} ${y - h * 1.7} ${B.x - 8} ${y}"/>${head(B.x - 8, y, -1)}<text x="${mx}" y="${y - h - 8}" font-size="${fs}" text-anchor="middle">${lab}</text>`;
+      const A2 = pos(i, 'b'), y2 = A2.bot + 6;
+      s += `<path d="M${A.x + 8} ${y2} Q${mx} ${y2 + h * 1.7} ${B.x - 8} ${y2}"/>${head(B.x - 8, y2, 1)}<text x="${mx}" y="${y2 + h + fs + 4}" font-size="${fs}" text-anchor="middle">${lab}</text>`;
+    }
+    const r = ratio();
+    if (st.down && r) { const L = pos(st.cols.length - 1, 'a'), M2 = pos(st.cols.length - 1, 'b'), x = L.right + 10, w = 26; s += `<path d="M${x} ${L.mid} Q${x + w * 1.6} ${(L.mid + M2.mid) / 2} ${x} ${M2.mid}"/><path d="M${x + 10} ${M2.mid - 7} L${x} ${M2.mid} L${x + 9} ${M2.mid + 8}"/><text x="${x + w + 6}" y="${(L.mid + M2.mid) / 2 + fs * .35}" font-size="${fs}">${mult(st.cols[0].a, st.cols[0].b)}</text>`; }
+    tbl.insertAdjacentHTML('beforeend', `<svg class="arcs" width="${box.width}" height="${box.height}" aria-hidden="true">${s}</svg>`);
+  }
+  /* the double number line: the same pairs, placed to scale from zero */
+  function numberLine() {
+    const lw = $('#lw'); if (!st.line) return; const W = lw.clientWidth, H = lw.clientHeight; if (!W || !H) return;
+    const r = ratio(), pts = st.cols.map((c, i) => ({ i, a: c.a != null ? c.a : (c.b != null && r ? c.b / r : null), c })).filter(p => p.a != null && p.a >= 0);
+    const max = Math.max(...pts.map(p => p.a), 0) * 1.08 || 1, fs = Math.max(14, Math.min(28, H / 8)), padL = Math.min(W * .36, Math.max(74, Math.max(st.la.length, st.lb.length) * fs * .48 + 30)), padR = 34, X = a => padL + (a / max) * (W - padL - padR);
+    const y1 = H * .42, y2 = H * .62, tick = Math.max(8, H * .06);
+    let s = `<path d="M${padL} ${y1}H${W - padR + 14}M${padL} ${y2}H${W - padR + 14}" stroke="#0a0e27" stroke-width="3" fill="none"/><path d="M${W - padR + 6} ${y1 - 7}l9 7-9 7M${W - padR + 6} ${y2 - 7}l9 7-9 7" stroke="#0a0e27" stroke-width="3" fill="none"/>`
+      + `<text x="${padL - 14}" y="${y1 + fs * .35}" font-size="${fs * .78}" text-anchor="end">${esc(st.la)}</text><text x="${padL - 14}" y="${y2 + fs * .35}" font-size="${fs * .78}" text-anchor="end">${esc(st.lb)}</text>`
+      + `<path d="M${padL} ${y1 - tick}V${y2 + tick}" stroke="#0a0e27" stroke-width="3"/><text x="${padL}" y="${y1 - tick - 8}" font-size="${fs}" text-anchor="middle">0</text><text x="${padL}" y="${y2 + tick + fs}" font-size="${fs}" text-anchor="middle">0</text>`;
+    const used = [];
+    pts.sort((p, q) => p.a - q.a).forEach(p => {
+      if (p.a === 0) return; const x = X(p.a), clash = used.some(u => Math.abs(u - x) < fs * 2.2); used.push(x);
+      const lab = (v, cov, l) => cov ? '?' : show(v, l), up = clash ? fs * 1.15 : 0;
+      s += `<path d="M${x} ${y1 - tick}V${y2 + tick}" stroke="#0a0e27" stroke-width="3" stroke-dasharray="${p.i === 0 ? '0' : '0'}"/>`
+        + `<g class="tk${p.c.ca ? ' cv' : ''}" data-i="${p.i}" data-r="a"><rect x="${x - fs * 1.6}" y="${y1 - tick - fs * 1.4 - up}" width="${fs * 3.2}" height="${fs * 1.4}" fill="transparent"/><text x="${x}" y="${y1 - tick - 8 - up}" font-size="${fs}" text-anchor="middle">${p.c.a == null ? '' : lab(p.c.a, p.c.ca, st.la)}</text></g>`
+        + `<g class="tk${p.c.cb ? ' cv' : ''}" data-i="${p.i}" data-r="b"><rect x="${x - fs * 1.6}" y="${y2 + tick + up}" width="${fs * 3.2}" height="${fs * 1.4}" fill="transparent"/><text x="${x}" y="${y2 + tick + fs + up}" font-size="${fs}" text-anchor="middle">${p.c.b == null ? '' : lab(p.c.b, p.c.cb, st.lb)}</text></g>`;
+    });
+    lw.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Double number line">${s}</svg>`;
+  }
+  if (window.ResizeObserver) new ResizeObserver(() => { arcs(); numberLine(); }).observe($('#desk'));
+
+  /* typing in the table */
+  const parse = t => { t = String(t).replace(/[\u00a3$,\s%]/g, '').replace('\u2212', '-'); if (t === '') return null; const v = Number(t); return isFinite(v) && v >= 0 ? v : NaN; };
+  $('#tbl').addEventListener('change', e => {
+    const el = e.target; if (el.id === 'la' || el.id === 'lb') { st[el.id] = el.value.trim() || (el.id === 'la' ? 'Top' : 'Bottom'); return draw(); }
+    if (!el.classList.contains('cell')) return; const i = +el.dataset.i, r = el.dataset.r, c = st.cols[i], v = parse(el.value);
+    if (Number.isNaN(v)) { toast('Type a number, like 12 or 2.5.'); return draw(); }
+    if (c['c' + r] && c[r] != null) {                                  // a guess at a hidden number
+      if (v === null) return; if (Math.abs(v - c[r]) < 1e-6) { c['c' + r] = false; draw(); const x = $(`.cell[data-i="${i}"][data-r="${r}"]`); x.classList.add('right'); toast('Correct!'); checkSolved(); }
+      else { el.classList.add('wrong'); el.value = ''; toast('Not yet. Have another go.'); setTimeout(() => el.classList.remove('wrong'), 500); }
+      return;
+    }
+    if (v === null) { if (i === 0) c[r] = null; else { c.a = c.b = null; } return draw(); }
+    c[r] = v; if (i > 0) { c.anchor = r; if (ratio() !== null) c[r === 'a' ? 'b' : 'a'] = null; } draw();
+  });
+  $('#tbl').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
+  function toggleCover(i, r) { const c = st.cols[i]; if (c[r] == null) return toast('There is no number there to hide yet.'); c['c' + r] = !c['c' + r]; draw(); }
+  $('#tbl').addEventListener('click', e => {
+    const d = e.target.closest('[data-del]'); if (d) { st.cols.splice(+d.dataset.del, 1); return draw(); }
+    const c = e.target.closest('.cell'); if (c && st.cover) { e.preventDefault(); toggleCover(+c.dataset.i, c.dataset.r); }
+  });
+  $('#lw').addEventListener('click', e => { const g = e.target.closest('.tk'); if (!g) return; const c = st.cols[+g.dataset.i], r = g.dataset.r; if (st.cover) return toggleCover(+g.dataset.i, r); if (c['c' + r]) { c['c' + r] = false; draw(); checkSolved(); } });
+  const checkSolved = () => { if (prob && !st.cols.some(c => c.ca || c.cb)) drawProblem(true); };
+
+  /* ---------- problems ---------- */
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = a => a[rnd(0, a.length - 1)];
+  const KINDS = { any: 'Any kind', recipe: 'Recipes', cost: 'Costs', convert: 'Conversions', percent: 'Percentages', travel: 'Speed' };
+  const pst = Object.assign({ kind: 'any', L: 1 }, MCM.store.get('ratio', {}));
+  function makeProblem() {
+    const kind = pst.kind === 'any' ? pick(['recipe', 'cost', 'convert', 'percent', 'travel']) : pst.kind, L = pst.L;
+    /* choose two amounts of the "counting" quantity: n0 known, n1 wanted */
+    let n0, n1; if (L === 1) { n0 = pick([2, 3, 4, 5, 6, 8, 10]); n1 = n0 * pick([2, 3, 4, 5, 10]); if (Math.random() < .3) [n0, n1] = [n1, n0]; }
+    else if (L === 2) { const g = pick([2, 3, 4, 5]); let p, q; do { p = rnd(2, 6); q = rnd(2, 9); } while (p === q || q % p === 0); n0 = g * p; n1 = g * q; }
+    else { do { n0 = rnd(3, 12); n1 = rnd(2, 15); } while (n0 === n1 || n1 % n0 === 0 || n0 === 1); }
+    let la, lb, per, text, find = 'b', mid = L === 2 ? { a: gcd(n0, n1), anchor: 'a' } : L === 3 ? { a: 1, anchor: 'a' } : null;
+    if (kind === 'recipe') { const [food, ing, unit, sizes] = pick([['pancakes', 'flour', 'g', [25, 30, 40, 50]], ['biscuits', 'butter', 'g', [10, 15, 20, 25]], ['smoothies', 'milk', 'ml', [120, 150, 200, 250]], ['flapjacks', 'oats', 'g', [20, 30, 35, 45]], ['cupcakes', 'sugar', 'g', [12, 15, 18, 20]]]); per = pick(sizes); la = food[0].toUpperCase() + food.slice(1); lb = `${ing[0].toUpperCase() + ing.slice(1)} (${unit})`; text = `${n0} ${food} need ${tidy(n0 * per)} ${unit} of ${ing}. How much ${ing} is needed for ${n1} ${food}?`; }
+    else if (kind === 'cost') { const item = pick(['pens', 'rulers', 'tickets', 'apples', 'notebooks', 'stickers', 'badges']); per = L === 3 ? pick([0.35, 0.45, 0.85, 1.2, 1.45, 2.35, 3.6]) : pick([0.5, 1.5, 2, 2.5, 3, 4, 0.2, 0.25]); la = item[0].toUpperCase() + item.slice(1); lb = 'Cost (\u00a3)'; text = `${n0} ${item} cost \u00a3${show(n0 * per, lb)}. How much do ${n1} ${item} cost?`; }
+    else if (kind === 'convert') { const [u1, u2, k, base] = pick([['miles', 'kilometres', 1.6, 5], ['inches', 'centimetres', 2.5, 2], ['pounds (\u00a3)', 'dollars ($)', 1.25, 4], ['kilograms', 'pounds (lb)', 2.2, 5], ['gallons', 'litres', 4.5, 2], ['pounds (\u00a3)', 'euros (\u20ac)', 1.15, 20]]); const m0 = L === 1 ? 1 : pick([1, 2, 3]); n0 = base * m0; n1 = L === 1 ? n0 * pick([2, 3, 4, 5, 10]) : L === 2 ? base * pick([4, 5, 6, 7, 8, 9].filter(x => x % m0 || m0 === 1)) : base * m0 + pick([1, 2, 3, 7]); per = k; la = u1[0].toUpperCase() + u1.slice(1); lb = u2[0].toUpperCase() + u2.slice(1); text = `${n0} ${u1.replace(/ \(.*/, '')} is about ${show(n0 * k, lb)} ${u2.replace(/ \(.*/, '')}. Convert ${n1} ${u1.replace(/ \(.*/, '')} to ${u2.replace(/ \(.*/, '')}.`; mid = L === 2 ? { a: base, anchor: 'a' } : L === 3 ? { a: 1, anchor: 'a' } : null; }
+    else if (kind === 'travel') { per = pick([4, 5, 12, 15, 30, 40, 45, 60, 70]); la = 'Time (hours)'; lb = 'Distance (km)'; if (L === 3) { n0 = pick([2, 3, 4]); n1 = pick([1.5, 2.5, 3.5, 4.5]); } text = `At a steady speed, a journey of ${tidy(n0 * per)} km takes ${n0} hours. How far would you travel in ${n1} hours?`; mid = L >= 2 ? { a: 1, anchor: 'a' } : null; }
+    else { const whole = pick([40, 60, 80, 120, 150, 200, 240, 360, 500]); const p = L === 1 ? pick([10, 20, 25, 50, 5]) : L === 2 ? pick([15, 30, 35, 45, 60, 70, 85, 12, 17.5]) : pick([110, 115, 120, 125, 85, 90, 80]); la = 'Percentage (%)'; lb = 'Amount';
+      if (L === 3) { n0 = p; n1 = 100; per = whole / 100; text = `After a ${p > 100 ? (p - 100) + '% increase' : (100 - p) + '% decrease'}, an amount is ${tidy(whole * p / 100)}. What was it before?`; mid = { a: p > 100 ? p - 100 : pick([10, 5]), anchor: 'a' }; if (p % 5 === 0) mid = { a: 5, anchor: 'a' }; }
+      else { n0 = 100; n1 = p; per = whole / 100; text = `Find ${p}% of ${whole}.`; mid = L === 2 ? { a: p === 17.5 ? 2.5 : p === 12 ? 1 : p % 10 === 0 ? 10 : 5, anchor: 'a' } : null; } }
+    prob = { text, answer: tidy(n1 * per), lb };
+    st.la = la; st.lb = lb; st.cols = [{ a: n0, b: tidy(n0 * per), anchor: 'a' }]; if (mid && mid.a !== n0 && mid.a !== n1) st.cols.push({ a: mid.a, b: null, anchor: 'a', cb: true }); st.cols.push({ a: n1, b: null, anchor: 'a', cb: true });
+    MCM.store.set('ratio', pst); drawProblem(false); draw();
+  }
+  function drawProblem(solved) {
+    const el = $('#problem'); el.hidden = !prob; $('#bQ').setAttribute('aria-pressed', !!prob); if (!prob) return;
+    el.innerHTML = `<span class="txt">${esc(prob.text)}${solved ? ` <b style="color:#0b6b3a">Answer: ${show(prob.answer, prob.lb)}</b>` : ''}</span>`
+      + `<select class="sel no-print" id="pk" aria-label="Kind of problem">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${k === pst.kind ? ' selected' : ''}>${v}</option>`).join('')}</select>`
+      + `<select class="sel no-print" id="pl" aria-label="Level"><option value="1"${pst.L === 1 ? ' selected' : ''}>Bronze: one multiplier</option><option value="2"${pst.L === 2 ? ' selected' : ''}>Silver: needs a stepping stone</option><option value="3"${pst.L === 3 ? ' selected' : ''}>Gold: through one, or working back</option></select>`
+      + `<button class="tb go no-print" type="button" id="pn">${icon('refresh')}<span class="t">New problem</span></button><button class="tb no-print" type="button" id="px" aria-label="Close the problem">${icon('x')}</button>`;
+  }
+  $('#problem').addEventListener('click', e => { if (e.target.closest('#pn')) makeProblem(); if (e.target.closest('#px')) { prob = null; drawProblem(); draw(); } });
+  $('#problem').addEventListener('change', e => { if (e.target.id === 'pk') pst.kind = e.target.value; if (e.target.id === 'pl') pst.L = +e.target.value; makeProblem(); });
+
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bCol', 'plus', 'Add a column', () => { if (st.cols.length >= 7) return toast('Seven columns is the most that fits.'); st.cols.push({ a: null, b: null, anchor: 'a' }); draw(); const c = $(`.cell[data-i="${st.cols.length - 1}"][data-r="a"]`); if (c) c.focus(); });
+  btn('bCover', 'eyeoff', 'Hide numbers', () => { st.cover = !st.cover; draw(); if (st.cover) toast('Tap any number to hide it. Tap Hide numbers again when you have finished.'); });
+  btn('bReveal', 'eye', 'Reveal all', () => { st.cols.forEach(c => { c.ca = c.cb = false; }); draw(); if (prob) drawProblem(true); });
+  btn('bAcross', 'tidy', 'Arrows across', () => { st.across = !st.across; draw(); });
+  btn('bDown', 'down', 'Arrow down', () => { st.down = !st.down; draw(); });
+  btn('bLine', 'minus', 'Number line', () => { st.line = !st.line; draw(); });
+  btn('bQ', 'q', 'Problem', () => { if (prob) { prob = null; drawProblem(); draw(); } else makeProblem(); });
+  btn('bClear', 'x', 'Clear', () => { prob = null; drawProblem(); st.cols = [{ a: null, b: null, anchor: 'a' }, { a: null, b: null, anchor: 'a' }]; draw(); $('.cell').focus(); });
+
+  MCM.bar({
+    title: 'Ratio table and double number line', print: true, link: () => MCM.hash.make(link()), linkWhat: 'this exact table',
+    help: `<p>Two ways of showing the same proportion. The <b>ratio table</b> keeps pairs of numbers that go together; the <b>double number line</b> shows the same pairs to scale, starting from zero. Change one and the other redraws.</p>
+      <h3>Building a table</h3><ul><li>The <b>yellow column</b> is the pair you know, such as 12 pancakes and 300 g of flour. Type both numbers.</li><li>In any other column, type <b>one</b> number and its partner is worked out for you.</li><li>Tap the row names to change them.</li><li><b>Add a column</b> gives another pair. The cross under a column removes it.</li></ul>
+      <h3>Teaching with it</h3><ul><li><b>Hide numbers</b>: tap any number to cover it with a question mark. Pupils predict, then you tap the number on the line to reveal it, or type the class's answer into the box to check it.</li><li><b>Arrows across</b> show the multiplier from one column to the next. It is the same on both rows.</li><li><b>Arrow down</b> shows the multiplier from the top row to the bottom row.</li><li><b>Problem</b> sets a question: recipes, costs, conversions, percentages or speed, at three levels. Silver and Gold leave a stepping-stone column to fill in on the way.</li></ul>
+      <h3>Printing and sharing</h3><p>Print gives the table and line in black and white, with hidden numbers left blank for pupils to fill in. The link button copies a link that opens this exact table. Nothing is saved or sent anywhere.</p>`
+  });
+  const h0 = MCM.hash.get();
+  if (h0.c) { const cols = h0.c.split(',').map(p => { const [a, b, an, cv] = p.split('~'); return { a: a === '' ? null : +a, b: b === '' ? null : +b, anchor: an === 'b' ? 'b' : 'a', ca: !!(+cv & 1), cb: !!(+cv & 2) }; }).filter(c => !Number.isNaN(c.a) && !Number.isNaN(c.b)); if (cols.length) st.cols = cols.slice(0, 7); if (h0.la) st.la = h0.la.slice(0, 24); if (h0.lb) st.lb = h0.lb.slice(0, 24); if (h0.o != null) { st.across = !!(+h0.o & 1); st.down = !!(+h0.o & 2); st.line = !!(+h0.o & 4); } }
+  else st.cols = [{ a: 12, b: 300, anchor: 'a' }, { a: 4, b: null, anchor: 'a' }, { a: 20, b: null, anchor: 'a', cb: true }], st.la = 'Pancakes', st.lb = 'Flour (g)';
+  window.__test = { st, makeProblem, pst, get prob() { return prob; } };
+  draw();
+}
+</script>
+</body>
+</html>

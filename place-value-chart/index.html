@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Place value chart (Gattegno chart) | Mr Campbell Maths</title>
+<meta name="description" content="A free Gattegno place value chart: tap to build a number, see it in digits and words, and multiply or divide by 10, 100 and 1,000 to watch every part move. Decimals to thousandths. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=2">
+<style>
+  .stage.gc { grid-template-rows: minmax(0, 1fr) auto; }
+  .desk4 { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+  .chart { display: grid; gap: .25rem; padding: .6rem; min-height: 0; }
+  .crow { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: .25rem; min-height: 0; }
+  .sep { height: .2rem; margin: .15rem 0; border-top: .2rem dotted #0a0e2755; }
+  .gcell { border: .12rem solid var(--line); border-radius: .5rem; background: var(--tint); color: var(--line); font-family: var(--display); font-size: var(--fs, 1.2rem); padding: 0; min-width: 0; overflow: hidden; white-space: nowrap; line-height: 1; }
+  .gcell.on { background: var(--line); color: var(--yellow); box-shadow: inset 0 0 0 .18rem var(--yellow); }
+  .gcell.moved { animation: pop .35s; }
+  .readout { flex-direction: column; gap: .1rem; padding: .5rem .9rem; }
+  .readout .digits { font-size: clamp(1.8rem, 5vh, 3.2rem); line-height: 1.1; }
+  .readout .words { font-family: var(--body); font-size: clamp(.95rem, 2.2vh, 1.4rem); font-weight: 600; color: #2b3270; line-height: 1.25; min-height: 1.3em; }
+  .readout .task { font-family: var(--body); font-size: .9rem; font-weight: 700; color: #a34a00; }
+  .ops button { font-size: 1.15rem; min-width: 4.2rem; }
+  @media (max-width: 46rem) { .chart { gap: .15rem; padding: .35rem; } .crow { gap: .15rem; } .gcell { border-radius: .3rem; border-width: .08rem; } }
+  @media print { .chart { height: 200mm; } .gcell { background: #fff !important; border: .3mm solid #000; } .gcell.on { background: #ccc !important; color: #000; box-shadow: none; } .readout { align-items: flex-start; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage gc">
+  <div class="paper desk4">
+    <div class="chart" id="chart" aria-label="Place value chart"></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+  <div class="paper tray no-print">
+    <div class="grp ops" id="ops">
+      <button class="tb" type="button" data-s="-3">&divide;1,000</button><button class="tb" type="button" data-s="-2">&divide;100</button><button class="tb" type="button" data-s="-1">&divide;10</button>
+      <button class="tb go" type="button" data-s="1">&times;10</button><button class="tb go" type="button" data-s="2">&times;100</button><button class="tb go" type="button" data-s="3">&times;1,000</button>
+    </div>
+    <div class="grp">
+      <span class="lab">Top row</span><select class="sel" id="top" aria-label="Biggest row"><option value="3">Thousands</option><option value="4">Ten thousands</option><option value="5">Hundred thousands</option><option value="6">Millions</option></select>
+      <span class="lab">Decimals</span><select class="sel" id="dec" aria-label="Smallest row"><option value="0">None</option><option value="-1">Tenths</option><option value="-2">Hundredths</option><option value="-3">Thousandths</option></select>
+    </div>
+    <div class="grp">
+      <button class="tb" type="button" id="bCover" aria-pressed="false"></button>
+      <button class="tb aqua" type="button" id="bTask"></button>
+      <button class="tb red" type="button" id="bClear"></button>
+    </div>
+  </div>
+</main>
+<script src="../shared/tool.js?v=2"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM;
+  const st = Object.assign({ top: 3, dec: -2 }, MCM.store.get('pvchart', {})); st.on = {}; let covered = false, task = null, moved = false;
+  const h0 = MCM.hash.get(); if (h0.t) st.top = MCM.clamp(+h0.t || 3, 3, 6); if (h0.d != null && h0.d !== '') st.dec = MCM.clamp(+h0.d || 0, -3, 0);
+  if (h0.n) h0.n.split('.').forEach(p => { const [e, d] = p.split('_').map(Number); if (e >= st.dec && e <= st.top && d >= 1 && d <= 9) st.on[e] = d; });
+  /* a digit d in the column worth 10^e, written out exactly */
+  const cellText = (d, e) => e >= 0 ? (d + '0'.repeat(e)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '0.' + '0'.repeat(-e - 1) + d;
+  const TINT = { 6: '#ffd6ea', 5: '#ffe0c4', 4: '#ffe9a8', 3: '#e2edc2', 2: '#c9f3de', 1: '#c8f4ee', 0: '#cfe3ff', '-1': '#d5dcf7', '-2': '#e6d6ff', '-3': '#f1dcf5' };
+  const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'], TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const under1000 = n => { const h = Math.floor(n / 100), r = n % 100, out = []; if (h) out.push(ONES[h] + ' hundred'); if (r) out.push((h ? 'and ' : '') + (r < 20 ? ONES[r] : TENS[Math.floor(r / 10)] + (r % 10 ? '-' + ONES[r % 10] : ''))); return out.join(' '); };
+  function words(intPart, decDigits) {
+    let out = [];
+    if (intPart === 0) out.push('zero'); else { const m = Math.floor(intPart / 1e6), t = Math.floor(intPart % 1e6 / 1000), r = intPart % 1000; if (m) out.push(under1000(m) + ' million'); if (t) out.push(under1000(t) + ' thousand'); if (r) out.push((r < 100 && (m || t) ? 'and ' : '') + under1000(r)); }
+    let s = out.join(', ').replace(', and', ' and'); if (decDigits) s += ' point ' + decDigits.split('').map(d => ONES[+d]).join(' '); return s;
+  }
+  function value() {
+    let int = 0, dec = ''; for (let e = st.top + 3; e >= 0; e--) if (st.on[e]) int += st.on[e] * 10 ** e;
+    for (let e = -1; e >= -6; e--) dec += st.on[e] || 0; dec = dec.replace(/0+$/, '');
+    return { int, dec, text: int.toLocaleString('en-GB') + (dec ? '.' + dec : ''), any: Object.keys(st.on).length > 0 };
+  }
+  function draw() {
+    const rows = []; for (let e = st.top; e >= st.dec; e--) rows.push(e);
+    const el = $('#chart'), longest = cellText(9, st.top).length, small = cellText(9, st.dec).length;
+    el.style.gridTemplateRows = rows.map(e => 'minmax(0,1fr)' + (e === 0 && st.dec < 0 ? ' auto' : '')).join(' ');
+    el.innerHTML = rows.map(e => `<div class="crow" style="--tint:${TINT[e]}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button type="button" class="gcell${st.on[e] === d ? ' on' + (moved ? ' moved' : '') : ''}" data-e="${e}" data-d="${d}" aria-pressed="${st.on[e] === d}">${cellText(d, e)}</button>`).join('')}</div>${e === 0 && st.dec < 0 ? '<div class="sep"></div>' : ''}`).join('');
+    moved = false; fit(Math.max(longest, small));
+    $('#top').value = st.top; $('#dec').value = st.dec; $('#bCover').setAttribute('aria-pressed', covered);
+    const v = value(), ro = $('#readout'); ro.classList.toggle('covered', covered && v.any);
+    ro.innerHTML = (task ? `<span class="task">Make ${task.text}${v.any && v.text === task.text ? ' \u2713 Got it!' : ''}</span>` : '') + (v.any ? `<span class="digits">${v.text}</span><span class="words">${words(v.int, v.dec)}</span><span class="cover-msg">Hidden. Say the number together.</span>` : '<small>Tap one number in each row to build a number.</small>');
+    MCM.store.set('pvchart', { top: st.top, dec: st.dec }); MCM.hash.set({ t: st.top, d: st.dec, n: Object.entries(st.on).map(([e, d]) => e + '_' + d).join('.') });
+  }
+  function fit(chars) { const c = $('.gcell'); if (!c) return; const w = c.clientWidth, h = c.clientHeight; $('#chart').style.setProperty('--fs', Math.max(6, Math.min(h * .55, w / (chars * .62), 44)) + 'px'); }
+  if (window.ResizeObserver) new ResizeObserver(() => fit(Math.max(cellText(9, st.top).length, cellText(9, st.dec).length))).observe($('#chart'));
+  $('#chart').addEventListener('click', e => { const b = e.target.closest('.gcell'); if (!b) return; const ex = +b.dataset.e, d = +b.dataset.d; if (st.on[ex] === d) delete st.on[ex]; else st.on[ex] = d; draw(); });
+  /* multiplying by 10 moves every chosen part up one row; dividing moves it down */
+  $('#ops').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const s = +b.dataset.s, keys = Object.keys(st.on).map(Number); if (!keys.length) return toast('Build a number first.');
+    const hi = Math.max(...keys) + s, lo = Math.min(...keys) + s;
+    if (hi > 6 || lo < -3) return toast(s > 0 ? 'That would go past millions, off the top of the chart.' : 'That would go past thousandths, off the bottom of the chart.');
+    if (hi > st.top) st.top = hi; if (lo < st.dec) st.dec = lo;
+    const next = {}; keys.forEach(k => next[k + s] = st.on[k]); st.on = next; moved = true; draw();
+  });
+  $('#top').addEventListener('change', e => { st.top = +e.target.value; Object.keys(st.on).forEach(k => { if (+k > st.top) delete st.on[k]; }); draw(); });
+  $('#dec').addEventListener('change', e => { st.dec = +e.target.value; Object.keys(st.on).forEach(k => { if (+k < st.dec) delete st.on[k]; }); draw(); });
+  const btn = (id, ic, label, fn) => { const b = $('#' + id); b.innerHTML = icon(ic) + `<span class="t">${label}</span>`; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); };
+  btn('bCover', 'eyeoff', 'Hide the number', () => { covered = !covered; draw(); });
+  btn('bClear', 'x', 'Clear', () => { st.on = {}; task = null; draw(); });
+  btn('bTask', 'q', 'Number to make', () => {
+    const on = {}; for (let e = st.top; e >= st.dec; e--) if (Math.random() < .7) on[e] = 1 + Math.floor(Math.random() * 9); if (!Object.keys(on).length) on[0] = 5;
+    st.on = on; task = { text: value().text }; st.on = {}; covered = false; draw();
+  });
+  MCM.bar({
+    title: 'Place value chart', print: true, link: () => location.href, linkWhat: 'this chart',
+    help: `<p>This is a Gattegno chart. Each row is one place value, from 1 to 9 of it. Tapping one number in each row builds a number from its parts: 3,000 and 400 and 20 and 5 make 3,425.</p>
+      <h3>Things to try</h3><ul><li><b>Tap</b> one number in a row to choose it. Tap it again to let it go.</li><li>The strip underneath shows the number in <b>digits and in words</b>. <b>Hide the number</b> covers it so the class can say it together first.</li><li><b>${'\u00d7'}10, ${'\u00d7'}100, ${'\u00d7'}1,000</b> move every chosen part up the chart, and the divide buttons move them down. Ask what happens to each digit before you press.</li><li><b>Number to make</b> sets a number for pupils to tap out. A tick appears when the chart matches.</li><li>Choose how far the chart goes with <b>Top row</b> and <b>Decimals</b>.</li></ul>
+      <p>Print gives a clean chart in black and white. The link button copies a link that opens this exact chart. Nothing is saved or sent anywhere.</p>`
+  });
+  window.__test = { st, words, value };
+  draw();
+}
+</script>
+</body>
+</html>

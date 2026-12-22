@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factor Chain | Mr Campbell Maths</title>
+<meta name="description" content="A free factors and multiples strategy game on a hundred square: each number must be a factor or multiple of the last. Play in pairs, against the computer, or hunt for the longest chain. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=2">
+<style>
+  .stage.fc { grid-template-rows: auto minmax(0, 1fr); }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .play { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(13rem, 1fr); gap: .6rem; min-height: 0; }
+  .board { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .25rem; padding: .6rem; min-height: 0; }
+  .n { border: .12rem solid var(--line); border-radius: .5rem; background: #fff; color: var(--line); font-family: var(--display); font-size: clamp(.9rem, min(3.6vh, 2.4vw), 2rem); padding: 0; min-width: 0; min-height: 0; line-height: 1; }
+  .n.p0 { background: #6aa8ff; } .n.p1 { background: #ffa860; border-radius: 50%; }
+  .n.used { color: #0a0e27aa; }
+  .n.last { box-shadow: 0 0 0 .22rem var(--yellow), 0 0 0 .34rem var(--line); z-index: 2; position: relative; }
+  .n.ok { background: #d9f7e6; border-style: dashed; }
+  .n:disabled { cursor: default; }
+  .side { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+  .turn { padding: .6rem .8rem; font-family: var(--display); font-size: clamp(1.2rem, 3vh, 1.8rem); line-height: 1.2; border-bottom: .12rem solid #0a0e2722; }
+  .turn .who { display: inline-block; padding: 0 .4em; border: .1em solid var(--line); }
+  .turn .who.p0 { background: #6aa8ff; border-radius: .3em; } .turn .who.p1 { background: #ffa860; border-radius: 1em; }
+  .rule { padding: .5rem .8rem; font-size: .92rem; font-weight: 600; color: #2b3270; background: #fff; border-bottom: .12rem solid #0a0e2722; line-height: 1.35; }
+  .chain { padding: .6rem .8rem; overflow: auto; display: flex; flex-wrap: wrap; gap: .3rem; align-content: flex-start; font-family: var(--display); font-size: 1.2rem; }
+  .chain span { padding: .1rem .5rem; border: .1rem solid var(--line); background: #fff; }
+  .chain span.p0 { background: #cfe3ff; border-radius: .4rem; } .chain span.p1 { background: #ffe0c4; border-radius: 1rem; }
+  .chain i { font-style: normal; opacity: .4; align-self: center; }
+  .side .foot { padding: .5rem .8rem; display: flex; gap: .5rem; flex-wrap: wrap; background: #fff; border-top: .12rem solid #0a0e2722; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .play { grid-template-columns: 1fr; } .board { aspect-ratio: 1; } .top .t { display: none; } .chain { max-height: 9rem; } }
+  .pgrid { display: none; }
+  @media print { .play, .top { display: none !important; } .pgrid { display: block; color: #000; } .pgrid h2 { font-family: var(--display); font-weight: 400; font-size: 15pt; } .pgrid p { font-size: 10pt; margin: 1mm 0 3mm; } .pgrid .g { display: grid; grid-template-columns: repeat(10, 1fr); width: 150mm; margin: 0 auto 8mm; } .pgrid .g span { border: .3mm solid #000; margin: -.15mm; height: 11.5mm; display: grid; place-items: center; font-family: var(--display); font-size: 13pt; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage fc">
+  <div class="paper top no-print">
+    <span class="lab">Play</span><div class="seg" id="mode"><button type="button" data-m="two">Two players</button><button type="button" data-m="cpu">Against the computer</button><button type="button" data-m="solo">Longest chain</button></div>
+    <span class="lab">Grid</span><div class="seg" id="size"><button type="button" data-n="50">1 to 50</button><button type="button" data-n="100">1 to 100</button></div>
+    <label class="chk"><input type="checkbox" id="hint"> Show the allowed numbers</label>
+    <button class="tb go" type="button" id="bNew"></button>
+  </div>
+  <div class="play">
+    <section class="paper board" id="board" aria-label="Number grid"></section>
+    <section class="paper side">
+      <div class="turn" id="turn" aria-live="polite"></div>
+      <div class="rule" id="rule"></div>
+      <div class="chain" id="chain" aria-label="The chain so far"></div>
+      <div class="foot no-print"><button class="tb" type="button" id="bUndo"></button></div>
+    </section>
+  </div>
+  <div class="pgrid" id="pgrid"></div>
+</main>
+<script src="../shared/tool.js?v=2"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM;
+  const st = Object.assign({ mode: 'two', size: 100, hint: false }, MCM.store.get('factorchain', {}));
+  let chain = [], busy = false;                                  // chain: [{ n, p }]
+  const used = () => new Set(chain.map(c => c.n)), last = () => chain.length ? chain[chain.length - 1].n : null;
+  const related = (a, b) => a !== b && (a % b === 0 || b % a === 0);
+  /* which numbers may be played next */
+  function legal() {
+    const u = used(), l = last(), out = [];
+    for (let n = 1; n <= st.size; n++) { if (u.has(n)) continue; if (l === null ? (n % 2 === 0 && n <= st.size / 2) : related(n, l)) out.push(n); }
+    return out;
+  }
+  const player = () => st.mode === 'solo' ? 0 : chain.length % 2, NAME = () => st.mode === 'cpu' ? ['You', 'Computer'] : ['Blue', 'Orange'];
+  function draw() {
+    const u = new Map(chain.map(c => [c.n, c.p])), ok = new Set(legal()), l = last(), over = chain.length > 0 && ok.size === 0, cols = 10;
+    $('#board').innerHTML = Array.from({ length: st.size }, (_, i) => { const n = i + 1, p = u.get(n); return `<button type="button" class="n${p != null ? ' used p' + p : ''}${n === l ? ' last' : ''}${st.hint && ok.has(n) && !over ? ' ok' : ''}" data-n="${n}"${p != null || over || busy ? ' disabled' : ''} aria-label="${n}${p != null ? ', used' : ''}">${n}</button>`; }).join('');
+    $('#board').style.gridTemplateRows = `repeat(${st.size / cols}, minmax(0, 1fr))`;
+    const pl = player(), names = NAME(), who = i => `<span class="who p${i}">${names[i]}</span>`, T = $('#turn'), best = MCM.store.get('factorchain.best' + st.size, 0);
+    if (st.mode === 'solo') { if (over && chain.length > best) MCM.store.set('factorchain.best' + st.size, chain.length); T.innerHTML = over ? `Chain of <b>${chain.length}</b>. ${chain.length > best ? 'A new best!' : `Your best is ${best}.`}` : `Chain: <b>${chain.length}</b>${best ? ` &nbsp;<small style="font-family:var(--body);font-size:.55em">best ${best}</small>` : ''}`; }
+    else T.innerHTML = over ? `${who(1 - pl)} win${names[1 - pl] === 'You' ? '' : 's'}! ${names[pl] === 'You' ? 'You have' : names[pl] + ' has'} no move.` : busy ? `${who(1)} is thinking\u2026` : `${who(pl)}${names[pl] === 'You' ? 'r' : '\u2019s'} turn`;
+    $('#rule').innerHTML = over ? `Every factor and multiple of ${l} has gone.` : l === null ? `Start with an <b>even</b> number that is <b>${st.size / 2} or less</b>.` : `Choose a <b>factor</b> or a <b>multiple</b> of <b>${l}</b>. ${st.hint ? `There ${ok.size === 1 ? 'is 1 choice' : 'are ' + ok.size + ' choices'}.` : ''}`;
+    $('#chain').innerHTML = chain.map(c => `<span class="p${c.p}">${c.n}</span>`).join('<i>\u2192</i>') || '<small style="font-family:var(--body);font-size:.8rem;font-weight:600;color:#4a5285">The chain of numbers will build up here.</small>';
+    $('#chain').scrollTop = 1e6;
+    $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === st.mode)); $$('#size button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === st.size)); $('#hint').checked = st.hint;
+    MCM.store.set('factorchain', st);
+  }
+  function play(n) { chain.push({ n, p: player() }); draw(); if (st.mode === 'cpu' && player() === 1 && legal().length) { busy = true; draw(); setTimeout(() => { busy = false; chain.push({ n: think(), p: 1 }); draw(); }, 900); } }
+  /* the computer looks for a move that leaves you stuck, then for one that leaves you fewest choices without handing you a winning move */
+  function think() {
+    const opts = legal(); let best = null;
+    if (Math.random() < .3) {                                     // now and then it plays any safe move, so it can be beaten
+      const safe = opts.filter(n => { chain.push({ n, p: 1 }); const r = legal(), bad = r.some(x => { chain.push({ n: x, p: 0 }); const stuck = !legal().length; chain.pop(); return stuck; }); chain.pop(); return !bad; });
+      if (safe.length) return safe[Math.floor(Math.random() * safe.length)];
+    }
+    for (const n of opts) {
+      chain.push({ n, p: 1 }); const replies = legal(); let score = -replies.length;
+      if (!replies.length) score = 1000;
+      else for (const r of replies) { chain.push({ n: r, p: 0 }); if (!legal().length) score -= 500; chain.pop(); }
+      chain.pop(); score += Math.random();
+      if (!best || score > best[1]) best = [n, score];
+    }
+    return best[0];
+  }
+  $('#board').addEventListener('click', e => {
+    const b = e.target.closest('.n'); if (!b || busy) return; const n = +b.dataset.n, l = last();
+    if (!legal().includes(n)) return toast(l === null ? `Start with an even number that is ${st.size / 2} or less.` : `${n} is not a factor or a multiple of ${l}.`);
+    play(n);
+  });
+  $('#mode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.mode = b.dataset.m; chain = []; busy = false; draw(); } });
+  $('#size').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.size = +b.dataset.n; chain = []; busy = false; draw(); grid(); } });
+  $('#hint').addEventListener('change', e => { st.hint = e.target.checked; draw(); });
+  $('#bNew').innerHTML = icon('refresh') + '<span class="t">New game</span>'; $('#bNew').addEventListener('click', () => { chain = []; busy = false; draw(); });
+  $('#bUndo').innerHTML = icon('undo') + '<span class="t">Undo</span>'; $('#bUndo').addEventListener('click', () => { if (busy || !chain.length) return; chain.pop(); if (st.mode === 'cpu' && chain.length % 2 === 1) chain.pop(); draw(); });
+  const grid = () => { const g = `<div class="g">${Array.from({ length: st.size }, (_, i) => `<span>${i + 1}</span>`).join('')}</div>`; $('#pgrid').innerHTML = `<h2>Factor Chain</h2><p>Take turns to cross out a number. It must be a factor or a multiple of the number just crossed out. Start with an even number that is ${st.size / 2} or less. If you cannot go, you lose. Or play alone: how long a chain can you make?</p>${g}${st.size === 50 ? g + g : g}`; };
+  MCM.bar({
+    title: 'Factor Chain', print: true,
+    help: `<p>A strategy game where factors and multiples are the whole game. It is based on a classic classroom game played on a hundred square.</p>
+      <h3>Rules</h3><ul><li>The first number must be <b>even</b> and no more than <b>half the grid</b>.</li><li>After that, each number must be a <b>factor</b> or a <b>multiple</b> of the one before.</li><li>Each number can be used only once.</li><li>If you cannot go, the other player wins.</li></ul>
+      <h3>Ways to play</h3><ul><li><b>Two players</b>: blue squares against orange circles, taking turns on one screen. On the board, play class against teacher.</li><li><b>Against the computer</b>: it tries to leave you stuck, but it can be beaten.</li><li><b>Longest chain</b>: play alone and make the chain as long as you can. Your best is remembered on this device.</li><li><b>Show the allowed numbers</b> outlines every legal move. Leave it off unless pupils need the support.</li></ul>
+      <h3>Good questions</h3><ul><li>"Which numbers are dangerous to land on? Why are big primes so powerful?"</li><li>"Why must the first number be even and small?"</li><li>"What is special about 1?"</li></ul>
+      <p>Print gives blank grids for playing on paper.</p>`
+  });
+  window.__test = { st, legal, think, get chain() { return chain; }, set chain(v) { chain = v; }, draw };
+  draw(); grid();
+}
+</script>
+</body>
+</html>

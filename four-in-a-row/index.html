@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four in a Row: substitution | Mr Campbell Maths</title>
+<meta name="description" content="A free algebra game: roll two dice for a and b, choose an expression, work out its value and claim it on the grid. First to four in a row wins. Four levels, printable board. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=2">
+<style>
+  .stage.fr { grid-template-rows: auto minmax(0, 1fr); }
+  .top { display: flex; align-items: center; gap: .5rem .8rem; padding: .45rem .7rem; flex-wrap: wrap; }
+  .top .sel { flex: 0 1 17rem; font-family: var(--display); font-size: 1.05rem; }
+  .play { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(15rem, 1fr); gap: .6rem; min-height: 0; }
+  .board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); gap: .35rem; padding: .6rem; min-height: 0; }
+  .c { border: .16rem solid var(--line); border-radius: .7rem; background: #fff; color: var(--line); font-family: var(--display); font-size: clamp(1.1rem, min(5.5vh, 3.4vw), 2.8rem); padding: 0; min-width: 0; min-height: 0; line-height: 1; position: relative; }
+  .c.p0 { background: #6aa8ff; } .c.p1 { background: #ffa860; border-radius: 50%; }
+  .c.win { box-shadow: 0 0 0 .25rem var(--yellow), 0 0 0 .4rem var(--line); z-index: 2; animation: pulse .5s 4 alternate; }
+  .side { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+  .turn { padding: .55rem .8rem; font-family: var(--display); font-size: clamp(1.15rem, 2.8vh, 1.7rem); line-height: 1.25; border-bottom: .12rem solid #0a0e2722; }
+  .turn .who { display: inline-block; padding: 0 .4em; border: .1em solid var(--line); }
+  .turn .who.p0 { background: #6aa8ff; border-radius: .3em; } .turn .who.p1 { background: #ffa860; border-radius: 1em; }
+  .dice { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: .6rem; background: #fff; border-bottom: .12rem solid #0a0e2722; flex-wrap: wrap; }
+  .dv { display: flex; align-items: center; gap: .4rem; font-size: clamp(1.4rem, 4vh, 2.2rem); }
+  .dv i { font-family: Georgia, 'Times New Roman', serif; }
+  .dv b { display: grid; place-items: center; width: clamp(2.8rem, 8vh, 4.2rem); aspect-ratio: 1; border: .2rem solid var(--line); border-radius: 22%; background: var(--paper); font-family: var(--display); font-weight: 400; box-shadow: 0 .25rem 0 var(--line); }
+  .dv.rolling b { animation: wobble .16s linear infinite; background: #fff3c4; }
+  .exprs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .4rem; padding: .6rem; min-height: 0; }
+  .ex { border: .14rem solid var(--line); border-radius: .7rem; background: var(--paper); color: var(--line); font-size: clamp(1.1rem, 3.2vh, 1.9rem); font-family: var(--display); padding: .2rem; min-height: 0; line-height: 1.1; }
+  .ex i { font-family: Georgia, 'Times New Roman', serif; font-size: 1.08em; }
+  .ex.on { background: var(--yellow); box-shadow: 0 0 0 .2rem var(--line); }
+  .ex:disabled { opacity: .45; }
+  .side .foot { padding: .5rem .8rem; display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; background: #fff; border-top: .12rem solid #0a0e2722; }
+  @media (max-width: 46rem) { body.tool.fit { height: auto; overflow: auto; } .play { grid-template-columns: 1fr; } .board { aspect-ratio: 1; } .top .t { display: none; } .ex { min-height: 3rem; } }
+  .pp { display: none; }
+  @media print { .play, .top { display: none !important; } .pp { display: block; color: #000; } .pp h2 { font-family: var(--display); font-weight: 400; font-size: 16pt; } .pp p, .pp li { font-size: 10.5pt; line-height: 1.4; } .pp ol { margin: 1mm 0 4mm 5mm; }
+    .pp .g { display: grid; grid-template-columns: repeat(6, 1fr); width: 132mm; margin: 4mm auto; } .pp .g span { border: .4mm solid #000; margin: -.2mm; height: 22mm; display: grid; place-items: center; font-family: var(--display); font-size: 20pt; }
+    .pp .e { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin-top: 3mm; } .pp .e span { border: .3mm solid #000; border-radius: 2mm; padding: 2.5mm; text-align: center; font-family: var(--display); font-size: 14pt; } .pp .e i { font-family: Georgia, serif; } }
+</style>
+</head>
+<body class="tool fit">
+<header id="bar"></header>
+<main class="stage fr">
+  <div class="paper top no-print">
+    <span class="lab">Level</span><select class="sel" id="lev" aria-label="Level"></select>
+    <label class="chk"><input type="checkbox" id="strict"> A wrong answer loses the turn</label>
+    <button class="tb go" type="button" id="bNew"></button>
+  </div>
+  <div class="play">
+    <section class="paper board" id="board" aria-label="Game board"></section>
+    <section class="paper side">
+      <div class="turn" id="turn" aria-live="polite"></div>
+      <div class="dice" id="dice"></div>
+      <div class="exprs" id="exprs"></div>
+      <div class="foot no-print"><button class="btn btn-go" type="button" id="bRoll">Roll</button><button class="tb" type="button" id="bPass" hidden>Pass</button></div>
+    </section>
+  </div>
+  <div class="pp" id="pp"></div>
+</main>
+<script src="../shared/tool.js?v=2"></script>
+<script>
+{
+  const { $, $$, icon, toast } = MCM, M = '\u2212', A = '<i>a</i>', B = '<i>b</i>', sq = x => x + '<sup>2</sup>';
+  const LEVELS = [
+    { name: 'One step', ex: [[`${A} + ${B}`, (a, b) => a + b], [`${A}${B}`, (a, b) => a * b], [`2${A}`, a => 2 * a], [`3${B}`, (a, b) => 3 * b], [`${A} + 7`, a => a + 7], [`10 ${M} ${B}`, (a, b) => 10 - b], [`5${A}`, a => 5 * a], [`12 ${M} ${A}`, a => 12 - a]] },
+    { name: 'Two steps', ex: [[`2${A} + ${B}`, (a, b) => 2 * a + b], [`3${B} + ${A}`, (a, b) => 3 * b + a], [`${A}${B} + 2`, (a, b) => a * b + 2], [`2${A} + 3${B}`, (a, b) => 2 * a + 3 * b], [`6${A} ${M} ${B}`, (a, b) => 6 * a - b], [`10 + ${A} ${M} ${B}`, (a, b) => 10 + a - b], [`7${B} ${M} ${A}`, (a, b) => 7 * b - a], [`2${A}${B}`, (a, b) => 2 * a * b]] },
+    { name: 'Brackets and powers', ex: [[`2(${A} + ${B})`, (a, b) => 2 * (a + b)], [`${sq(A)} + ${B}`, (a, b) => a * a + b], [`${sq(B)} + 1`, (a, b) => b * b + 1], [`3(${B} + 2)`, (a, b) => 3 * (b + 2)], [`${A}(${B} + 1)`, (a, b) => a * (b + 1)], [`${sq(A)} + ${sq(B)}`, (a, b) => a * a + b * b], [`${sq(`(${A} + ${B})`)}`, (a, b) => (a + b) ** 2], [`${A}${B} + ${A}`, (a, b) => a * b + a]] },
+    { name: 'Negative answers', ex: [[`${A} ${M} ${B}`, (a, b) => a - b], [`2${A} ${M} 3${B}`, (a, b) => 2 * a - 3 * b], [`${B} ${M} ${sq(A)}`, (a, b) => b - a * a], [`10 ${M} ${A}${B}`, (a, b) => 10 - a * b], [`${A} ${M} 2${B}`, (a, b) => a - 2 * b], [`3${A} ${M} 4${B}`, (a, b) => 3 * a - 4 * b], [`${B} ${M} 2${A}`, (a, b) => b - 2 * a], [`${sq(`(${A} ${M} ${B})`)}`, (a, b) => (a - b) ** 2]] }
+  ];
+  const st = Object.assign({ L: 0, strict: false }, MCM.store.get('fourrow', {})); if (!LEVELS[st.L]) st.L = 0;
+  let cells = [], turn = 0, dice = null, pick = null, winner = null, winLine = [], rolling = false;
+  const fmt = v => v < 0 ? M + (-v) : String(v), ex = () => LEVELS[st.L].ex;
+  /* the board holds the 36 answers that come up most often, so every roll usually has somewhere to go */
+  function newGame() {
+    const freq = new Map(); for (const [, f] of ex()) for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) { const v = f(a, b); freq.set(v, (freq.get(v) || 0) + 1); }
+    const vals = [...freq.entries()].sort((x, y) => y[1] - x[1] || x[0] - y[0]).map(e => e[0]); let pool = vals.slice(0, 36); for (let i = 0; pool.length < 36; i++) pool.push(vals[i % vals.length]);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    cells = pool.map(v => ({ v, o: null })); turn = 0; dice = null; pick = null; winner = null; winLine = []; draw(); sheet();
+  }
+  const values = () => dice ? ex().map(([, f]) => f(dice.a, dice.b)) : [];
+  const canGo = () => values().some(v => cells.some(c => c.o === null && c.v === v));
+  function checkWin(p) {
+    const at = (r, c) => r >= 0 && r < 6 && c >= 0 && c < 6 && cells[r * 6 + c].o === p;
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) { const line = [0, 1, 2, 3].map(k => [r + dr * k, c + dc * k]); if (line.every(([y, x]) => at(y, x))) return line.map(([y, x]) => y * 6 + x); }
+    return null;
+  }
+  function draw() {
+    const names = ['Blue', 'Orange'], who = i => `<span class="who p${i}">${names[i]}</span>`, full = cells.every(c => c.o !== null);
+    $('#board').innerHTML = cells.map((c, i) => `<button type="button" class="c${c.o !== null ? ' p' + c.o : ''}${winLine.includes(i) ? ' win' : ''}" data-i="${i}"${c.o !== null || winner !== null ? ' disabled' : ''} aria-label="${fmt(c.v)}${c.o !== null ? ', taken by ' + names[c.o] : ''}">${fmt(c.v)}</button>`).join('');
+    $('#dice').innerHTML = `<span class="dv${rolling ? ' rolling' : ''}">${A} = <b>${dice ? dice.a : '?'}</b></span><span class="dv${rolling ? ' rolling' : ''}">${B} = <b>${dice ? dice.b : '?'}</b></span>`;
+    $('#exprs').innerHTML = ex().map(([h], i) => `<button type="button" class="ex${pick === i ? ' on' : ''}" data-i="${i}"${!dice || rolling || winner !== null ? ' disabled' : ''}>${h}</button>`).join('');
+    const stuck = dice && !rolling && winner === null && !canGo();
+    $('#turn').innerHTML = winner !== null ? `${who(winner)} wins with four in a row!` : full ? 'The board is full. It is a draw.' : rolling ? `${who(turn)} is rolling\u2026` : !dice ? `${who(turn)}: roll the dice` : stuck ? `${who(turn)}: nothing you can make is free. Pass.` : pick === null ? `${who(turn)}: choose an expression` : `${who(turn)}: work it out, then tap the answer on the board`;
+    $('#bRoll').hidden = !!dice || winner !== null || full; $('#bRoll').disabled = rolling; $('#bPass').hidden = !stuck;
+    $('#lev').value = st.L; $('#strict').checked = st.strict; MCM.store.set('fourrow', st);
+  }
+  function roll() { if (dice || rolling || winner !== null) return; rolling = true; let k = 0; const r = () => 1 + Math.floor(Math.random() * 6); dice = { a: r(), b: r() }; draw(); const iv = setInterval(() => { dice = { a: r(), b: r() }; if (++k >= 9) { clearInterval(iv); rolling = false; } draw(); }, 75); }
+  const next = () => { turn = 1 - turn; dice = null; pick = null; draw(); };
+  $('#bRoll').addEventListener('click', roll); $('#bPass').addEventListener('click', next);
+  $('#exprs').addEventListener('click', e => { const b = e.target.closest('.ex'); if (!b || !dice) return; pick = +b.dataset.i; draw(); });
+  $('#board').addEventListener('click', e => {
+    const b = e.target.closest('.c'); if (!b || winner !== null) return; if (!dice) return toast('Roll the dice first.'); if (rolling) return; if (pick === null) return toast('Choose an expression first.');
+    const c = cells[+b.dataset.i], want = ex()[pick][1](dice.a, dice.b);
+    if (c.v !== want) { toast(`Not quite. Check your working with a = ${dice.a} and b = ${dice.b}.${st.strict ? ' The turn passes.' : ''}`); if (st.strict) next(); return; }
+    c.o = turn; const line = checkWin(turn); if (line) { winner = turn; winLine = line; draw(); return; } next();
+  });
+  $('#lev').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${l.name}</option>`).join('');
+  $('#lev').addEventListener('change', e => { st.L = +e.target.value; newGame(); });
+  $('#strict').addEventListener('change', e => { st.strict = e.target.checked; draw(); });
+  $('#bNew').innerHTML = icon('refresh') + '<span class="t">New game</span>'; $('#bNew').addEventListener('click', newGame);
+  document.addEventListener('keydown', e => { if (e.target.closest('input, select, button') || document.querySelector('.sheet-bg')) return; if (e.key === ' ') { e.preventDefault(); roll(); } });
+  function sheet() { $('#pp').innerHTML = `<h2>Four in a Row: ${LEVELS[st.L].name.toLowerCase()}</h2><p>You need two dice and two colours of counter (or two colours of pen).</p><ol><li>Roll both dice. The first is <i>a</i> and the second is <i>b</i>.</li><li>Choose one expression and work out its value.</li><li>If that number is free on the board, cover it.</li><li>The first to get four in a row, in any direction, wins.</li></ol><div class="g">${cells.map(c => `<span>${fmt(c.v)}</span>`).join('')}</div><div class="e">${ex().map(([h]) => `<span>${h}</span>`).join('')}</div>`; }
+  MCM.bar({
+    title: 'Four in a Row', print: true,
+    help: `<p>A game for practising substitution. Two players or two teams take turns.</p>
+      <h3>How to play</h3><ul><li><b>Roll</b> the dice (or press the space bar). They give you <i>a</i> and <i>b</i>.</li><li>Choose one of the eight <b>expressions</b>.</li><li>Work out its value, then <b>tap that number</b> on the board to claim it. Blue claims squares; Orange claims circles.</li><li>The first to four in a row, across, down or diagonally, wins.</li><li>If nothing you can make is free, you pass.</li></ul>
+      <h3>For a class</h3><ul><li>Play boys against girls, or class against teacher, with everyone working out all eight values on a whiteboard before the team chooses. The choice then becomes about strategy: which value blocks, which value builds.</li><li><b>A wrong answer loses the turn</b> raises the stakes once pupils are secure.</li><li>Four levels: one step, two steps, brackets and powers, and negative answers.</li></ul>
+      <p><b>Print</b> gives this board and its expressions on paper, to play with real dice and counters.</p>`
+  });
+  window.__test = { st, LEVELS, get cells() { return cells; }, set dice(v) { dice = v; }, values, canGo, draw, newGame, checkWin };
+  newGame();
+}
+</script>
+</body>
+</html>
