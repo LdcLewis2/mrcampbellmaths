@@ -16,6 +16,7 @@ GitHub Pages serves the files in this repository exactly as they are.
 | `area-model/`, `balance/`, `loop-cards/` | The grid method as an area model, balance scales for solving equations, and a loop card (I have, who has) maker |
 | `place-value-counters/`, `hundred-square/`, `number-line/` | Place value counters with exchanging, a hundred square to colour, cover and count on, and a number line with jumps, zoom and a mystery arrow |
 | `clock/` | A teaching clock with geared hands, the time in words and digital, time passed, and Roman numerals |
+| `chart-maker/` | Bar charts, pictograms, line graphs and tally charts from typed numbers, with questions |
 | `factor-tree/` | An interactive factor tree with index form, and two trees for HCF and LCM |
 | `money/` | UK coins and notes with totals, amounts to make, change and fewest coins |
 | `angles/` | An angle maker with a protractor overlay, angle types and missing angles |

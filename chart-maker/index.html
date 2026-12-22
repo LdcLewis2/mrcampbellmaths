@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chart maker | Mr Campbell Maths</title>
+<meta name="description" content="Make a bar chart, pictogram, line graph or tally chart from your own numbers in seconds, choose the scale, hide the values, and get questions to go with it. Prints in black and white. No login, no adverts.">
+<link rel="icon" href="../gameshow/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gameshow/css/base.css?v=9">
+<link rel="stylesheet" href="../shared/tool.css?v=3">
+<style>
+  .maker { grid-template-columns: minmax(17rem, 23rem) minmax(0, 1fr); align-items: start; }
+  .ctl { padding: .9rem; display: grid; gap: .8rem; }
+  .ctl .f { display: grid; gap: .3rem; } .ctl .inp { width: 100%; min-width: 0; }
+  .rows { display: grid; gap: .3rem; }
+  .rows .r { display: grid; grid-template-columns: minmax(0, 1fr) 4.6rem 2.4rem; gap: .3rem; align-items: center; }
+  .rows .r button { border: 0; background: none; color: #c62828; width: 2.4rem; height: 2.4rem; display: grid; place-items: center; padding: 0; } .rows .r button svg { width: 1.1rem; height: 1.1rem; }
+  .ctl .two { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .ctl .seg { flex-wrap: wrap; } .ctl .seg button { flex: 1 1 auto; padding: .3em .55em; font-size: .95rem; }
+  .out { display: grid; gap: .7rem; min-width: 0; }
+  .card { padding: .8rem; overflow: hidden; }
+  .card svg { width: 100%; height: auto; display: block; max-height: 72vh; }
+  .card svg text { font-family: var(--body); font-weight: 600; fill: #141a3d; }
+  .card svg text.t { font-family: var(--display); font-weight: 400; }
+  .tally { border-collapse: collapse; margin: 0 auto; color: var(--line); font-size: 1.15rem; }
+  .tally caption { font-family: var(--display); font-size: 1.4rem; padding-bottom: .5rem; }
+  .tally th, .tally td { border: .12rem solid var(--line); padding: .35rem .8rem; text-align: left; background: #fff; }
+  .tally th { background: #e9edf7; font-family: var(--display); font-weight: 400; } .tally td.n { text-align: center; font-family: var(--display); font-size: 1.3rem; min-width: 4rem; }
+  .tally svg { width: auto; height: 1.7rem; max-height: none; display: block; }
+  .qs { padding: .8rem 1rem; color: var(--line); }
+  .qs h2 { font-family: var(--display); font-weight: 400; font-size: 1.2rem; margin-bottom: .4rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .qs ol { margin: 0; padding-left: 1.5rem; display: grid; gap: .35rem; font-size: 1.08rem; font-weight: 600; line-height: 1.35; }
+  .qs li button { margin-left: .6rem; border: .1rem dashed #0a0e2777; border-radius: .5rem; background: #fff; color: #0b6b3a; font-family: var(--display); font-size: 1.05rem; min-width: 4.5rem; min-height: 2rem; padding: .05rem .6rem; }
+  .qs li button.off { color: transparent; }
+  @media (max-width: 54rem) { .maker { grid-template-columns: 1fr; } }
+  @media print { .ctl, .qs h2 button { display: none !important; } .stage { display: block; } .card, .qs { border: 0; box-shadow: none; padding: 0 0 6mm; } .card svg { max-height: 150mm; } .qs li button { border: .2mm dashed #000; color: #000; } .qs li button.off { color: transparent; } .tally th { background: #ddd; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body class="tool">
+<header id="bar"></header>
+<main class="stage maker">
+  <section class="paper ctl no-print" aria-label="Chart settings">
+    <div class="f"><span class="lab">Kind of chart</span><div class="seg" id="type"><button type="button" data-t="bar">Bar chart</button><button type="button" data-t="pic">Pictogram</button><button type="button" data-t="line">Line graph</button><button type="button" data-t="tally">Tally chart</button></div></div>
+    <div class="f"><label class="lab" for="title">Title</label><input class="inp" id="title" maxlength="60"></div>
+    <div class="f"><span class="lab">The numbers</span><div class="rows" id="rows"></div><div class="row"><button class="tb" type="button" id="bAdd"></button><button class="tb aqua" type="button" id="bEx"></button></div></div>
+    <div class="two"><div class="f"><label class="lab" for="step" id="stepl">Scale goes up in</label><select class="sel" id="step"></select></div><div class="f"><label class="lab" for="ylab">Label up the side</label><input class="inp" id="ylab" maxlength="40"></div></div>
+    <label class="chk"><input type="checkbox" id="vals"> Write the values on the chart</label>
+    <div class="row"><button class="tb go" type="button" id="bPrint"></button></div>
+  </section>
+  <section class="out" id="out" aria-label="The chart"><div class="paper card" id="card"></div><div class="paper qs" id="qs"></div></section>
+</main>
+<script src="../shared/tool.js?v=3"></script>
+<script>
+{
+  const { $, $$, icon, toast, esc } = MCM;
+  const EX = [['Favourite fruit in Class 4', 'Number of children', ['Apples', 'Bananas', 'Grapes', 'Oranges', 'Pears', 'Strawberries'], 1, 12], ['How we travel to school', 'Number of children', ['Walk', 'Car', 'Bus', 'Bike', 'Scooter'], 2, 13], ['Pets owned by Year 5', 'Number of pets', ['Dogs', 'Cats', 'Fish', 'Rabbits', 'Hamsters'], 1, 14], ['House points this week', 'Points', ['Red', 'Blue', 'Green', 'Yellow'], 5, 14], ['Books read each month', 'Number of books', ['Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb'], 5, 12], ['Temperature at midday', 'Temperature in \u00b0C', ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], 1, 24], ['Tickets sold for the school play', 'Tickets', ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], 10, 12], ['Minibeasts found on the field', 'Number found', ['Ants', 'Beetles', 'Snails', 'Spiders', 'Worms', 'Woodlice'], 2, 12]];
+  const st = Object.assign({ type: 'bar', title: EX[0][0], ylab: EX[0][1], rows: [['Apples', 7], ['Bananas', 4], ['Grapes', 9], ['Oranges', 3], ['Pears', 5], ['Strawberries', 11]], step: 'auto', vals: false }, MCM.store.get('chart', {})); let qs = [];
+  const h0 = MCM.hash.get(); if (h0.d) { const rows = h0.d.split('|').map(r => { const i = r.lastIndexOf(':'); return [r.slice(0, i).slice(0, 24), Math.round(+r.slice(i + 1))]; }).filter(r => r[0] && r[1] >= 0 && r[1] <= 9999).slice(0, 10); if (rows.length >= 2) { st.rows = rows; st.title = (h0.n || '').slice(0, 60); st.ylab = (h0.y || '').slice(0, 40); if (['bar', 'pic', 'line', 'tally'].includes(h0.k)) st.type = h0.k; st.step = h0.s && +h0.s > 0 ? +h0.s : 'auto'; st.vals = h0.v === '1'; } }
+  const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000], data = () => st.rows.filter(r => String(r[0]).trim() && Number.isFinite(r[1]) && r[1] >= 0);
+  const autoStep = max => STEPS.find(s => max / s <= 10) || 1000;
+  /* for a pictogram: the smallest value per picture that keeps rows short and uses nothing smaller than half a picture */
+  const autoKey = vals => { const max = Math.max(...vals, 1); return STEPS.find(k => max / k <= 12 && vals.every(v => (v * 2) % k === 0)) || STEPS.find(k => max / k <= 12) || 1000; };
+  const fit = (txt, px, max, min = 9) => Math.max(min, Math.min(max, px / Math.max(1, String(txt).length) / .58));
+  function axes(d, W, H, m) {
+    const max = Math.max(...d.map(r => r[1]), 1), step = st.step === 'auto' ? autoStep(max) : st.step, top = Math.max(step, Math.ceil(max / step) * step), n = top / step, pw = W - m.l - m.r, ph = H - m.t - m.b, Y = v => m.t + ph - v / top * ph, every = n > 12 ? Math.ceil(n / 10) : 1; let s = '';
+    for (let i = 0; i <= n; i++) { const y = Y(i * step); s += `<path d="M${m.l} ${y.toFixed(1)}H${W - m.r}" stroke="#141a3d" stroke-opacity="${i ? .22 : 1}" stroke-width="${i ? 1 : 2.5}"/>` + (i % every === 0 ? `<path d="M${m.l - 6} ${y.toFixed(1)}h6" stroke="#141a3d" stroke-width="2"/><text x="${m.l - 10}" y="${(y + 5).toFixed(1)}" font-size="15" text-anchor="end">${(i * step).toLocaleString('en-GB')}</text>` : ''); }
+    s += `<path d="M${m.l} ${m.t - 6}V${m.t + ph}" stroke="#141a3d" stroke-width="2.5"/>` + (st.ylab ? `<text x="${16}" y="${m.t + ph / 2}" font-size="15" text-anchor="middle" transform="rotate(-90 16 ${m.t + ph / 2})">${esc(st.ylab)}</text>` : '') + `<text class="t" x="${W / 2}" y="26" font-size="22" text-anchor="middle">${esc(st.title)}</text>`;
+    const band = pw / d.length; d.forEach((r, i) => { s += `<text x="${(m.l + band * (i + .5)).toFixed(1)}" y="${m.t + ph + 22}" font-size="${fit(r[0], band - 6, 15).toFixed(1)}" text-anchor="middle">${esc(r[0])}</text>`; });
+    return { s, Y, band, ph, top };
+  }
+  function chart(d) {
+    const W = 760, H = 430, m = { l: 74, r: 18, t: 48, b: 40 };
+    if (st.type === 'bar' || st.type === 'line') { const a = axes(d, W, H, m); let s = a.s; const X = i => m.l + a.band * (i + .5);
+      if (st.type === 'bar') d.forEach((r, i) => { const bw = Math.min(a.band * .64, 90), y = a.Y(r[1]); s += `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${(m.t + a.ph - y).toFixed(1)}" fill="#7fe3d0" stroke="#141a3d" stroke-width="2.5"/>`; });
+      else s += `<polyline points="${d.map((r, i) => X(i).toFixed(1) + ',' + a.Y(r[1]).toFixed(1)).join(' ')}" fill="none" stroke="#141a3d" stroke-width="3" stroke-linejoin="round"/>` + d.map((r, i) => `<path d="M${(X(i) - 6).toFixed(1)} ${(a.Y(r[1]) - 6).toFixed(1)}l12 12m0 -12l-12 12" stroke="#c62828" stroke-width="3.5" stroke-linecap="round"/>`).join('');
+      if (st.vals) d.forEach((r, i) => { s += `<text class="t" x="${X(i).toFixed(1)}" y="${(a.Y(r[1]) - (st.type === 'line' ? 12 : 7)).toFixed(1)}" font-size="16" text-anchor="middle">${r[1].toLocaleString('en-GB')}</text>`; });
+      return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(st.title)}">${s}</svg>`; }
+    if (st.type === 'pic') { const key = st.step === 'auto' ? autoKey(d.map(r => r[1])) : st.step, most = Math.max(...d.map(r => r[1] / key)), rowH = 46, lw = Math.min(190, Math.max(...d.map(r => r[0].length)) * 10 + 24), R = Math.min(17, (W - lw - 40) / Math.max(1, Math.ceil(most)) / 2 - 3), Hh = 60 + d.length * rowH + 56; let s = `<text class="t" x="${W / 2}" y="28" font-size="22" text-anchor="middle">${esc(st.title)}</text>`;
+      const sym = (cx, cy, f) => f >= 1 ? `<circle cx="${cx.toFixed(1)}" cy="${cy}" r="${R.toFixed(1)}" fill="#ffc93c" stroke="#141a3d" stroke-width="2.5"/>` : `<path d="M${cx.toFixed(1)} ${cy}V${(cy - R).toFixed(1)}A${R.toFixed(1)} ${R.toFixed(1)} 0 ${f > .5 ? 1 : 0} 0 ${(cx - R * Math.sin(f * 2 * Math.PI)).toFixed(1)} ${(cy - R * Math.cos(f * 2 * Math.PI)).toFixed(1)}Z" fill="#ffc93c" stroke="#141a3d" stroke-width="2.5" stroke-linejoin="round"/>`;
+      d.forEach((r, i) => { const y = 52 + i * rowH; s += `<rect x="12" y="${y}" width="${W - 24}" height="${rowH}" fill="#fff" stroke="#141a3d" stroke-width="2"/><path d="M${lw} ${y}v${rowH}" stroke="#141a3d" stroke-width="2"/><text x="${lw - 12}" y="${y + rowH / 2 + 5}" font-size="${fit(r[0], lw - 26, 16).toFixed(1)}" text-anchor="end">${esc(r[0])}</text>`; const q = r[1] / key; for (let k = 0; k < Math.ceil(q - 1e-9); k++) s += sym(lw + 14 + R + k * (R * 2 + 6), y + rowH / 2, Math.min(1, q - k)); if (st.vals) s += `<text class="t" x="${W - 22}" y="${y + rowH / 2 + 6}" font-size="17" text-anchor="end">${r[1].toLocaleString('en-GB')}</text>`; });
+      const ky = 52 + d.length * rowH + 30; s += `<text x="${lw + 14}" y="${ky + 5}" font-size="16" text-anchor="end">Key:</text>${sym(lw + 14 + 26, ky, 1)}<text x="${lw + 14 + 52}" y="${ky + 5}" font-size="16">= ${key.toLocaleString('en-GB')}${st.ylab ? ' (' + esc(st.ylab.toLowerCase()) + ')' : ''}</text>`;
+      return `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(st.title)}">${s}</svg>`; }
+    const marks = n => { const g = Math.floor(n / 5), rest = n % 5, w = g * 46 + rest * 9 + 6; let s = ''; for (let k = 0; k < g; k++) { const x = 4 + k * 46; s += `<path d="M${x} 4v26M${x + 9} 4v26M${x + 18} 4v26M${x + 27} 4v26M${x - 3} 27L${x + 30} 7" stroke="#141a3d" stroke-width="2.6" stroke-linecap="round"/>`; } for (let k = 0; k < rest; k++) s += `<path d="M${4 + g * 46 + k * 9} 4v26" stroke="#141a3d" stroke-width="2.6" stroke-linecap="round"/>`; return `<svg viewBox="0 0 ${Math.max(w, 10)} 34" style="width:${Math.max(w, 10) / 34 * 1.7}rem" role="img" aria-label="${n} tally marks">${s}</svg>`; };
+    return d.some(r => r[1] > 60) ? '<p style="color:var(--line);font-weight:600">A tally chart needs numbers up to 60. Use a bar chart for bigger numbers.</p>' : `<table class="tally"><caption>${esc(st.title)}</caption><tr><th></th><th>Tally</th><th>${st.vals ? 'Frequency' : 'Frequency'}</th></tr>${d.map(r => `<tr><td>${esc(r[0])}</td><td>${marks(r[1])}</td><td class="n">${st.vals ? r[1] : ''}</td></tr>`).join('')}</table>`;
+  }
+  /* questions that can be answered by reading this chart */
+  function ask(d) {
+    const out = [], rnd = n => Math.floor(Math.random() * n), two = () => { const i = rnd(d.length); let j; do j = rnd(d.length); while (j === i); return d[i][1] >= d[j][1] ? [d[i], d[j]] : [d[j], d[i]]; }, max = Math.max(...d.map(r => r[1])), min = Math.min(...d.map(r => r[1]));
+    const a = d[rnd(d.length)]; out.push([`What is the value for ${a[0]}?`, a[1]]);
+    if (d.filter(r => r[1] === max).length === 1) out.push(['Which has the greatest value?', d.find(r => r[1] === max)[0]]);
+    const [p, q] = two(); if (p[1] !== q[1]) out.push([`How much greater is ${p[0]} than ${q[0]}?`, p[1] - q[1]]);
+    const [u, v] = two(); out.push([`What is the total for ${u[0]} and ${v[0]}?`, u[1] + v[1]]);
+    if (d.filter(r => r[1] === min).length === 1) out.push(['Which has the smallest value?', d.find(r => r[1] === min)[0]]);
+    out.push([`What is the total of all ${d.length} values?`, d.reduce((s, r) => s + r[1], 0)]);
+    if (st.type === 'line' && d.length > 2) { let best = 0, at = -1, tie = false; for (let i = 1; i < d.length; i++) { const up = d[i][1] - d[i - 1][1]; if (up > best) { best = up; at = i; tie = false; } else if (up === best) tie = true; } if (at > 0 && !tie) out.push(['Between which two points does the line rise the most?', `${d[at - 1][0]} and ${d[at][0]}`]); }
+    return out.slice(0, 6).map(([q, ans]) => ({ q, a: typeof ans === 'number' ? ans.toLocaleString('en-GB') : ans, on: false }));
+  }
+  function draw(keepQ) {
+    const d = data(), pic = st.type === 'pic', vals = d.map(r => r[1]);
+    $$('#type button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === st.type)); if (document.activeElement !== $('#title')) $('#title').value = st.title; if (document.activeElement !== $('#ylab')) $('#ylab').value = st.ylab; $('#vals').checked = st.vals;
+    $('#stepl').textContent = pic ? 'Each picture is worth' : 'Scale goes up in'; $('#step').innerHTML = `<option value="auto">Choose for me${d.length ? ` (${pic ? autoKey(vals) : autoStep(Math.max(...vals, 1))})` : ''}</option>` + STEPS.map(s => `<option value="${s}">${s.toLocaleString('en-GB')}</option>`).join(''); $('#step').value = st.step; $('#step').disabled = st.type === 'tally';
+    if (!$('#rows').contains(document.activeElement)) $('#rows').innerHTML = st.rows.map((r, i) => `<div class="r"><input class="inp" data-i="${i}" data-k="0" value="${esc(r[0])}" maxlength="24" aria-label="Name ${i + 1}"><input class="inp" data-i="${i}" data-k="1" value="${Number.isFinite(r[1]) ? r[1] : ''}" inputmode="numeric" aria-label="Number ${i + 1}">${st.rows.length > 2 ? `<button type="button" data-rm="${i}" aria-label="Remove this row">${icon('x')}</button>` : '<span></span>'}</div>`).join('');
+    if (d.length < 2) { $('#card').innerHTML = '<p style="color:var(--line);font-weight:600">Type at least two names, each with a number.</p>'; $('#qs').innerHTML = ''; return; }
+    const tooMany = st.step !== 'auto' && Math.max(...vals) / st.step > (pic ? 22 : 40); $('#card').innerHTML = tooMany ? `<p style="color:var(--line);font-weight:600">${pic ? 'That would need more than 22 pictures in a row. Make each picture worth more.' : 'That scale would have more than 40 steps. Choose a bigger step.'}</p>` : chart(d);
+    if (!keepQ || !qs.length) qs = ask(d);
+    $('#qs').innerHTML = `<h2><span>Questions</span><button class="tb no-print" type="button" id="bQ">${icon('refresh')}<span class="t">New questions</span></button></h2><ol>${qs.map((q, i) => `<li>${esc(q.q)}<button type="button" class="${q.on ? '' : 'off'}" data-q="${i}" aria-label="${q.on ? 'Answer: ' + esc(q.a) : 'Show the answer'}">${esc(q.a)}</button></li>`).join('')}</ol>`;
+    MCM.store.set('chart', { type: st.type, title: st.title, ylab: st.ylab, rows: st.rows, step: st.step, vals: st.vals }); MCM.hash.set({ k: st.type, n: st.title, y: st.ylab, d: d.map(r => r[0].replace(/[|]/g, ' ') + ':' + r[1]).join('|'), s: st.step === 'auto' ? '' : st.step, v: st.vals ? 1 : '' });
+  }
+  $('#type').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.type = b.dataset.t; st.step = 'auto'; draw(); } });
+  $('#title').addEventListener('input', e => { st.title = e.target.value; draw(true); }); $('#ylab').addEventListener('input', e => { st.ylab = e.target.value; draw(true); });
+  $('#rows').addEventListener('input', e => { const i = +e.target.dataset.i, k = +e.target.dataset.k; if (!st.rows[i]) return; if (k === 0) st.rows[i][0] = e.target.value; else { const v = parseInt(e.target.value.replace(/[^\d]/g, ''), 10); st.rows[i][1] = Number.isFinite(v) ? Math.min(v, 9999) : NaN; } draw(); });
+  $('#rows').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { st.rows.splice(+b.dataset.rm, 1); draw(); } });
+  $('#rows').addEventListener('focusout', () => setTimeout(() => { if (!$('#rows').contains(document.activeElement)) draw(true); }, 0));
+  $('#bAdd').innerHTML = icon('plus') + '<span>Add a row</span>'; $('#bAdd').addEventListener('click', () => { if (st.rows.length >= 10) return toast('Ten rows is the most.'); st.rows.push(['', NaN]); draw(true); const ins = $$('#rows input'); ins[ins.length - 2].focus(); });
+  $('#bEx').innerHTML = icon('refresh') + '<span>Example numbers</span>'; $('#bEx').addEventListener('click', () => { let e; do e = EX[Math.floor(Math.random() * EX.length)]; while (e[0] === st.title); st.title = e[0]; st.ylab = e[1]; st.rows = e[2].map(l => [l, (1 + Math.floor(Math.random() * e[4])) * e[3]]); st.step = 'auto'; if (document.activeElement) document.activeElement.blur(); draw(); });
+  $('#step').addEventListener('change', e => { st.step = e.target.value === 'auto' ? 'auto' : +e.target.value; draw(true); });
+  $('#vals').addEventListener('change', e => { st.vals = e.target.checked; draw(true); });
+  $('#qs').addEventListener('click', e => { if (e.target.closest('#bQ')) return draw(); const b = e.target.closest('[data-q]'); if (b) { qs[+b.dataset.q].on = !qs[+b.dataset.q].on; draw(true); } });
+  $('#bPrint').innerHTML = icon('print') + '<span>Print</span>'; $('#bPrint').addEventListener('click', () => window.print());
+  MCM.bar({
+    title: 'Chart maker', print: true, link: () => location.href, linkWhat: 'this chart',
+    help: `<p>Type some names and numbers and get a chart straight away, with questions to go with it.</p>
+      <h3>Making a chart</h3><ul><li>Choose a <b>bar chart</b>, <b>pictogram</b>, <b>line graph</b> or <b>tally chart</b>.</li><li>Type your own names and numbers, or press <b>Example numbers</b> for a ready-made set.</li><li><b>Scale goes up in</b> sets the steps on the axis. Choosing 2, 5 or 10 makes pupils read between the lines. For a pictogram it sets what each picture is worth, and part pictures are drawn for the rest.</li><li>Leave <b>Write the values on the chart</b> off when you want the class to read the chart. For a tally chart it fills in the frequency column.</li></ul>
+      <h3>Questions</h3><ul><li>Six questions are written from the numbers. Tap the dashed box beside one to show or hide its answer.</li><li><b>New questions</b> writes a different set for the same chart.</li></ul>
+      <p>Print gives the chart and the questions in black and white, with only the answers you have shown. The link button copies a link to this exact chart.</p>`
+  });
+  window.__test = { st, data, autoStep, autoKey, ask, draw, get qs() { return qs; }, EX };
+  draw();
+}
+</script>
+</body>
+</html>

@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 
 BASE = 'http://127.0.0.1:8765/'
 PAGES = ['counters/', 'algebra-tiles/', 'fraction-wall/', 'do-now/', 'three-levels/', 'practice-sheet/', 'target-number/', 'digit-dice/']
-EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/', 'factor-tree/']
+EXTRA = ['ratio-table/', 'bar-model/', 'place-value-chart/', 'factor-chain/', 'four-in-a-row/', 'practice/', 'guess-my-rule/', 'higher-or-lower/', 'bank-it/', 'codebreaker/', 'example-pairs/', 'spot-the-mistake/', 'one-thing-changes/', 'bingo/', 'toolkit/', 'area-model/', 'balance/', 'loop-cards/', 'jigsaw/', 'place-value-counters/', 'hundred-square/', 'number-line/', 'clock/', 'chance-lab/', 'fdp-grid/', 'multiplication-square/', 'coordinate-grid/', 'angles/', 'money/', 'factor-tree/', 'chart-maker/']
 fails = []
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
@@ -446,6 +446,28 @@ async def main():
         await pg.goto(BASE + 'factor-tree/#t=84(2,42(2,21(3,7)))_126(2,63(3,21(3,7)))'); await pg.reload(); await pg.wait_for_timeout(300); t = (await text('#readout')).replace('\n', ' ')
         check('HCF is 42' in t and '= 252' in t and '84 = 2 \u00d7 2 \u00d7 3 \u00d7 7' in t, 'a link opens two finished trees: HCF of 84 and 126 is 42 and LCM is 252')
 
+        print('Chart maker')
+        await pg.goto(BASE + 'chart-maker/#k=bar&n=Favourite%20fruit&y=Children&d=Apples:7|Bananas:4|Grapes:9|Oranges:3|Pears:5|Strawberries:11'); await pg.wait_for_timeout(400)
+        res = await pg.evaluate("""(()=>{ const t=window.__test, bad=[]; let n=0; for (let k=0;k<200;k++){ const e=t.EX[k%t.EX.length], d=e[2].map(l=>[l,(1+Math.floor(Math.random()*e[4]))*e[3]]), val=l=>d.find(r=>r[0]===l)[1], num=s=>+String(s).replace(/,/g,''); t.st.type=k%2?'line':'bar';
+            t.ask(d).forEach(q=>{ n++; let m; if((m=q.q.match(/^What is the value for (.+)\\?$/))) { if(num(q.a)!==val(m[1])) bad.push(q.q); }
+              else if(q.q==='Which has the greatest value?') { if(val(q.a)!==Math.max(...d.map(r=>r[1]))||d.filter(r=>r[1]===val(q.a)).length!==1) bad.push(q.q); }
+              else if(q.q==='Which has the smallest value?') { if(val(q.a)!==Math.min(...d.map(r=>r[1]))||d.filter(r=>r[1]===val(q.a)).length!==1) bad.push(q.q); }
+              else if((m=q.q.match(/^How much greater is (.+) than (.+)\\?$/))) { if(num(q.a)!==val(m[1])-val(m[2])||num(q.a)<=0) bad.push(q.q); }
+              else if((m=q.q.match(/^What is the total for (.+) and (.+)\\?$/))) { if(num(q.a)!==val(m[1])+val(m[2])) bad.push(q.q); }
+              else if(/^What is the total of all/.test(q.q)) { if(num(q.a)!==d.reduce((s,r)=>s+r[1],0)) bad.push(q.q); }
+              else if(/rise the most/.test(q.q)) { const [x,y]=q.a.split(' and '), i=d.findIndex(r=>r[0]===y), up=d[i][1]-d[i-1][1]; if(d[i-1][0]!==x||d.some((r,j)=>j>0&&j!==i&&d[j][1]-d[j-1][1]>=up)) bad.push(q.q); }
+              else bad.push('unknown '+q.q); }); }
+          t.st.type='bar'; t.draw(); return [n, bad.slice(0,4), [7,12,24,60,140].map(t.autoStep).join(), t.autoKey([10,20,35]), t.autoKey([4,8,12,20])]; })()""")
+        check(res[0] > 1000 and not res[1], f'{res[0]} chart questions all have the right answer' + ('' if not res[1] else ': ' + str(res[1])))
+        check(res[2] == '1,2,5,10,20' and res[3] == 5 and res[4] == 2, 'scales and pictogram keys are chosen sensibly')
+        check(await count('#card rect') == 6 and 'Favourite fruit' in await text('#card'), 'a link opens a bar chart with six bars')
+        h = await pg.evaluate("[...document.querySelectorAll('#card rect')].map(r => +r.getAttribute('height'))"); check(abs(h[2] / h[3] - 3) < .01 and abs(h[5] / h[1] - 11 / 4) < .01, 'the bars are drawn in proportion to the numbers')
+        await pg.click('#type [data-t=pic]'); check(await count('#card circle') == 7 + 4 + 9 + 3 + 5 + 11 + 1, 'the pictogram draws one picture for each, plus the key')
+        await pg.select_option('#step', '2'); check(await count('#card circle') == 3 + 2 + 4 + 1 + 2 + 5 + 1 and await count('#card svg > path[fill="#ffc93c"]') == 5, 'worth 2 each, the odd numbers end in half a picture')
+        await pg.click('#type [data-t=tally]'); check(await count('.tally tr') == 7 and await pg.evaluate("document.querySelectorAll('.tally tr')[3].querySelectorAll('svg path').length") == 5, 'the tally chart bundles 9 as a gate of five and four more')
+        await pg.click('#type [data-t=bar]'); await pg.fill('#rows [data-i="0"][data-k="1"]', '14'); await pg.wait_for_timeout(100); check(await pg.evaluate("window.__test.data()[0][1]") == 14, 'typing a new number redraws the chart')
+        await pg.click('#qs [data-q="0"]'); check(await count('#qs li button:not(.off)') == 1, 'tapping a dashed box shows that answer only')
+
         print('Every page: board, laptop and phone')
         for path in ['', *PAGES, *EXTRA]:
             for (wd, ht, name) in [(1920, 1080, 'board'), (1366, 768, 'laptop'), (390, 844, 'phone')]:
@@ -458,7 +480,7 @@ async def main():
         await pg.goto(BASE); hrefs = await pg.evaluate("[...document.querySelectorAll('a.tile')].map(a => a.href)")
         for h in hrefs:
             r = await ctx.request.get(h); check(r.status == 200, f'home page link works: {h.replace(BASE, "")}') if r.status != 200 else None
-        check(len(hrefs) >= 42, f'home page lists {len(hrefs)} things')
+        check(len(hrefs) >= 43, f'home page lists {len(hrefs)} things')
         check(not errs, 'no errors in the browser console' + ('' if not errs else ': ' + ' | '.join(errs[:5])))
         await b.close()
     print('\n' + ('ALL PASSED' if not fails else f'{len(fails)} FAILED:\n  ' + '\n  '.join(fails)))
